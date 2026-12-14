@@ -10,14 +10,34 @@ from datetime import datetime
 
 from dotenv import load_dotenv
 
+from agent.booking_parser import parse_and_add_booking
 from agent.core import evaluate_event
 from services.email_service import (
+    fetch_gmail_booking_confirmations,
     fetch_gmail_price_alerts,
     is_gmail_configured,
     send_proactive_alert_email,
 )
+from services.mock_booking import get_bookings, get_decision_history
 
 load_dotenv()
+
+
+def sync_new_booking_confirmations(seen_conf_ids: set[str] | None = None) -> int:
+    """새 예약 확정/확인서 메일이 도착하면 자동으로 파싱해 bookings.json에 등록합니다."""
+    existing_msg_ids = {b.get("raw_email", {}).get("message_id", "") for b in get_bookings()}
+    confs = fetch_gmail_booking_confirmations(limit=5)
+    added_count = 0
+    for c in confs:
+        cid = c["id"]
+        if cid in existing_msg_ids or (seen_conf_ids is not None and cid in seen_conf_ids):
+            continue
+        if seen_conf_ids is not None:
+            seen_conf_ids.add(cid)
+        added = parse_and_add_booking(c["body"], email_meta=c)
+        print(f"📥 [자동 등록] 새 예약 확인서: {added.get('title', c['subject'])} ({added.get('total_price_krw', 0):,}원)")
+        added_count += 1
+    return added_count
 
 
 def run_watcher(interval_sec: int) -> None:
@@ -76,7 +96,7 @@ def run_once() -> None:
         print("[스킵] GMAIL_USER / GMAIL_APP_PASSWORD가 설정되지 않았습니다.")
         return
 
-    from services.mock_booking import get_decision_history
+    sync_new_booking_confirmations()
 
     history = get_decision_history()
     seen_fps = {h.get("offer_fingerprint") for h in history}

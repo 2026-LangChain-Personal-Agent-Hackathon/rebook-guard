@@ -65,6 +65,7 @@ def parse_and_add_booking(
     parsed = json.loads(raw_json)
     parsed["status"] = "confirmed"
     parsed["raw_email"] = {
+        "message_id": (email_meta or {}).get("id", ""),
         "subject": (email_meta or {}).get("subject", "직접 입력한 예약 확인서"),
         "sender": (email_meta or {}).get("sender", "직접 입력"),
         "date": (email_meta or {}).get("date", ""),

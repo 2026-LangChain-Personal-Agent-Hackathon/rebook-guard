@@ -169,6 +169,28 @@ if auto_watch and is_gmail_configured():
     @st.fragment(run_every=watch_interval)
     def _auto_watch_gmail():
         seen_ids: set[str] = st.session_state.setdefault("auto_seen_gmail_ids", set())
+        # 1) 새 예약 확정/확인서 메일 자동 감지 → 장부 자동 등록
+        seen_conf_ids: set[str] = st.session_state.setdefault("auto_seen_conf_ids", set())
+        existing_msg_ids = {b.get("raw_email", {}).get("message_id", "") for b in get_bookings()}
+        try:
+            confs = fetch_gmail_booking_confirmations(limit=5)
+            if not st.session_state.get("auto_watch_initialized", False):
+                for c in confs:
+                    seen_conf_ids.add(c["id"])
+            else:
+                for c in confs:
+                    if c["id"] not in seen_conf_ids and c["id"] not in existing_msg_ids:
+                        seen_conf_ids.add(c["id"])
+                        added = parse_and_add_booking(c["body"], email_meta=c)
+                        st.session_state["flash"] = (
+                            "success",
+                            f"📥 [자동 등록] 새 예약 확인서 '{added.get('title', c['subject'])}' ({added.get('total_price_krw', 0):,}원)을 장부에 자동 추가했습니다!",
+                        )
+                        st.rerun()
+        except Exception:
+            pass
+
+        # 2) 새 가격 변동 알림 메일 자동 감지 → Deep Agent 판단
         try:
             fetched = fetch_gmail_price_alerts(limit=5)
         except Exception:

@@ -205,6 +205,8 @@ def fetch_gmail_price_alerts(limit: int = 5) -> list[dict[str, Any]]:
 
             if "[RebookGuard 알림]" in subject or "[예약 취소 요청]" in subject:
                 continue
+            if any(k in subject.lower() for k in ("예약 확정", "예약 확인", "booking confirmation", "e-ticket")):
+                continue
 
             combined_check = f"{subject} {sender}".lower()
             if not any(k in combined_check for k in keywords):
