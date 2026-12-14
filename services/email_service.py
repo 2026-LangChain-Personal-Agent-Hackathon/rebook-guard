@@ -1,6 +1,8 @@
 import email
+import html
 import imaplib
 import os
+import re
 import smtplib
 from email.header import decode_header
 from email.mime.text import MIMEText
@@ -20,6 +22,60 @@ def _decode_mime_header(value: str | None) -> str:
     return "".join(decoded)
 
 
+def _strip_html(raw_html: str) -> str:
+    """HTML 메일에서 style/script를 제거하고 읽기 쉬운 텍스트로 변환합니다."""
+    text = re.sub(r"(?is)<(script|style).*?>.*?</\1>", " ", raw_html)
+    text = re.sub(r"(?i)<br\s*/?>", "\n", text)
+    text = re.sub(r"(?i)</(p|div|tr|li|h[1-6])>", "\n", text)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = html.unescape(text)
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r"\n\s*\n+", "\n", text)
+    return text.strip()
+
+
+def _extract_booking_url(text_or_html: str) -> str:
+    """메일 본문/HTML에서 실제 OTA(아고다·트립닷컴·스카이스캐너·구글 트래블 등) 예약 링크를 추출합니다."""
+    urls = re.findall(r"https?://[^\s\"'<>()]+", text_or_html)
+    priority_domains = ("agoda.com", "trip.com", "skyscanner", "google.com/travel", "booking.com", "expedia", "hotels.com")
+    for u in urls:
+        if any(d in u.lower() for d in priority_domains):
+            return u.rstrip(".,;)")
+    return urls[0].rstrip(".,;)") if urls else "https://www.agoda.com/"
+
+
+def _extract_body_and_url(msg: email.message.Message) -> tuple[str, str]:
+    plain_text = ""
+    html_text = ""
+    if msg.is_multipart():
+        for part in msg.walk():
+            if "attachment" in str(part.get("Content-Disposition")):
+                continue
+            ctype = part.get_content_type()
+            payload = part.get_payload(decode=True)
+            if not payload:
+                continue
+            decoded = payload.decode(part.get_content_charset() or "utf-8", errors="replace")
+            if ctype == "text/plain" and not plain_text:
+                plain_text = decoded
+            elif ctype == "text/html" and not html_text:
+                html_text = decoded
+    else:
+        payload = msg.get_payload(decode=True)
+        if payload:
+            decoded = payload.decode(msg.get_content_charset() or "utf-8", errors="replace")
+            if msg.get_content_type() == "text/html":
+                html_text = decoded
+            else:
+                plain_text = decoded
+
+    raw_for_url = html_text or plain_text
+    extracted_url = _extract_booking_url(raw_for_url)
+    # plain_text가 비어 있거나 너무 짧으면 HTML에서 텍스트 추출
+    final_body = plain_text.strip() if len(plain_text.strip()) >= 30 else _strip_html(html_text)
+    return final_body[:2000], extracted_url
+
+
 def is_gmail_configured() -> bool:
     user = os.getenv("GMAIL_USER", "").strip()
     pw = os.getenv("GMAIL_APP_PASSWORD", "").strip()
@@ -27,13 +83,12 @@ def is_gmail_configured() -> bool:
 
 
 def send_real_email(to_addr: str, subject: str, body: str) -> dict[str, Any]:
-    """Gmail SMTP를 통해 실제 취소 요청 메일을 발송합니다."""
+    """Gmail SMTP를 통해 실제 메일을 발송합니다."""
     user = os.getenv("GMAIL_USER", "").strip()
     pw = os.getenv("GMAIL_APP_PASSWORD", "").strip()
     if not is_gmail_configured():
         return {"sent": False, "mode": "mock_outbox", "reason": "GMAIL_USER / GMAIL_APP_PASSWORD 미설정"}
 
-    # 안전장치: CANCEL_RECIPIENT_EMAIL이 설정되어 있으면 테스트를 위해 본인 메일로 발송
     actual_to = os.getenv("CANCEL_RECIPIENT_EMAIL", "").strip() or to_addr
 
     msg = MIMEText(body, _charset="utf-8")
@@ -68,7 +123,7 @@ def send_proactive_alert_email(summary: str, reasoning: str, net_gain_krw: int, 
 
 
 def fetch_gmail_price_alerts(limit: int = 5) -> list[dict[str, Any]]:
-    """Gmail 받은편지함(IMAP)에서 최근 가격 알림/여행 특가 메일을 가져와 이벤트 형식으로 변환합니다."""
+    """Gmail 받은편지함(IMAP)에서 최근 가격 알림/여행 특가 메일(HTML 포함)을 가져와 이벤트 형식으로 변환합니다."""
     if not is_gmail_configured():
         raise ValueError("GMAIL_USER와 GMAIL_APP_PASSWORD를 .env에 먼저 설정해 주세요.")
 
@@ -80,13 +135,12 @@ def fetch_gmail_price_alerts(limit: int = 5) -> list[dict[str, Any]]:
         mail.login(user, pw)
         mail.select("INBOX")
 
-        # 최근 메일 검색 (전체 중 최신 30통에서 키워드 필터링)
         status, data = mail.search(None, "ALL")
         if status != "OK" or not data or not data[0]:
             return []
 
         msg_ids = data[0].split()[-30:]
-        keywords = ("agoda", "아고다", "trip.com", "트립닷컴", "skyscanner", "스카이스캐너", "가격", "특가", "할인", "rebookguard")
+        keywords = ("agoda", "아고다", "trip.com", "트립닷컴", "skyscanner", "스카이스캐너", "google flights", "가격", "특가", "할인", "rebookguard")
 
         for mid in reversed(msg_ids):
             if len(alerts) >= limit:
@@ -100,7 +154,6 @@ def fetch_gmail_price_alerts(limit: int = 5) -> list[dict[str, Any]]:
             sender = _decode_mime_header(msg.get("From"))
             date_str = msg.get("Date", "")
 
-            # RebookGuard가 스스로 보낸 알림/취소 메일은 무시 (무한 루프 방지)
             if "[RebookGuard 알림]" in subject or "[예약 취소 요청]" in subject:
                 continue
 
@@ -108,19 +161,7 @@ def fetch_gmail_price_alerts(limit: int = 5) -> list[dict[str, Any]]:
             if not any(k in combined_check for k in keywords):
                 continue
 
-            body = ""
-            if msg.is_multipart():
-                for part in msg.walk():
-                    if part.get_content_type() == "text/plain" and "attachment" not in str(part.get("Content-Disposition")):
-                        payload = part.get_payload(decode=True)
-                        if payload:
-                            body = payload.decode(part.get_content_charset() or "utf-8", errors="replace")
-                            break
-            else:
-                payload = msg.get_payload(decode=True)
-                if payload:
-                    body = payload.decode(msg.get_content_charset() or "utf-8", errors="replace")
-
+            body, extracted_url = _extract_body_and_url(msg)
             mid_str = mid.decode()
             alerts.append(
                 {
@@ -128,17 +169,17 @@ def fetch_gmail_price_alerts(limit: int = 5) -> list[dict[str, Any]]:
                     "scenario_name": f"[실제 Gmail] {subject[:42]}",
                     "source": f"Gmail IMAP ({sender[:30]})",
                     "received_at": date_str,
-                    "target_booking_id": "AGD-2026-88412",
+                    "target_booking_id": "AUTO_MATCH",
                     "offer_fingerprint": f"gmail:{mid_str}:{subject[:20]}",
                     "offer": {
                         "type": "hotel",
                         "platform": "Gmail Alert",
                         "title": subject,
                         "new_total_price_krw": 0,
-                        "booking_url": "https://www.agoda.com/",
+                        "booking_url": extracted_url,
                     },
                     "raw_email_subject": subject,
-                    "raw_email_body": body[:1200] if body else "(본문 텍스트 없음)",
+                    "raw_email_body": body if body else "(본문 텍스트 없음)",
                 }
             )
 

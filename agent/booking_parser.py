@@ -1,0 +1,63 @@
+import json
+import os
+import re
+from typing import Any
+
+from dotenv import load_dotenv
+from langchain_google_genai import ChatGoogleGenerativeAI
+
+from services.mock_booking import DATA_DIR, get_bookings, save_json
+
+load_dotenv()
+
+BOOKING_PARSE_PROMPT = """아래는 사용자의 호텔 또는 항공권 예약 확인 메일(또는 바우처 텍스트)입니다.
+핵심 예약 정보를 추출해 반드시 아래 JSON 형식만 출력하세요. 알 수 없는 필드는 합리적인 기본값(문자열은 "", 숫자는 0)으로 채우세요.
+
+```json
+{
+  "booking_id": "예약번호 (없으면 USER-BOOKING-01)",
+  "type": "hotel" | "flight",
+  "platform": "Agoda / Trip.com / 대한항공 등",
+  "title": "숙소명 또는 항공 노선명",
+  "location": "지역 (예: 도쿄 신주쿠)",
+  "room_type": "객실 타입 또는 좌석 등급",
+  "check_in": "YYYY-MM-DD",
+  "check_out": "YYYY-MM-DD",
+  "total_price_krw": 0,
+  "cancellation_policy": {
+    "free_cancellation_until": "YYYY-MM-DDT23:59:00+09:00",
+    "fee_after_deadline_krw": 0,
+    "current_cancellation_fee_krw": 0
+  },
+  "support_email": "고객센터 이메일 (없으면 support@ota.example.com)",
+  "status": "confirmed",
+  "notes": "조식 포함 여부, 수하물 등 특이사항"
+}
+```
+
+[입력 텍스트]
+"""
+
+
+def parse_and_add_booking(raw_text: str) -> dict[str, Any]:
+    """예약 확인 메일/바우처 텍스트를 Gemini로 파싱해 bookings.json에 추가합니다."""
+    api_key = os.getenv("GOOGLE_API_KEY", "").strip()
+    if not api_key or api_key == "your_google_api_key_here":
+        raise ValueError("예약 자동 파싱을 위해 .env에 GOOGLE_API_KEY가 필요합니다.")
+
+    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    llm = ChatGoogleGenerativeAI(model=model_name, google_api_key=api_key)
+    resp = llm.invoke(BOOKING_PARSE_PROMPT + raw_text)
+    content = resp.content
+    if isinstance(content, list):
+        content = "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in content)
+
+    match = re.search(r"```json\s*(\{.*?\})\s*```", content, re.DOTALL)
+    raw_json = match.group(1) if match else content.strip()
+    parsed = json.loads(raw_json)
+    parsed["status"] = "confirmed"
+
+    bookings = get_bookings()
+    bookings.append(parsed)
+    save_json(DATA_DIR / "bookings.json", bookings)
+    return parsed

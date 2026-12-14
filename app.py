@@ -2,6 +2,7 @@ import os
 import streamlit as st
 from dotenv import load_dotenv
 
+from agent.booking_parser import parse_and_add_booking
 from agent.core import evaluate_event
 from services.email_service import (
     fetch_gmail_price_alerts,
@@ -222,7 +223,7 @@ with col_left:
             st.rerun()
 
     st.divider()
-    tab_bookings, tab_history = st.tabs(["📑 내 예약 장부", "🕒 판단·승인 이력"])
+    tab_bookings, tab_add, tab_history = st.tabs(["📑 내 예약 장부", "➕ 예약 자동 등록", "🕒 판단·승인 이력"])
     with tab_bookings:
         for b in get_bookings():
             status = b["status"]
@@ -244,6 +245,28 @@ with col_left:
                 </div>""",
                 unsafe_allow_html=True,
             )
+    with tab_add:
+        st.caption("아고다·트립닷컴·항공사 예약 확인 메일이나 바우처 내용을 붙여넣으면 AI가 자동으로 장부에 등록합니다.")
+        raw_booking_text = st.text_area(
+            "예약 확인 메일 / 바우처 텍스트",
+            height=130,
+            placeholder="예: [아고다 예약 확정] 예약번호 AGD-99102 / 오사카 난바 오리엔탈 호텔 / 2027-02-10~02-12 (2박, 조식 포함) / 결제액 480,000원 / 2027-02-07까지 무료취소",
+            label_visibility="collapsed",
+        )
+        if st.button("✨ AI로 예약 자동 추출 & 등록", use_container_width=True):
+            if not raw_booking_text.strip():
+                st.warning("예약 확인 텍스트를 입력해 주세요.")
+            else:
+                with st.spinner("Gemini가 예약 정보를 추출하고 있습니다..."):
+                    try:
+                        added = parse_and_add_booking(raw_booking_text)
+                        st.session_state["flash"] = (
+                            "success",
+                            f"새 예약 '{added.get('title', '')}' ({added.get('total_price_krw', 0):,}원)이 장부에 등록되었습니다!",
+                        )
+                        st.rerun()
+                    except Exception as exc:
+                        st.error(f"예약 파싱 오류: {exc}")
     with tab_history:
         for h in reversed(get_decision_history()):
             st.markdown(f"- `{h['event_id']}` **{h['action']}** — {h['reason']}")
