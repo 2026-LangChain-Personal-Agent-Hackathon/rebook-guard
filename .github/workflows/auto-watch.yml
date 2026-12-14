@@ -6,6 +6,9 @@ on:
     - cron: "0 * * * *"
   workflow_dispatch: # GitHub Actions 탭에서 수동 즉시 실행 가능
 
+permissions:
+  contents: write
+
 jobs:
   check-price-alerts:
     runs-on: ubuntu-latest
@@ -29,3 +32,13 @@ jobs:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           CANCEL_RECIPIENT_EMAIL: ${{ secrets.CANCEL_RECIPIENT_EMAIL }}
         run: python watcher.py --once
+
+      - name: Auto-save updated bookings & decision history
+        run: |
+          git config user.name "RebookGuard Bot"
+          git config user.email "rebookguard-bot@users.noreply.github.com"
+          git add data/bookings.json data/decision_history.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(bot): auto-sync bookings and decision history"
+            git push origin main
+          fi
