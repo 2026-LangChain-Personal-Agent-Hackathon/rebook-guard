@@ -100,6 +100,10 @@ def fetch_gmail_price_alerts(limit: int = 5) -> list[dict[str, Any]]:
             sender = _decode_mime_header(msg.get("From"))
             date_str = msg.get("Date", "")
 
+            # RebookGuard가 스스로 보낸 알림/취소 메일은 무시 (무한 루프 방지)
+            if "[RebookGuard 알림]" in subject or "[예약 취소 요청]" in subject:
+                continue
+
             combined_check = f"{subject} {sender}".lower()
             if not any(k in combined_check for k in keywords):
                 continue
