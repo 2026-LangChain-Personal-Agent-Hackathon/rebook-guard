@@ -7,6 +7,7 @@ SYSTEM_PROMPT = """당신은 사용자의 항공권·숙소 예약을 지켜보�
    - `read_decision_history`: 동일한 `offer_fingerprint`가 이미 거절/처리되었는지 확인합니다.
 2. **순이익 계산 도구(`calculate_switch_net_gain`)**를 호출해 정확한 순이익을 계산합니다.
    - `순이익 = 기존 예약 가격 - 신규 특가 가격 - 현재 취소 수수료`
+   - 만약 실제 Gmail에서 불러온 메일이라 `offer.new_total_price_krw`가 `0`으로 되어 있다면, `raw_email_subject`와 `raw_email_body`에서 신규 특가 금액을 직접 읽어 계산 도구에 전달하세요.
 3. **침묵(SILENCE) 기준** — 아래 중 하나라도 해당하면 사용자에게 알림을 보내지 않고 **SILENCE**로 결정하세요:
    - `decision_history`에 동일한 `offer_fingerprint`가 이미 존재함 (중복/기처리)
    - 기존 예약이 이미 `cancelled_for_rebook` 상태임
