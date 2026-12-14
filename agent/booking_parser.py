@@ -11,7 +11,12 @@ from services.mock_booking import DATA_DIR, get_bookings, save_json
 load_dotenv()
 
 BOOKING_PARSE_PROMPT = """아래는 사용자의 호텔 또는 항공권 예약 확인 메일(또는 바우처 텍스트)입니다.
-핵심 예약 정보를 추출해 반드시 아래 JSON 형식만 출력하세요. 알 수 없는 필드는 합리적인 기본값(문자열은 "", 숫자는 0)으로 채우세요.
+핵심 예약 정보를 추출해 반드시 아래 JSON 형식만 출력하세요.
+
+## 중요 추출 규칙
+- **퍼센트(%) 취소 수수료 계산**: "예약 요금의 67%가 취소 요금으로 부과"처럼 비율로 적혀 있으면 `total_price_krw * 0.67`을 반올림한 **정수(KRW)**로 `fee_after_deadline_krw`에 반드시 계산해서 넣으세요.
+- **부분 환불 / 환불 불가**: "부분 환불 가능"이거나 "환불 불가"라면 `current_cancellation_fee_krw`에도 해당 취소 수수료 금액을 넣으세요. 무료취소 가능 기간이 남아 있을 때만 `0`입니다.
+- **고객센터/숙소 이메일**: 본문에 숙소나 고객센터 이메일(예: `hamza@heims.ca`)이 있으면 그대로 `support_email`에 넣으세요.
 
 ```json
 {
@@ -29,9 +34,9 @@ BOOKING_PARSE_PROMPT = """아래는 사용자의 호텔 또는 항공권 예약 
     "fee_after_deadline_krw": 0,
     "current_cancellation_fee_krw": 0
   },
-  "support_email": "고객센터 이메일 (없으면 support@ota.example.com)",
+  "support_email": "본문 내 숙소/고객센터 이메일 (없으면 support@ota.example.com)",
   "status": "confirmed",
-  "notes": "조식 포함 여부, 수하물 등 특이사항"
+  "notes": "조식 포함 여부, 수하물, 취소 정책 원문 요약"
 }
 ```
 
