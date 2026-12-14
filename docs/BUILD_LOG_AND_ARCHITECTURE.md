@@ -81,6 +81,7 @@ flowchart LR
    - 브라우저 없이 터미널에서 상시 실행(`python watcher.py --interval 300`) 또는 1회 실행(`python watcher.py --once`).
 3. **24시간 무료 클라우드 감시 (GitHub Actions + `services/github_actions.py`)**:
    - `.github/workflows/auto-watch.yml`이 **1시간마다(`0 * * * *`)** `python watcher.py --once`를 실행하므로 **PC를 꺼도 24시간 감시**.
+   - 실행 후 `data/bookings.json`이나 `data/decision_history.json`에 변경이 생기면 **RebookGuard Bot이 자동으로 저장소에 커밋·푸시(Auto-sync)**하여 수동 `git push` 없이도 새 예약과 중복 방지 이력이 유지됨.
    - `services/github_actions.py`가 GitHub REST API(`/actions/workflows/auto-watch.yml/enable|disable`)를 호출해 **Streamlit 사이드바 토글 1번으로 원격 ON/OFF** 가능.
 
 ---

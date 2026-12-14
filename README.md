@@ -48,6 +48,7 @@
    - 브라우저 없이 터미널에서 상시 실행 (`python watcher.py --interval 300`)
 3. **24시간 무료 클라우드 감시 (`.github/workflows/auto-watch.yml`)**:
    - PC가 꺼져 있어도 **GitHub Actions**가 **1시간마다(`0 * * * *`)** `python watcher.py --once`를 자동 실행
+   - 새 예약 확정 메일 등록(`data/bookings.json`) 및 판단 이력(`data/decision_history.json`)이 생기면 **GitHub Actions 봇이 스스로 저장소에 자동 커밋·푸시(Auto-sync)**하여 수동 `git push` 없이도 상태를 유지하고 중복 알림을 방지합니다.
 
 > 📘 더 상세한 구현 과정과 연결 구조는 [docs/BUILD_LOG_AND_ARCHITECTURE.md](docs/BUILD_LOG_AND_ARCHITECTURE.md)에서 확인하실 수 있습니다.
 
