@@ -41,5 +41,32 @@
     "support_email": "flight-support@trip-mock.example.com",
     "status": "confirmed",
     "notes": "취소 수수료 1인당 5만 원(총 10만 원) 발생 구간"
+  },
+  {
+    "booking_id": "RF-2026-81228",
+    "type": "flight",
+    "platform": "에어로케이",
+    "title": "청주(CJJ) ↔ 도쿄 나리타(NRT) 왕복 직항",
+    "location": "도쿄 나리타",
+    "room_type": "이코노미",
+    "check_in": "2026-12-28",
+    "check_out": "2026-12-31",
+    "total_price_krw": 850000,
+    "cancellation_policy": {
+      "free_cancellation_until": "2026-12-25T23:59:00+09:00",
+      "fee_after_deadline_krw": 80000,
+      "current_cancellation_fee_krw": 0
+    },
+    "support_email": "support@aerok-mock.example.com",
+    "status": "confirmed",
+    "notes": "성인 1명, 위탁 수하물 15kg 포함, 2026-12-25까지 무료 취소 가능 (이후 취소 수수료 80,000원)",
+    "created_at": "2026-12-14 17:45:45",
+    "raw_email": {
+      "message_id": "",
+      "subject": "직접 입력한 예약 확인서",
+      "sender": "직접 입력",
+      "date": "",
+      "body": "[에어로케이 항공권 예약 확정서]\n예약번호: RF-2026-81228\n노선: 청주(CJJ) ↔ 도쿄 나리타(NRT) 왕복 직항 (성인 1명)\n항공사: 에어로케이 (Aero K Airlines)\n출발일: 2026-12-28 / 귀국일: 2026-12-31\n좌석 등급: 이코노미 (위탁 수하물 15kg 포함)\n총 결제 금액: 850,000원\n취소 규정: 2026-12-25까지 무료 취소 가능 (이후 취소 수수료 80,000원)\n고객센터: support@aerok-mock.example.com"
+    }
   }
 ]
