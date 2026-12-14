@@ -3,7 +3,11 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from agent.core import evaluate_event
-from services.email_service import fetch_gmail_price_alerts, is_gmail_configured
+from services.email_service import (
+    fetch_gmail_price_alerts,
+    is_gmail_configured,
+    send_proactive_alert_email,
+)
 from services.mock_booking import (
     execute_approved_rebook,
     get_bookings,
@@ -147,9 +151,16 @@ if auto_watch and is_gmail_configured():
                 st.session_state["last_trace"] = trace
                 st.session_state["last_event"] = evt
                 if trace["result"].get("decision") == "PROPOSE_SWITCH":
+                    res_data = trace["result"]
+                    send_proactive_alert_email(
+                        summary=res_data.get("summary", ""),
+                        reasoning=res_data.get("reasoning", ""),
+                        net_gain_krw=int(res_data.get("net_gain_krw", 0)),
+                        booking_url=res_data.get("booking_url", evt["offer"]["booking_url"]),
+                    )
                     st.session_state["flash"] = (
                         "success",
-                        f"🤖 [자동 감지] 새 메일 '{evt['raw_email_subject']}'에서 갈아타기 기회를 포착했습니다!",
+                        f"🤖 [자동 감지 + 알림 발송] 새 메일 '{evt['raw_email_subject']}'에서 갈아타기 기회를 포착해 본인 메일로 알림을 보냈습니다!",
                     )
                 else:
                     st.session_state["flash"] = (

@@ -48,6 +48,25 @@ def send_real_email(to_addr: str, subject: str, body: str) -> dict[str, Any]:
     return {"sent": True, "mode": "real_gmail_smtp", "to": actual_to}
 
 
+def send_proactive_alert_email(summary: str, reasoning: str, net_gain_krw: int, booking_url: str) -> dict[str, Any]:
+    """갈아타기 이득(PROPOSE_SWITCH) 포착 시 사용자 본인 메일(휴대폰 푸시)로 요약 알림을 발송합니다."""
+    if not is_gmail_configured():
+        return {"sent": False, "mode": "mock"}
+
+    user = os.getenv("GMAIL_USER", "").strip()
+    subject = f"[RebookGuard 알림] +{net_gain_krw:,}원 갈아타기 기회 포착! (승인 대기)"
+    body = (
+        f"RebookGuard가 새로운 가격 역전 기회를 포착했습니다.\n\n"
+        f"■ 요약: {summary}\n"
+        f"■ 예상 순이익 (취소 수수료 반영): +{net_gain_krw:,}원\n"
+        f"■ 판단 근거:\n{reasoning}\n\n"
+        f"■ 신규 특가 예약 화면:\n{booking_url}\n\n"
+        f"※ 실제 취소 메일 발송은 사용자 승인 전까지 실행되지 않습니다.\n"
+        f"RebookGuard 대시보드(http://localhost:8501)에서 [승인] 또는 [거절]을 선택해 주세요."
+    )
+    return send_real_email(user, subject, body)
+
+
 def fetch_gmail_price_alerts(limit: int = 5) -> list[dict[str, Any]]:
     """Gmail 받은편지함(IMAP)에서 최근 가격 알림/여행 특가 메일을 가져와 이벤트 형식으로 변환합니다."""
     if not is_gmail_configured():
