@@ -78,8 +78,14 @@ with st.sidebar:
         st.info("`.env`에 `GOOGLE_API_KEY`가 없어 로컬 시뮬레이션 모드로 동작합니다.")
     if is_gmail_configured():
         st.success("📬 Gmail 실제 수신/발송 연동됨")
+        auto_watch = st.toggle(
+            "🤖 자동 감시 모드 (15초마다 확인)",
+            value=False,
+            help="켜두면 버튼을 누르지 않아도 15초마다 새 Gmail 가격 알림을 자동 감지해 에이전트를 실행합니다.",
+        )
     else:
         st.caption("📬 Gmail 미연동 (로컬 이벤트 & Outbox 모드)")
+        auto_watch = False
 
     st.divider()
     st.subheader("👤 내 여행 선호 프로필")
@@ -116,6 +122,46 @@ with st.sidebar:
         st.session_state.pop("gmail_events", None)
         st.session_state["flash"] = ("info", "데모 데이터가 초기 상태로 리셋되었습니다.")
         st.rerun()
+
+# 자동 감시 모드: 새 메일이 오면 클릭 없이 자동으로 Deep Agent 실행
+if auto_watch and is_gmail_configured():
+    @st.fragment(run_every=15)
+    def _auto_watch_gmail():
+        seen_ids: set[str] = st.session_state.setdefault("auto_seen_gmail_ids", set())
+        try:
+            fetched = fetch_gmail_price_alerts(limit=5)
+        except Exception:
+            return
+        st.session_state["gmail_events"] = fetched
+        # 처음 켰을 때는 기존 메일을 이미 본 것으로 등록해두고, 이후 새로 도착한 메일만 자동 실행
+        if not st.session_state.get("auto_watch_initialized", False):
+            for evt in fetched:
+                seen_ids.add(evt["event_id"])
+            st.session_state["auto_watch_initialized"] = True
+            return
+
+        for evt in fetched:
+            if evt["event_id"] not in seen_ids:
+                seen_ids.add(evt["event_id"])
+                trace = evaluate_event(evt, use_live_llm=use_live)
+                st.session_state["last_trace"] = trace
+                st.session_state["last_event"] = evt
+                if trace["result"].get("decision") == "PROPOSE_SWITCH":
+                    st.session_state["flash"] = (
+                        "success",
+                        f"🤖 [자동 감지] 새 메일 '{evt['raw_email_subject']}'에서 갈아타기 기회를 포착했습니다!",
+                    )
+                else:
+                    st.session_state["flash"] = (
+                        "info",
+                        f"🤖 [자동 감지] 새 메일 '{evt['raw_email_subject']}'을 확인했으나 침묵(개입 불필요) 처리했습니다.",
+                    )
+                st.rerun()
+
+    _auto_watch_gmail()
+    st.caption("🟢 자동 감시 중 — 새 가격 알림 메일이 도착하면 클릭 없이 자동으로 판단합니다 (15초 주기)")
+else:
+    st.session_state["auto_watch_initialized"] = False
 
 # Main layout
 col_left, col_right = st.columns([1.05, 1.35], gap="large")
