@@ -9,6 +9,11 @@ from services.email_service import (
     is_gmail_configured,
     send_proactive_alert_email,
 )
+from services.github_actions import (
+    get_cloud_watch_state,
+    is_github_token_configured,
+    set_cloud_watch_enabled,
+)
 from services.mock_booking import (
     execute_approved_rebook,
     get_bookings,
@@ -100,6 +105,27 @@ with st.sidebar:
         st.caption("📬 Gmail 미연동 (로컬 이벤트 & Outbox 모드)")
         auto_watch = False
         watch_interval = 60
+
+    # 24시간 클라우드 감시 (GitHub Actions) 원격 ON/OFF
+    if is_github_token_configured():
+        try:
+            cloud_active, _ = get_cloud_watch_state()
+            new_cloud_state = st.toggle(
+                "☁️ 24시간 클라우드 감시 (GitHub)",
+                value=cloud_active,
+                help="PC가 꺼져 있어도 1시간마다 GitHub Actions가 자동 감시합니다.",
+            )
+            if new_cloud_state != cloud_active:
+                set_cloud_watch_enabled(new_cloud_state)
+                st.toast(
+                    "24시간 클라우드 감시가 켜졌습니다!" if new_cloud_state else "24시간 클라우드 감시가 꺼졌습니다.",
+                    icon="☁️",
+                )
+                st.rerun()
+        except Exception as exc:
+            st.caption(f"☁️ 클라우드 감시 상태 조회 실패: {exc}")
+    else:
+        st.caption("☁️ 클라우드 감시 원격 제어: `.env`에 `GITHUB_TOKEN` 추가 시 활성화")
 
     st.divider()
     st.subheader("👤 내 여행 선호 프로필")
