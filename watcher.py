@@ -70,8 +70,45 @@ def run_watcher(interval_sec: int) -> None:
             print(f"[{now}] [오류] {e}")
 
 
+def run_once() -> None:
+    """GitHub Actions Cron 등에서 1회 실행 후 종료하는 모드."""
+    if not is_gmail_configured():
+        print("[스킵] GMAIL_USER / GMAIL_APP_PASSWORD가 설정되지 않았습니다.")
+        return
+
+    from services.mock_booking import get_decision_history
+
+    history = get_decision_history()
+    seen_fps = {h.get("offer_fingerprint") for h in history}
+    fetched = fetch_gmail_price_alerts(limit=5)
+    new_events = [e for e in fetched if e["offer_fingerprint"] not in seen_fps]
+
+    if not new_events:
+        print("새 가격 알림 없음 (침묵 유지)")
+        return
+
+    for evt in new_events:
+        print(f"📩 새 메일 감지: {evt['raw_email_subject']}")
+        trace = evaluate_event(evt, use_live_llm=True)
+        res = trace["result"]
+        decision = res.get("decision", "SILENCE")
+        print(f"   → 판단: {decision} | {res.get('summary', '')}")
+        if decision == "PROPOSE_SWITCH":
+            send_proactive_alert_email(
+                summary=res.get("summary", ""),
+                reasoning=res.get("reasoning", ""),
+                net_gain_krw=int(res.get("net_gain_krw", 0)),
+                booking_url=res.get("booking_url", evt["offer"]["booking_url"]),
+            )
+            print("   → 📬 사용자 Gmail로 갈아타기 알림 발송 완료!")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="RebookGuard Headless Background Watcher")
     parser.add_argument("--interval", type=int, default=300, help="Gmail 감시 주기(초), 기본 300초(5분)")
+    parser.add_argument("--once", action="store_true", help="1회만 확인하고 종료 (GitHub Actions Cron용)")
     args = parser.parse_args()
-    run_watcher(args.interval)
+    if args.once:
+        run_once()
+    else:
+        run_watcher(args.interval)
