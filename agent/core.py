@@ -40,11 +40,10 @@ def create_rebook_agent():
     if not api_key or api_key == "your_google_api_key_here":
         raise ValueError("GOOGLE_API_KEY가 설정되지 않았습니다. .env 파일을 확인해 주세요.")
 
-    model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     llm = ChatGoogleGenerativeAI(
         model=model_name,
         google_api_key=api_key,
-        temperature=0.1,
     )
     return create_deep_agent(
         model=llm,
