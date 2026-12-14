@@ -2,8 +2,8 @@ name: RebookGuard 24/7 Auto-Watch
 
 on:
   schedule:
-    # 30분마다 자동 실행 (PC가 꺼져 있어도 동작)
-    - cron: "*/30 * * * *"
+    # 1시간마다 자동 실행 (PC가 꺼져 있어도 동작)
+    - cron: "0 * * * *"
   workflow_dispatch: # GitHub Actions 탭에서 수동 즉시 실행 가능
 
 jobs:
