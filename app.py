@@ -26,7 +26,7 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    .block-container { padding-top: 1.8rem; padding-bottom: 2rem; }
+    .block-container { padding-top: 3.2rem; padding-bottom: 2rem; }
     .rg-card {
         border: 1px solid rgba(128, 128, 128, 0.22);
         border-radius: 12px;
