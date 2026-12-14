@@ -83,13 +83,22 @@ with st.sidebar:
     if is_gmail_configured():
         st.success("📬 Gmail 실제 수신/발송 연동됨")
         auto_watch = st.toggle(
-            "🤖 자동 감시 모드 (15초마다 확인)",
+            "🤖 자동 감시 모드",
             value=False,
-            help="켜두면 버튼을 누르지 않아도 15초마다 새 Gmail 가격 알림을 자동 감지해 에이전트를 실행합니다.",
+            help="켜두면 버튼을 누르지 않아도 설정한 주기마다 새 Gmail 가격 알림을 자동 감지해 에이전트를 실행합니다.",
+        )
+        watch_interval = st.selectbox(
+            "감시 주기",
+            options=[15, 60, 300, 900],
+            index=0,
+            format_func=lambda s: f"{s}초 (데모용)" if s == 15 else f"{s // 60}분",
+            disabled=not auto_watch,
+            help="실사용 시에는 5분~15분을 권장합니다. 15초는 데모 테스트용입니다.",
         )
     else:
         st.caption("📬 Gmail 미연동 (로컬 이벤트 & Outbox 모드)")
         auto_watch = False
+        watch_interval = 60
 
     st.divider()
     st.subheader("👤 내 여행 선호 프로필")
@@ -129,7 +138,7 @@ with st.sidebar:
 
 # 자동 감시 모드: 새 메일이 오면 클릭 없이 자동으로 Deep Agent 실행
 if auto_watch and is_gmail_configured():
-    @st.fragment(run_every=15)
+    @st.fragment(run_every=watch_interval)
     def _auto_watch_gmail():
         seen_ids: set[str] = st.session_state.setdefault("auto_seen_gmail_ids", set())
         try:
@@ -170,7 +179,8 @@ if auto_watch and is_gmail_configured():
                 st.rerun()
 
     _auto_watch_gmail()
-    st.caption("🟢 자동 감시 중 — 새 가격 알림 메일이 도착하면 클릭 없이 자동으로 판단합니다 (15초 주기)")
+    interval_label = f"{watch_interval}초" if watch_interval < 60 else f"{watch_interval // 60}분"
+    st.caption(f"🟢 자동 감시 중 — 새 가격 알림 메일이 도착하면 클릭 없이 자동으로 판단합니다 ({interval_label} 주기)")
 else:
     st.session_state["auto_watch_initialized"] = False
 
