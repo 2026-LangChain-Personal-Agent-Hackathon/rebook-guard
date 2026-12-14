@@ -63,7 +63,11 @@ def parse_and_add_booking(
     match = re.search(r"```json\s*(\{.*?\})\s*```", content, re.DOTALL)
     raw_json = match.group(1) if match else content.strip()
     parsed = json.loads(raw_json)
+    from datetime import datetime, timedelta, timezone
+
+    kst = timezone(timedelta(hours=9))
     parsed["status"] = "confirmed"
+    parsed["created_at"] = datetime.now(kst).strftime("%Y-%m-%d %H:%M:%S")
     parsed["raw_email"] = {
         "message_id": (email_meta or {}).get("id", ""),
         "subject": (email_meta or {}).get("subject", "직접 입력한 예약 확인서"),

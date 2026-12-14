@@ -283,6 +283,7 @@ with col_left:
             else:
                 badge = '<span class="rg-badge-muted">교체 취소됨</span>'
             fee = b.get("cancellation_policy", {}).get("current_cancellation_fee_krw", 0)
+            created_at = str(b.get("created_at", "")).replace("T", " ")[:19] or "초기 샘플"
             st.markdown(
                 f"""<div class="rg-card">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -290,6 +291,9 @@ with col_left:
                 </div>
                 <div style="font-size:0.85rem;color:#555;margin-top:4px;">
                     <code>{b['booking_id']}</code> · {b['platform']} · 결제액 <strong>{b['total_price_krw']:,}원</strong> · 취소 수수료 {fee:,}원
+                </div>
+                <div style="font-size:0.78rem;color:#888;margin-top:3px;">
+                    🕒 등록 시각: {created_at}
                 </div>
                 </div>""",
                 unsafe_allow_html=True,
@@ -319,9 +323,10 @@ with col_left:
             conf_idx = st.selectbox(
                 "불러온 예약 확인서 선택",
                 range(len(gmail_confs)),
-                format_func=lambda i: f"{gmail_confs[i]['subject'][:45]} ({gmail_confs[i]['date'][:16]})",
+                format_func=lambda i: f"{gmail_confs[i]['subject'][:42]} ({gmail_confs[i]['date'][:22]})",
             )
             selected_conf_meta = gmail_confs[conf_idx]
+            st.caption(f"🕒 메일 수신 시각: `{selected_conf_meta.get('date', '')}`")
             default_booking_text = selected_conf_meta["body"]
 
         raw_booking_text = st.text_area(
@@ -340,14 +345,15 @@ with col_left:
                         added = parse_and_add_booking(raw_booking_text, email_meta=selected_conf_meta)
                         st.session_state["flash"] = (
                             "success",
-                            f"새 예약 '{added.get('title', '')}' ({added.get('total_price_krw', 0):,}원)이 원본 이메일과 함께 장부에 등록되었습니다!",
+                            f"새 예약 '{added.get('title', '')}' ({added.get('total_price_krw', 0):,}원)이 등록되었습니다! (등록 시각: {added.get('created_at', '')})",
                         )
                         st.rerun()
                     except Exception as exc:
                         st.error(f"예약 파싱 오류: {exc}")
     with tab_history:
         for h in reversed(get_decision_history()):
-            st.markdown(f"- `{h['event_id']}` **{h['action']}** — {h['reason']}")
+            ts = str(h.get("timestamp", "")).replace("T", " ")[:19]
+            st.markdown(f"- `{ts}` · `{h['event_id']}` **{h['action']}** — {h['reason']}")
 
 with col_right:
     st.subheader("🤖 에이전트 판단 결과 & 승인 통제")
