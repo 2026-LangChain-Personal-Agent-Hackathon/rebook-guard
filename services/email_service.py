@@ -233,3 +233,56 @@ def fetch_gmail_price_alerts(limit: int = 5) -> list[dict[str, Any]]:
             )
 
     return alerts
+
+
+def fetch_gmail_booking_confirmations(limit: int = 5) -> list[dict[str, Any]]:
+    """Gmail 받은편지함(IMAP)에서 예약 확인서/확정서 메일을 가져옵니다."""
+    if not is_gmail_configured():
+        raise ValueError("GMAIL_USER와 GMAIL_APP_PASSWORD를 .env에 먼저 설정해 주세요.")
+
+    user = os.getenv("GMAIL_USER", "").strip()
+    pw = os.getenv("GMAIL_APP_PASSWORD", "").strip()
+
+    confirmations: list[dict[str, Any]] = []
+    with imaplib.IMAP4_SSL("imap.gmail.com") as mail:
+        mail.login(user, pw)
+        mail.select("INBOX")
+
+        status, data = mail.search(None, "ALL")
+        if status != "OK" or not data or not data[0]:
+            return []
+
+        msg_ids = data[0].split()[-40:]
+        keywords = ("예약 확정", "예약 확인", "예약번호", "예약 번호", "booking confirmation", "itinerary", "e-ticket", "바우처")
+
+        for mid in reversed(msg_ids):
+            if len(confirmations) >= limit:
+                break
+            st, msg_data = mail.fetch(mid, "(RFC822)")
+            if st != "OK" or not msg_data or not isinstance(msg_data[0], tuple):
+                continue
+
+            msg = email.message_from_bytes(msg_data[0][1])
+            subject = _decode_mime_header(msg.get("Subject"))
+            sender = _decode_mime_header(msg.get("From"))
+            date_str = msg.get("Date", "")
+
+            if "[RebookGuard 알림]" in subject or "[예약 취소 요청]" in subject:
+                continue
+
+            if not any(k in subject.lower() for k in keywords):
+                continue
+
+            body, extracted_url = _extract_body_and_url(msg)
+            confirmations.append(
+                {
+                    "id": mid.decode(),
+                    "subject": subject,
+                    "sender": sender,
+                    "date": date_str,
+                    "body": body if body else "(본문 텍스트 없음)",
+                    "url": extracted_url,
+                }
+            )
+
+    return confirmations

@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 from agent.booking_parser import parse_and_add_booking
 from agent.core import evaluate_event
 from services.email_service import (
+    fetch_gmail_booking_confirmations,
     fetch_gmail_price_alerts,
     is_gmail_configured,
     send_proactive_alert_email,
@@ -271,24 +272,53 @@ with col_left:
                 </div>""",
                 unsafe_allow_html=True,
             )
+            if b.get("raw_email"):
+                raw_e = b["raw_email"]
+                with st.expander(f"📄 예약 확인 이메일 원본 보기 ({b['booking_id']})"):
+                    st.caption(f"제목: {raw_e.get('subject', '')} | 보낸사람: {raw_e.get('sender', '')} | 일시: {raw_e.get('date', '')}")
+                    st.text(raw_e.get("body", ""))
     with tab_add:
-        st.caption("아고다·트립닷컴·항공사 예약 확인 메일이나 바우처 내용을 붙여넣으면 AI가 자동으로 장부에 등록합니다.")
+        st.caption("Gmail에서 예약 확인서를 바로 불러오거나, 바우처 내용을 붙여넣으면 AI가 장부에 등록하고 원본도 함께 보관합니다.")
+        if st.button("📥 Gmail에서 예약 확인서 불러오기", use_container_width=True, disabled=not is_gmail_configured()):
+            try:
+                confs = fetch_gmail_booking_confirmations(limit=5)
+                st.session_state["gmail_confirmations"] = confs
+                if confs:
+                    st.toast(f"예약 확인서 메일 {len(confs)}건을 불러왔습니다!", icon="📥")
+                else:
+                    st.toast("최근 메일 중 예약 확인서 메일이 없습니다.", icon="ℹ️")
+            except Exception as exc:
+                st.error(f"Gmail 조회 오류: {exc}")
+
+        selected_conf_meta = None
+        default_booking_text = ""
+        gmail_confs = st.session_state.get("gmail_confirmations", [])
+        if gmail_confs:
+            conf_idx = st.selectbox(
+                "불러온 예약 확인서 선택",
+                range(len(gmail_confs)),
+                format_func=lambda i: f"{gmail_confs[i]['subject'][:45]} ({gmail_confs[i]['date'][:16]})",
+            )
+            selected_conf_meta = gmail_confs[conf_idx]
+            default_booking_text = selected_conf_meta["body"]
+
         raw_booking_text = st.text_area(
             "예약 확인 메일 / 바우처 텍스트",
-            height=130,
+            value=default_booking_text,
+            height=140,
             placeholder="예: [아고다 예약 확정] 예약번호 AGD-99102 / 오사카 난바 오리엔탈 호텔 / 2027-02-10~02-12 (2박, 조식 포함) / 결제액 480,000원 / 2027-02-07까지 무료취소",
             label_visibility="collapsed",
         )
         if st.button("✨ AI로 예약 자동 추출 & 등록", use_container_width=True):
             if not raw_booking_text.strip():
-                st.warning("예약 확인 텍스트를 입력해 주세요.")
+                st.warning("예약 확인 텍스트를 입력하거나 Gmail에서 불러와 주세요.")
             else:
-                with st.spinner("Gemini가 예약 정보를 추출하고 있습니다..."):
+                with st.spinner("Gemini가 예약 정보를 추출하고 원본 메일과 함께 저장 중..."):
                     try:
-                        added = parse_and_add_booking(raw_booking_text)
+                        added = parse_and_add_booking(raw_booking_text, email_meta=selected_conf_meta)
                         st.session_state["flash"] = (
                             "success",
-                            f"새 예약 '{added.get('title', '')}' ({added.get('total_price_krw', 0):,}원)이 장부에 등록되었습니다!",
+                            f"새 예약 '{added.get('title', '')}' ({added.get('total_price_krw', 0):,}원)이 원본 이메일과 함께 장부에 등록되었습니다!",
                         )
                         st.rerun()
                     except Exception as exc:

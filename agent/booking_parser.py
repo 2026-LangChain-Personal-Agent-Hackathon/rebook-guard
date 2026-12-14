@@ -44,8 +44,11 @@ BOOKING_PARSE_PROMPT = """아래는 사용자의 호텔 또는 항공권 예약 
 """
 
 
-def parse_and_add_booking(raw_text: str) -> dict[str, Any]:
-    """예약 확인 메일/바우처 텍스트를 Gemini로 파싱해 bookings.json에 추가합니다."""
+def parse_and_add_booking(
+    raw_text: str,
+    email_meta: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """예약 확인 메일/바우처 텍스트를 Gemini로 파싱해 원본 메일과 함께 bookings.json에 추가합니다."""
     api_key = os.getenv("GOOGLE_API_KEY", "").strip()
     if not api_key or api_key == "your_google_api_key_here":
         raise ValueError("예약 자동 파싱을 위해 .env에 GOOGLE_API_KEY가 필요합니다.")
@@ -61,6 +64,12 @@ def parse_and_add_booking(raw_text: str) -> dict[str, Any]:
     raw_json = match.group(1) if match else content.strip()
     parsed = json.loads(raw_json)
     parsed["status"] = "confirmed"
+    parsed["raw_email"] = {
+        "subject": (email_meta or {}).get("subject", "직접 입력한 예약 확인서"),
+        "sender": (email_meta or {}).get("sender", "직접 입력"),
+        "date": (email_meta or {}).get("date", ""),
+        "body": raw_text,
+    }
 
     bookings = get_bookings()
     bookings.append(parsed)
