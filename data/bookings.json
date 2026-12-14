@@ -1,0 +1,45 @@
+[
+  {
+    "booking_id": "AGD-2026-88412",
+    "type": "hotel",
+    "platform": "Agoda",
+    "title": "호텔 그레이서리 신주쿠 (Hotel Gracery Shinjuku)",
+    "location": "도쿄 신주쿠 (역 도보 5분)",
+    "room_type": "스탠다드 더블룸 (조식 포함)",
+    "check_in": "2027-01-15",
+    "check_out": "2027-01-18",
+    "nights": 3,
+    "guests": 2,
+    "total_price_krw": 840000,
+    "cancellation_policy": {
+      "free_cancellation_until": "2027-01-12T23:59:00+09:00",
+      "fee_after_deadline_krw": 280000,
+      "current_cancellation_fee_krw": 0
+    },
+    "support_email": "kr-support@agoda-mock.example.com",
+    "status": "confirmed",
+    "notes": "신주쿠 중심가 위치 최우선으로 예약함"
+  },
+  {
+    "booking_id": "TRP-2026-55190",
+    "type": "flight",
+    "platform": "Trip.com",
+    "title": "인천(ICN) ↔ 도쿄 나리타(NRT) 왕복 직항",
+    "airline": "대한항공 (KE703 / KE704)",
+    "departure_date": "2027-01-15",
+    "return_date": "2027-01-18",
+    "direct": true,
+    "departure_time": "10:10",
+    "arrival_time": "12:35",
+    "passengers": 2,
+    "total_price_krw": 620000,
+    "cancellation_policy": {
+      "free_cancellation_until": "2026-12-01T23:59:00+09:00",
+      "fee_after_deadline_krw": 100000,
+      "current_cancellation_fee_krw": 100000
+    },
+    "support_email": "flight-support@trip-mock.example.com",
+    "status": "confirmed",
+    "notes": "취소 수수료 1인당 5만 원(총 10만 원) 발생 구간"
+  }
+]

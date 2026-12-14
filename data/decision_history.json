@@ -1,0 +1,19 @@
+[
+  {
+    "event_id": "EVT-2026-000",
+    "timestamp": "2026-12-13T14:20:00+09:00",
+    "booking_id": "AGD-2026-88412",
+    "offer_fingerprint": "agoda:gracery-shinjuku:2027-01-15:790000",
+    "action": "rejected_by_user",
+    "reason": "차액 5만 원은 갈아타기 번거로움 대비 부족함 (이미 검토 완료)"
+  },
+  {
+    "event_id": "EVT-2026-004",
+    "timestamp": "2026-12-14T13:23:56+09:00",
+    "booking_id": "AGD-2026-88412",
+    "offer_fingerprint": "tripcom:gracery-shinjuku:2027-01-15:785000",
+    "action": "silenced",
+    "reason": "순이익 +55,000원이 사용자 최소 기준(100,000원) 미만이라 침묵합니다.",
+    "net_gain_krw": 55000
+  }
+]

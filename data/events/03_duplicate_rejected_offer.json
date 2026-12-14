@@ -1,0 +1,24 @@
+{
+  "event_id": "EVT-2026-003",
+  "scenario_name": "3. 침묵 ② — 어제 이미 거절한 동일 특가 재수신 (중복 침묵)",
+  "source": "Agoda Price Alert Email",
+  "received_at": "2026-12-14T11:00:00+09:00",
+  "target_booking_id": "AGD-2026-88412",
+  "offer_fingerprint": "agoda:gracery-shinjuku:2027-01-15:790000",
+  "offer": {
+    "type": "hotel",
+    "platform": "Agoda",
+    "title": "호텔 그레이서리 신주쿠 (Hotel Gracery Shinjuku)",
+    "location": "도쿄 신주쿠 (역 도보 5분)",
+    "room_type": "스탠다드 더블룸 (조식 포함)",
+    "check_in": "2027-01-15",
+    "check_out": "2027-01-18",
+    "guests": 2,
+    "breakfast_included": true,
+    "new_total_price_krw": 790000,
+    "free_cancellation_until": "2027-01-12T23:59:00+09:00",
+    "booking_url": "https://www.agoda.com/ko-kr/hotel-gracery-shinjuku/hotel/tokyo-jp.html?checkIn=2027-01-15&los=3&adults=2"
+  },
+  "raw_email_subject": "[Agoda 리마인드] 호텔 그레이서리 신주쿠 790,000원 특가 진행 중",
+  "raw_email_body": "어제 안내드린 790,000원 요금이 아직 예약 가능합니다."
+}

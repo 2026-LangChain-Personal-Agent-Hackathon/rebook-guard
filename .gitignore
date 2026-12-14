@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+logs/outbox/*.txt
+logs/traces/*.json
+!logs/traces/.gitkeep

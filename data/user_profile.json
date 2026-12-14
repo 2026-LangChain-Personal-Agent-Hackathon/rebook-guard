@@ -1,0 +1,14 @@
+{
+  "user_name": "지훈",
+  "min_net_gain_krw": 100000,
+  "allow_layover": false,
+  "avoid_red_eye_flights": true,
+  "require_breakfast": true,
+  "preferred_hotel_areas": [
+    "신주쿠",
+    "시부야"
+  ],
+  "max_walk_minutes_to_station": 10,
+  "notification_tone": "간결하고 근거 중심 (한국어)",
+  "auto_cancel_without_approval": false
+}

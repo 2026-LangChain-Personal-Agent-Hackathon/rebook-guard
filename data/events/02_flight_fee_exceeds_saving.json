@@ -1,0 +1,24 @@
+{
+  "event_id": "EVT-2026-002",
+  "scenario_name": "2. 침묵 ① — 항공권 7만 원 하락 (취소 수수료 10만 원으로 순손실)",
+  "source": "Skyscanner Price Alert Email",
+  "received_at": "2026-12-14T10:30:00+09:00",
+  "target_booking_id": "TRP-2026-55190",
+  "offer_fingerprint": "skyscanner:icn-nrt:2027-01-15:550000",
+  "offer": {
+    "type": "flight",
+    "platform": "Skyscanner",
+    "title": "인천(ICN) ↔ 도쿄 나리타(NRT) 왕복 직항",
+    "airline": "아시아나항공 (OZ102 / OZ101)",
+    "departure_date": "2027-01-15",
+    "return_date": "2027-01-18",
+    "direct": true,
+    "departure_time": "09:00",
+    "arrival_time": "11:20",
+    "passengers": 2,
+    "new_total_price_krw": 550000,
+    "booking_url": "https://www.skyscanner.co.kr/transport/flights/icn/nrt/270115/270118/?adults=2"
+  },
+  "raw_email_subject": "[Skyscanner] 인천-도쿄 항공권 가격이 70,000원 떨어졌습니다!",
+  "raw_email_body": "2027년 1월 15일~18일 인천-나리타 왕복 직항(2인) 특가 550,000원이 포착되었습니다."
+}
