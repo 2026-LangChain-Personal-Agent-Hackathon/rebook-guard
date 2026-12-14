@@ -185,28 +185,43 @@ def evaluate_event(event: dict[str, Any], use_live_llm: bool = True) -> dict[str
     mode = "live_deep_agent"
 
     if use_live_llm:
-        try:
-            agent = create_rebook_agent()
-            user_message = (
-                "새로운 가격 변동 알림 이벤트가 도착했습니다. "
-                "반드시 읽기 도구와 순이익 계산 도구를 호출한 뒤, 지침에 따라 JSON으로 판단 결과를 출력하세요.\n\n"
-                f"```json\n{json.dumps(event, ensure_ascii=False, indent=2)}\n```"
-            )
-            result = agent.invoke({"messages": [{"role": "user", "content": user_message}]})
-            messages = result.get("messages", [])
-            for msg in messages:
-                if getattr(msg, "tool_calls", None):
-                    for tc in msg.tool_calls:
-                        tool_calls.append({"tool": tc["name"], "args": tc.get("args", {})})
-            final_text = messages[-1].content if messages else ""
-            if isinstance(final_text, list):
-                final_text = "".join(
-                    part.get("text", "") if isinstance(part, dict) else str(part)
-                    for part in final_text
+        import time
+
+        last_err: Exception | None = None
+        for attempt in range(3):
+            try:
+                agent = create_rebook_agent()
+                user_message = (
+                    "새로운 가격 변동 알림 이벤트가 도착했습니다. "
+                    "반드시 읽기 도구와 순이익 계산 도구를 호출한 뒤, 지침에 따라 JSON으로 판단 결과를 출력하세요.\n\n"
+                    f"```json\n{json.dumps(event, ensure_ascii=False, indent=2)}\n```"
                 )
-            parsed = _extract_json_block(final_text)
-        except Exception as e:
-            mode = f"dry_run_fallback ({e})"
+                result = agent.invoke({"messages": [{"role": "user", "content": user_message}]})
+                messages = result.get("messages", [])
+                tool_calls = []
+                for msg in messages:
+                    if getattr(msg, "tool_calls", None):
+                        for tc in msg.tool_calls:
+                            tool_calls.append({"tool": tc["name"], "args": tc.get("args", {})})
+                final_text = messages[-1].content if messages else ""
+                if isinstance(final_text, list):
+                    final_text = "".join(
+                        part.get("text", "") if isinstance(part, dict) else str(part)
+                        for part in final_text
+                    )
+                parsed = _extract_json_block(final_text)
+                last_err = None
+                break
+            except Exception as e:
+                last_err = e
+                if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
+                    if attempt < 2:
+                        time.sleep(7)
+                        continue
+                break
+
+        if last_err is not None:
+            mode = f"dry_run_fallback ({last_err})"
             parsed, tool_calls = _dry_run_evaluate(event)
     else:
         mode = "dry_run"

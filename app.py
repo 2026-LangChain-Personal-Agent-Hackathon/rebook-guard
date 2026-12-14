@@ -3,6 +3,7 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from agent.core import evaluate_event
+from services.email_service import fetch_gmail_price_alerts, is_gmail_configured
 from services.mock_booking import (
     execute_approved_rebook,
     get_bookings,
@@ -75,6 +76,10 @@ with st.sidebar:
     )
     if not has_key:
         st.info("`.env`에 `GOOGLE_API_KEY`가 없어 로컬 시뮬레이션 모드로 동작합니다.")
+    if is_gmail_configured():
+        st.success("📬 Gmail 실제 수신/발송 연동됨")
+    else:
+        st.caption("📬 Gmail 미연동 (로컬 이벤트 & Outbox 모드)")
 
     st.divider()
     st.subheader("👤 내 여행 선호 프로필")
@@ -108,6 +113,7 @@ with st.sidebar:
         reset_demo_data()
         st.session_state.pop("last_trace", None)
         st.session_state.pop("last_event", None)
+        st.session_state.pop("gmail_events", None)
         st.session_state["flash"] = ("info", "데모 데이터가 초기 상태로 리셋되었습니다.")
         st.rerun()
 
@@ -115,8 +121,22 @@ with st.sidebar:
 col_left, col_right = st.columns([1.05, 1.35], gap="large")
 
 with col_left:
-    st.subheader("📩 가격 변동 알림 이벤트")
-    events = list_events()
+    h_evt1, h_evt2 = st.columns([2, 1.2])
+    with h_evt1:
+        st.subheader("📩 가격 변동 알림 이벤트")
+    with h_evt2:
+        if st.button("📬 실제 Gmail 불러오기", use_container_width=True, disabled=not is_gmail_configured()):
+            try:
+                fetched = fetch_gmail_price_alerts(limit=5)
+                st.session_state["gmail_events"] = fetched
+                if fetched:
+                    st.toast(f"실제 Gmail 알림 {len(fetched)}건을 불러왔습니다!", icon="📬")
+                else:
+                    st.toast("최근 메일 중 가격 알림 키워드와 일치하는 메일이 없습니다.", icon="ℹ️")
+            except Exception as exc:
+                st.error(f"Gmail 조회 오류: {exc}")
+
+    events = list_events() + st.session_state.get("gmail_events", [])
     event_labels = [e["scenario_name"] for e in events]
     selected_idx = st.selectbox("테스트할 시나리오 선택", range(len(events)), format_func=lambda i: event_labels[i])
     selected_event = events[selected_idx]

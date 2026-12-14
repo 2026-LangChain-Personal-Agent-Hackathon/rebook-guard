@@ -114,15 +114,22 @@ def execute_approved_rebook(
     bookings.append(new_record)
     save_json(DATA_DIR / "bookings.json", bookings)
 
-    # 취소 요청 메일 Outbox 저장 (Mock 발송)
+    # 취소 요청 메일 발송 (Gmail SMTP 설정 시 실제 발송 + 로컬 Outbox 기록)
+    from services.email_service import send_real_email
+
     OUTBOX_DIR.mkdir(parents=True, exist_ok=True)
     outbox_file = OUTBOX_DIR / f"{target_id}_cancel_{datetime.now(KST).strftime('%Y%m%d_%H%M%S')}.txt"
     support_email = updated_booking["support_email"] if updated_booking else "support@mock.example.com"
+    subject = f"[예약 취소 요청] 예약번호 {target_id}"
+
+    email_result = send_real_email(support_email, subject, cancellation_email_draft)
+    status_label = f"SENT via Gmail SMTP to {email_result.get('to')}" if email_result.get("sent") else "SAVED (Mock Outbox)"
+
     email_content = (
-        f"To: {support_email}\n"
-        f"Subject: [예약 취소 요청] 예약번호 {target_id}\n"
+        f"To: {email_result.get('to', support_email)}\n"
+        f"Subject: {subject}\n"
         f"Sent-At: {_now_kst_iso()}\n"
-        f"Status: SENT (Mock Outbox)\n"
+        f"Status: {status_label}\n"
         f"{'-' * 50}\n"
         f"{cancellation_email_draft}\n"
     )
@@ -134,7 +141,7 @@ def execute_approved_rebook(
         booking_id=target_id,
         offer_fingerprint=event["offer_fingerprint"],
         action="approved_and_executed",
-        reason=f"사용자 승인 완료 — 기존 예약({target_id}) 취소 요청 발송 및 신규 예약 딥링크 오픈 (순이익 +{net_gain_krw:,}원)",
+        reason=f"사용자 승인 완료 — 기존 예약({target_id}) 취소 요청({status_label}) 및 신규 예약 딥링크 오픈 (순이익 +{net_gain_krw:,}원)",
         net_gain_krw=net_gain_krw,
     )
 
@@ -143,6 +150,7 @@ def execute_approved_rebook(
         "new_booking_id": new_booking_id,
         "booking_url": offer["booking_url"],
         "outbox_path": str(outbox_file),
+        "email_result": email_result,
         "net_gain_krw": net_gain_krw,
     }
 
