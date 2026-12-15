@@ -15,5 +15,32 @@
     "action": "silenced",
     "reason": "순이익 +55,000원이 사용자 최소 기준(100,000원) 미만이라 침묵합니다.",
     "net_gain_krw": 55000
+  },
+  {
+    "event_id": "GMAIL-175",
+    "timestamp": "2026-12-15T14:53:45+09:00",
+    "booking_id": "AUTO_MATCH",
+    "offer_fingerprint": "gmail:175:Google 계정 데이터 일부를 Ag",
+    "action": "silenced",
+    "reason": "Agoda 로그인 알림 메일로, 실제 숙박 가격 할인 특가나 변동 내역이 없어 침묵합니다.",
+    "net_gain_krw": 0
+  },
+  {
+    "event_id": "GMAIL-171",
+    "timestamp": "2026-12-15T14:54:03+09:00",
+    "booking_id": "AUTO_MATCH",
+    "offer_fingerprint": "gmail:171:[Agoda 가격 알림] 호텔 그레이",
+    "action": "silenced",
+    "reason": "대상 예약이 없거나 이미 교체/취소된 상태입니다.",
+    "net_gain_krw": 0
+  },
+  {
+    "event_id": "GMAIL-162",
+    "timestamp": "2026-12-15T14:54:09+09:00",
+    "booking_id": "AUTO_MATCH",
+    "offer_fingerprint": "gmail:162:Google One 구독을 유지하기 ",
+    "action": "silenced",
+    "reason": "Google One 구독 요금 변경 안내 메일로 여행 예약/특가와 무관하여 침묵합니다.",
+    "net_gain_krw": 0
   }
 ]
