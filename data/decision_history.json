@@ -42,5 +42,23 @@
     "action": "silenced",
     "reason": "Google One 구독 요금 변경 안내 메일로 여행 예약/특가와 무관하여 침묵합니다.",
     "net_gain_krw": 0
+  },
+  {
+    "event_id": "GMAIL-180",
+    "timestamp": "2026-12-16T10:44:34+09:00",
+    "booking_id": "AUTO_MATCH",
+    "offer_fingerprint": "gmail:180:[광고] JiHun님, 요금이 인하되",
+    "action": "silenced",
+    "reason": "신규 추천 숙소(힐튼 도쿄)는 기존 예약(호텔 그레이서리 신주쿠, 2027-01-15~18, 3박)과 체크아웃 날짜가 일치하지 않고, 중복/기처리된 fingerprint 또는 매칭되는 기존 예약 조건 불일치 및 최소 순이익 기준 미달로 침묵합니다.",
+    "net_gain_krw": 0
+  },
+  {
+    "event_id": "GMAIL-179",
+    "timestamp": "2026-12-16T10:44:41+09:00",
+    "booking_id": "AUTO_MATCH",
+    "offer_fingerprint": "gmail:179:[Advertisement] Your",
+    "action": "silenced",
+    "reason": "Agoda 가입/환영 광고 메일로, 실제 숙박 가격 할인 특가나 구체적인 요금 인하 정보가 없어 침묵합니다.",
+    "net_gain_krw": 0
   }
 ]
