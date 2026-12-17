@@ -78,5 +78,14 @@
     "action": "silenced",
     "reason": "대상 예약이 없거나 이미 교체/취소된 상태입니다.",
     "net_gain_krw": 0
+  },
+  {
+    "event_id": "GMAIL-183",
+    "timestamp": "2026-12-18T00:30:33+09:00",
+    "booking_id": "AUTO_MATCH",
+    "offer_fingerprint": "gmail:183:[광고] JiHun님, 요금이 인하되",
+    "action": "silenced",
+    "reason": "신규 추천 숙소(힐튼 도쿄)는 기존 예약(호텔 그레이서리 신주쿠, 3박)과 숙박 일정 및 조건이 상이하며, 동일 offer_fingerprint 기처리 건으로 침묵합니다.",
+    "net_gain_krw": 0
   }
 ]
