@@ -1,44 +1,14 @@
-name: RebookGuard 24/7 Auto-Watch
-
-on:
-  schedule:
-    # 1시간마다 자동 실행 (PC가 꺼져 있어도 동작)
-    - cron: "0 * * * *"
-  workflow_dispatch: # GitHub Actions 탭에서 수동 즉시 실행 가능
-
+name: RebookGuard local demo checks
+on: workflow_dispatch
 permissions:
-  contents: write
-
+  contents: read
 jobs:
-  check-price-alerts:
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Install dependencies
-        run: pip install -r requirements.txt
-
-      - name: Run RebookGuard watcher once
-        env:
-          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
-          GEMINI_MODEL: gemini-3.5-flash-lite
-          GMAIL_USER: ${{ secrets.GMAIL_USER }}
-          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
-          CANCEL_RECIPIENT_EMAIL: ${{ secrets.CANCEL_RECIPIENT_EMAIL }}
-        run: python watcher.py --once
-
-      - name: Auto-save updated bookings & decision history
-        run: |
-          git config user.name "RebookGuard Bot"
-          git config user.email "rebookguard-bot@users.noreply.github.com"
-          git add data/bookings.json data/decision_history.json
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(bot): auto-sync bookings and decision history"
-            git push origin main
-          fi
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
