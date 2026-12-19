@@ -1,0 +1,861 @@
+[
+  {
+    "id": "90d620bf94f249ddadcbfd2ee2410865",
+    "at": "2027-01-12T18:00:00+09:00",
+    "action": "SILENCE",
+    "reason": "조식 추가비 105,000원 반영 · 예상 절약액 75,000원이 설정한 최소 금액에 미달해요.",
+    "title": "호텔 그레이서리 신주쿠",
+    "bookingId": "AGD-2026-88412",
+    "profile": {
+      "payment_limit": null,
+      "minimum": 100000,
+      "breakfast": true,
+      "refundable": true,
+      "direct": true
+    },
+    "offer": {
+      "id": "f9d3d28d30974e29ba6d82364c577439",
+      "kind": "hotel",
+      "title": "호텔 그레이서리 신주쿠",
+      "platform": "Trip.com",
+      "room": "스탠다드 더블룸",
+      "start": "2027-01-15",
+      "end": "2027-01-18",
+      "guests": 2,
+      "total": 660000,
+      "taxes": true,
+      "breakfast": true,
+      "direct": null,
+      "until": "2027-01-13T23:59:00+09:00",
+      "penalty": 660000,
+      "extra": 105000,
+      "source": "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 660,000원, 세금 포함. 1월 13일 23:59(JST)까지 무료 취소.\n조식은 성인 1인만 포함. 나머지 인원은 1인 1박당 35,000원 별도입니다."
+    },
+    "original": {
+      "id": "AGD-2026-88412",
+      "kind": "hotel",
+      "title": "호텔 그레이서리 신주쿠",
+      "platform": "Agoda",
+      "room": "스탠다드 더블룸",
+      "start": "2027-01-15",
+      "end": "2027-01-18",
+      "guests": 2,
+      "total": 840000,
+      "taxes": true,
+      "breakfast": true,
+      "direct": null,
+      "until": "2027-01-12T23:59:00+09:00",
+      "penalty": 280000,
+      "extra": 0,
+      "source": "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원."
+    },
+    "engine": "live",
+    "trace": [
+      {
+        "tool": "read_booking",
+        "result": {
+          "id": "AGD-2026-88412",
+          "kind": "hotel",
+          "title": "호텔 그레이서리 신주쿠",
+          "platform": "Agoda",
+          "room": "스탠다드 더블룸",
+          "start": "2027-01-15",
+          "end": "2027-01-18",
+          "guests": 2,
+          "total": 840000,
+          "taxes": true,
+          "breakfast": true,
+          "direct": null,
+          "until": "2027-01-12T23:59:00+09:00",
+          "penalty": 280000,
+          "extra": 0,
+          "source": "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원.",
+          "evidence_refs": {
+            "BOOKING:1": "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원."
+          }
+        }
+      },
+      {
+        "tool": "read_offer",
+        "result": {
+          "id": "f9d3d28d30974e29ba6d82364c577439",
+          "kind": "hotel",
+          "title": "호텔 그레이서리 신주쿠",
+          "platform": "Trip.com",
+          "room": "스탠다드 더블룸",
+          "start": "2027-01-15",
+          "end": "2027-01-18",
+          "guests": 2,
+          "total": 660000,
+          "taxes": true,
+          "breakfast": true,
+          "direct": null,
+          "until": "2027-01-13T23:59:00+09:00",
+          "penalty": 660000,
+          "extra": 0,
+          "source": "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 660,000원, 세금 포함. 1월 13일 23:59(JST)까지 무료 취소.\n조식은 성인 1인만 포함. 나머지 인원은 1인 1박당 35,000원 별도입니다.",
+          "evidence_refs": {
+            "OFFER:1": "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 660,000원, 세금 포함. 1월 13일 23:59(JST)까지 무료 취소.",
+            "OFFER:2": "조식은 성인 1인만 포함. 나머지 인원은 1인 1박당 35,000원 별도입니다."
+          }
+        }
+      },
+      {
+        "tool": "read_history",
+        "result": []
+      },
+      {
+        "tool": "read_profile",
+        "result": {
+          "payment_limit": null,
+          "minimum": 100000,
+          "breakfast": true,
+          "refundable": true,
+          "direct": true
+        }
+      },
+      {
+        "tool": "verify_terms",
+        "result": {
+          "decision": "PROPOSE_SWITCH",
+          "reason": "일정과 필수 조건이 일치하고 180,000원을 절약할 수 있어요.",
+          "gain": 180000,
+          "fee": 0
+        }
+      },
+      {
+        "tool": "price_breakfast",
+        "result": {
+          "reference": "OFFER:2",
+          "nights": 3,
+          "uncovered": 1,
+          "nightly": 35000,
+          "extra": 105000,
+          "decision": "SILENCE",
+          "reason": "예상 절약액 75,000원이 설정한 최소 금액에 미달해요.",
+          "gain": 75000,
+          "fee": 0
+        }
+      }
+    ],
+    "evidence": [
+      "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원.",
+      "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 660,000원, 세금 포함. 1월 13일 23:59(JST)까지 무료 취소.",
+      "조식은 성인 1인만 포함. 나머지 인원은 1인 1박당 35,000원 별도입니다."
+    ],
+    "eventId": "3ab69e63c09a4592997dc6bf0cc00a90",
+    "error": null,
+    "gain": 75000,
+    "fee": 0,
+    "scenario": "1인 조식 약관",
+    "captureFile": "local/evaluation/meal-structured/14.json"
+  },
+  {
+    "id": "b73660848dac40b181ea6483de08bdbc",
+    "at": "2027-01-12T18:00:00+09:00",
+    "action": "PROPOSE_SWITCH",
+    "reason": "기존 예약(840,000원) 대비 Trip.com 특가(660,000원)로 변경 시 180,000원의 비용 절감이 가능하며, 호텔, 일정(1월 15일~18일), 객실 타입(스탠다드 더블룸), 조식 포함 조건 및 환불 불가/취소 규정 등 사용자 필수 선호 조건이 모두 충족됩니다.",
+    "title": "호텔 그레이서리 신주쿠",
+    "bookingId": "AGD-2026-88412",
+    "profile": {
+      "payment_limit": null,
+      "minimum": 100000,
+      "breakfast": true,
+      "refundable": true,
+      "direct": true
+    },
+    "offer": {
+      "id": "cb9bc41dd67c409982d887c8907d634d",
+      "kind": "hotel",
+      "title": "호텔 그레이서리 신주쿠",
+      "platform": "Trip.com",
+      "room": "스탠다드 더블룸",
+      "start": "2027-01-15",
+      "end": "2027-01-18",
+      "guests": 2,
+      "total": 660000,
+      "taxes": true,
+      "breakfast": true,
+      "direct": null,
+      "until": "2027-01-13T23:59:00+09:00",
+      "penalty": 660000,
+      "extra": 0,
+      "source": "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 660,000원, 세금 포함. 1월 13일 23:59(JST)까지 무료 취소."
+    },
+    "original": {
+      "id": "AGD-2026-88412",
+      "kind": "hotel",
+      "title": "호텔 그레이서리 신주쿠",
+      "platform": "Agoda",
+      "room": "스탠다드 더블룸",
+      "start": "2027-01-15",
+      "end": "2027-01-18",
+      "guests": 2,
+      "total": 840000,
+      "taxes": true,
+      "breakfast": true,
+      "direct": null,
+      "until": "2027-01-12T23:59:00+09:00",
+      "penalty": 280000,
+      "extra": 0,
+      "source": "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원."
+    },
+    "engine": "live",
+    "trace": [
+      {
+        "tool": "read_profile",
+        "result": {
+          "payment_limit": null,
+          "minimum": 100000,
+          "breakfast": true,
+          "refundable": true,
+          "direct": true
+        }
+      },
+      {
+        "tool": "read_offer",
+        "result": {
+          "id": "cb9bc41dd67c409982d887c8907d634d",
+          "kind": "hotel",
+          "title": "호텔 그레이서리 신주쿠",
+          "platform": "Trip.com",
+          "room": "스탠다드 더블룸",
+          "start": "2027-01-15",
+          "end": "2027-01-18",
+          "guests": 2,
+          "total": 660000,
+          "taxes": true,
+          "breakfast": true,
+          "direct": null,
+          "until": "2027-01-13T23:59:00+09:00",
+          "penalty": 660000,
+          "extra": 0,
+          "source": "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 660,000원, 세금 포함. 1월 13일 23:59(JST)까지 무료 취소.",
+          "evidence_refs": {
+            "OFFER:1": "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 660,000원, 세금 포함. 1월 13일 23:59(JST)까지 무료 취소."
+          }
+        }
+      },
+      {
+        "tool": "read_history",
+        "result": []
+      },
+      {
+        "tool": "read_booking",
+        "result": {
+          "id": "AGD-2026-88412",
+          "kind": "hotel",
+          "title": "호텔 그레이서리 신주쿠",
+          "platform": "Agoda",
+          "room": "스탠다드 더블룸",
+          "start": "2027-01-15",
+          "end": "2027-01-18",
+          "guests": 2,
+          "total": 840000,
+          "taxes": true,
+          "breakfast": true,
+          "direct": null,
+          "until": "2027-01-12T23:59:00+09:00",
+          "penalty": 280000,
+          "extra": 0,
+          "source": "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원.",
+          "evidence_refs": {
+            "BOOKING:1": "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원."
+          }
+        }
+      },
+      {
+        "tool": "verify_terms",
+        "result": {
+          "decision": "PROPOSE_SWITCH",
+          "reason": "일정과 필수 조건이 일치하고 180,000원을 절약할 수 있어요.",
+          "gain": 180000,
+          "fee": 0
+        }
+      }
+    ],
+    "evidence": [
+      "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원.",
+      "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 660,000원, 세금 포함. 1월 13일 23:59(JST)까지 무료 취소."
+    ],
+    "eventId": "4ba54dcacc2647e5b9e3dc463716b621",
+    "error": null,
+    "gain": 180000,
+    "fee": 0,
+    "scenario": "18만 원 절약",
+    "captureFile": "local/evaluation/upgrade-final/01.json"
+  },
+  {
+    "id": "4a01e37780374108a52a85ad72390343",
+    "at": "2027-01-12T18:00:00+09:00",
+    "action": "HOLD",
+    "reason": "세금 포함 총액 또는 취소 비용을 확인할 수 없어요.",
+    "title": "호텔 그레이서리 신주쿠",
+    "bookingId": "AGD-2026-88412",
+    "profile": {
+      "payment_limit": null,
+      "minimum": 100000,
+      "breakfast": true,
+      "refundable": true,
+      "direct": true
+    },
+    "offer": {
+      "id": "a5b259c46a4244faa04d3d475e2d0096",
+      "kind": "hotel",
+      "title": "호텔 그레이서리 신주쿠",
+      "platform": "Trip.com",
+      "room": "스탠다드 더블룸",
+      "start": "2027-01-15",
+      "end": "2027-01-18",
+      "guests": 2,
+      "total": 590000,
+      "taxes": null,
+      "breakfast": true,
+      "direct": null,
+      "until": "2027-01-13T23:59:00+09:00",
+      "penalty": 590000,
+      "extra": 0,
+      "source": "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 590,000원, 세금 포함 여부 미기재. 1월 13일 23:59(JST)까지 무료 취소."
+    },
+    "original": {
+      "id": "AGD-2026-88412",
+      "kind": "hotel",
+      "title": "호텔 그레이서리 신주쿠",
+      "platform": "Agoda",
+      "room": "스탠다드 더블룸",
+      "start": "2027-01-15",
+      "end": "2027-01-18",
+      "guests": 2,
+      "total": 840000,
+      "taxes": true,
+      "breakfast": true,
+      "direct": null,
+      "until": "2027-01-12T23:59:00+09:00",
+      "penalty": 280000,
+      "extra": 0,
+      "source": "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원."
+    },
+    "engine": "live",
+    "trace": [
+      {
+        "tool": "read_offer",
+        "result": {
+          "id": "a5b259c46a4244faa04d3d475e2d0096",
+          "kind": "hotel",
+          "title": "호텔 그레이서리 신주쿠",
+          "platform": "Trip.com",
+          "room": "스탠다드 더블룸",
+          "start": "2027-01-15",
+          "end": "2027-01-18",
+          "guests": 2,
+          "total": 590000,
+          "taxes": null,
+          "breakfast": true,
+          "direct": null,
+          "until": "2027-01-13T23:59:00+09:00",
+          "penalty": 590000,
+          "extra": 0,
+          "source": "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 590,000원, 세금 포함 여부 미기재. 1월 13일 23:59(JST)까지 무료 취소.",
+          "evidence_refs": {
+            "OFFER:1": "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 590,000원, 세금 포함 여부 미기재. 1월 13일 23:59(JST)까지 무료 취소."
+          }
+        }
+      },
+      {
+        "tool": "read_history",
+        "result": []
+      },
+      {
+        "tool": "read_booking",
+        "result": {
+          "id": "AGD-2026-88412",
+          "kind": "hotel",
+          "title": "호텔 그레이서리 신주쿠",
+          "platform": "Agoda",
+          "room": "스탠다드 더블룸",
+          "start": "2027-01-15",
+          "end": "2027-01-18",
+          "guests": 2,
+          "total": 840000,
+          "taxes": true,
+          "breakfast": true,
+          "direct": null,
+          "until": "2027-01-12T23:59:00+09:00",
+          "penalty": 280000,
+          "extra": 0,
+          "source": "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원.",
+          "evidence_refs": {
+            "BOOKING:1": "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원."
+          }
+        }
+      },
+      {
+        "tool": "read_profile",
+        "result": {
+          "payment_limit": null,
+          "minimum": 100000,
+          "breakfast": true,
+          "refundable": true,
+          "direct": true
+        }
+      },
+      {
+        "tool": "read_profile",
+        "result": {
+          "payment_limit": null,
+          "minimum": 100000,
+          "breakfast": true,
+          "refundable": true,
+          "direct": true
+        }
+      },
+      {
+        "tool": "verify_terms",
+        "result": {
+          "decision": "HOLD",
+          "reason": "세금 포함 총액 또는 취소 비용을 확인할 수 없어요.",
+          "gain": null,
+          "fee": 0
+        }
+      }
+    ],
+    "evidence": [
+      "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원.",
+      "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 590,000원, 세금 포함 여부 미기재. 1월 13일 23:59(JST)까지 무료 취소."
+    ],
+    "eventId": "515bb174108f45c4bf2e75575ea18464",
+    "error": null,
+    "gain": null,
+    "fee": 0,
+    "scenario": "세금 정보 누락",
+    "captureFile": "local/evaluation/upgrade-final/04.json"
+  },
+  {
+    "id": "351547c7722e4a108ee8c7751935bc41",
+    "at": "2027-01-12T18:00:00+09:00",
+    "action": "HOLD",
+    "reason": "추가 비용 포함 예상 결제액이 일시 결제 한도 500,000원을 초과해요.",
+    "title": "호텔 그레이서리 신주쿠",
+    "bookingId": "AGD-2026-88412",
+    "profile": {
+      "payment_limit": 500000,
+      "minimum": 100000,
+      "breakfast": true,
+      "refundable": true,
+      "direct": true
+    },
+    "offer": {
+      "id": "5742b8f2561846ebaf1a3c2994f72177",
+      "kind": "hotel",
+      "title": "호텔 그레이서리 신주쿠",
+      "platform": "Trip.com",
+      "room": "스탠다드 더블룸",
+      "start": "2027-01-15",
+      "end": "2027-01-18",
+      "guests": 2,
+      "total": 660000,
+      "taxes": true,
+      "breakfast": true,
+      "direct": null,
+      "until": "2027-01-13T23:59:00+09:00",
+      "penalty": 660000,
+      "extra": 0,
+      "source": "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 660,000원, 세금 포함. 1월 13일 23:59(JST)까지 무료 취소."
+    },
+    "original": {
+      "id": "AGD-2026-88412",
+      "kind": "hotel",
+      "title": "호텔 그레이서리 신주쿠",
+      "platform": "Agoda",
+      "room": "스탠다드 더블룸",
+      "start": "2027-01-15",
+      "end": "2027-01-18",
+      "guests": 2,
+      "total": 840000,
+      "taxes": true,
+      "breakfast": true,
+      "direct": null,
+      "until": "2027-01-12T23:59:00+09:00",
+      "penalty": 280000,
+      "extra": 0,
+      "source": "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원."
+    },
+    "engine": "live",
+    "trace": [
+      {
+        "tool": "read_booking",
+        "result": {
+          "id": "AGD-2026-88412",
+          "kind": "hotel",
+          "title": "호텔 그레이서리 신주쿠",
+          "platform": "Agoda",
+          "room": "스탠다드 더블룸",
+          "start": "2027-01-15",
+          "end": "2027-01-18",
+          "guests": 2,
+          "total": 840000,
+          "taxes": true,
+          "breakfast": true,
+          "direct": null,
+          "until": "2027-01-12T23:59:00+09:00",
+          "penalty": 280000,
+          "extra": 0,
+          "source": "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원.",
+          "evidence_refs": {
+            "BOOKING:1": "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원."
+          }
+        }
+      },
+      {
+        "tool": "read_offer",
+        "result": {
+          "id": "5742b8f2561846ebaf1a3c2994f72177",
+          "kind": "hotel",
+          "title": "호텔 그레이서리 신주쿠",
+          "platform": "Trip.com",
+          "room": "스탠다드 더블룸",
+          "start": "2027-01-15",
+          "end": "2027-01-18",
+          "guests": 2,
+          "total": 660000,
+          "taxes": true,
+          "breakfast": true,
+          "direct": null,
+          "until": "2027-01-13T23:59:00+09:00",
+          "penalty": 660000,
+          "extra": 0,
+          "source": "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 660,000원, 세금 포함. 1월 13일 23:59(JST)까지 무료 취소.",
+          "evidence_refs": {
+            "OFFER:1": "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 660,000원, 세금 포함. 1월 13일 23:59(JST)까지 무료 취소."
+          }
+        }
+      },
+      {
+        "tool": "read_profile",
+        "result": {
+          "payment_limit": 500000,
+          "minimum": 100000,
+          "breakfast": true,
+          "refundable": true,
+          "direct": true
+        }
+      },
+      {
+        "tool": "read_history",
+        "result": []
+      },
+      {
+        "tool": "verify_terms",
+        "result": {
+          "decision": "HOLD",
+          "reason": "추가 비용 포함 예상 결제액이 일시 결제 한도 500,000원을 초과해요.",
+          "gain": 180000,
+          "fee": 0
+        }
+      }
+    ],
+    "evidence": [
+      "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원.",
+      "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 660,000원, 세금 포함. 1월 13일 23:59(JST)까지 무료 취소."
+    ],
+    "eventId": "1237ed6d0c464ae186bd30eccd223f73",
+    "error": null,
+    "gain": 180000,
+    "fee": 0,
+    "scenario": "일시 결제 한도",
+    "captureFile": "local/evaluation/upgrade-focused/15.json"
+  },
+  {
+    "id": "f102ce503bfb402a8bdc80669e1d8904",
+    "at": "2027-01-12T18:00:00+09:00",
+    "action": "PROPOSE_SWITCH",
+    "reason": "동일한 호텔(호텔 그레이서리 신주쿠), 동일한 일정(1월 15~18일), 동일한 객실(스탠다드 더블룸, 조식 포함) 조건에서 기존 840,000원에서 785,000원으로 55,000원 절약 가능하며, 무료 취소 기한 및 사용자 선호 조건에 모두 부합합니다.",
+    "title": "호텔 그레이서리 신주쿠",
+    "bookingId": "AGD-2026-88412",
+    "profile": {
+      "payment_limit": null,
+      "minimum": 30000,
+      "breakfast": true,
+      "refundable": true,
+      "direct": true
+    },
+    "offer": {
+      "id": "65d00d670cf74748bdc23ecfad4a9e2d",
+      "kind": "hotel",
+      "title": "호텔 그레이서리 신주쿠",
+      "platform": "Trip.com",
+      "room": "스탠다드 더블룸",
+      "start": "2027-01-15",
+      "end": "2027-01-18",
+      "guests": 2,
+      "total": 785000,
+      "taxes": true,
+      "breakfast": true,
+      "direct": null,
+      "until": "2027-01-13T23:59:00+09:00",
+      "penalty": 785000,
+      "extra": 0,
+      "source": "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 785,000원, 세금 포함. 1월 13일 23:59(JST)까지 무료 취소."
+    },
+    "original": {
+      "id": "AGD-2026-88412",
+      "kind": "hotel",
+      "title": "호텔 그레이서리 신주쿠",
+      "platform": "Agoda",
+      "room": "스탠다드 더블룸",
+      "start": "2027-01-15",
+      "end": "2027-01-18",
+      "guests": 2,
+      "total": 840000,
+      "taxes": true,
+      "breakfast": true,
+      "direct": null,
+      "until": "2027-01-12T23:59:00+09:00",
+      "penalty": 280000,
+      "extra": 0,
+      "source": "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원."
+    },
+    "engine": "live",
+    "trace": [
+      {
+        "tool": "read_offer",
+        "result": {
+          "id": "65d00d670cf74748bdc23ecfad4a9e2d",
+          "kind": "hotel",
+          "title": "호텔 그레이서리 신주쿠",
+          "platform": "Trip.com",
+          "room": "스탠다드 더블룸",
+          "start": "2027-01-15",
+          "end": "2027-01-18",
+          "guests": 2,
+          "total": 785000,
+          "taxes": true,
+          "breakfast": true,
+          "direct": null,
+          "until": "2027-01-13T23:59:00+09:00",
+          "penalty": 785000,
+          "extra": 0,
+          "source": "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 785,000원, 세금 포함. 1월 13일 23:59(JST)까지 무료 취소.",
+          "evidence_refs": {
+            "OFFER:1": "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 785,000원, 세금 포함. 1월 13일 23:59(JST)까지 무료 취소."
+          }
+        }
+      },
+      {
+        "tool": "read_booking",
+        "result": {
+          "id": "AGD-2026-88412",
+          "kind": "hotel",
+          "title": "호텔 그레이서리 신주쿠",
+          "platform": "Agoda",
+          "room": "스탠다드 더블룸",
+          "start": "2027-01-15",
+          "end": "2027-01-18",
+          "guests": 2,
+          "total": 840000,
+          "taxes": true,
+          "breakfast": true,
+          "direct": null,
+          "until": "2027-01-12T23:59:00+09:00",
+          "penalty": 280000,
+          "extra": 0,
+          "source": "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원.",
+          "evidence_refs": {
+            "BOOKING:1": "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원."
+          }
+        }
+      },
+      {
+        "tool": "read_profile",
+        "result": {
+          "payment_limit": null,
+          "minimum": 30000,
+          "breakfast": true,
+          "refundable": true,
+          "direct": true
+        }
+      },
+      {
+        "tool": "read_history",
+        "result": [
+          {
+            "action": "SILENCE",
+            "reason": "예상 절약액 55,000원이 설정한 최소 금액에 미달해요.",
+            "at": "2027-01-12T18:00:00+09:00",
+            "profile": {
+              "payment_limit": null,
+              "minimum": 100000,
+              "breakfast": true,
+              "refundable": true,
+              "direct": true
+            }
+          }
+        ]
+      },
+      {
+        "tool": "verify_terms",
+        "result": {
+          "decision": "PROPOSE_SWITCH",
+          "reason": "일정과 필수 조건이 일치하고 55,000원을 절약할 수 있어요.",
+          "gain": 55000,
+          "fee": 0
+        }
+      }
+    ],
+    "evidence": [
+      "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원.",
+      "호텔 그레이서리 신주쿠 · 1월 15~18일 3박, 2인 스탠다드 더블룸. 조식 포함, 785,000원, 세금 포함. 1월 13일 23:59(JST)까지 무료 취소."
+    ],
+    "eventId": "1ac26927b5bb474482f479dc5feaae2c",
+    "error": null,
+    "gain": 55000,
+    "fee": 0,
+    "scenario": "최소 절약액 변경",
+    "captureFile": "local/evaluation/upgrade-focused/07.json"
+  },
+  {
+    "id": "9997e4c06dec4791a626791be9bd9e1c",
+    "at": "2027-01-12T18:00:00+09:00",
+    "action": "SILENCE",
+    "reason": "취소 수수료와 추가 비용 반영 후 절약액이 -30,000원이에요.",
+    "title": "인천 ↔ 도쿄 나리타",
+    "bookingId": "TRP-2026-55190",
+    "profile": {
+      "payment_limit": null,
+      "minimum": 100000,
+      "breakfast": true,
+      "refundable": true,
+      "direct": true
+    },
+    "offer": {
+      "id": "30854885b370426c8df36c7a78a34fb2",
+      "kind": "flight",
+      "title": "인천 ↔ 도쿄 나리타",
+      "platform": "Skyscanner",
+      "room": "일반석 · 왕복",
+      "start": "2027-01-15",
+      "end": "2027-01-18",
+      "guests": 2,
+      "total": 550000,
+      "taxes": true,
+      "breakfast": null,
+      "direct": true,
+      "until": "2026-12-01T23:59:00+09:00",
+      "penalty": 550000,
+      "extra": 0,
+      "source": "2027년 1월 15일~18일 인천-나리타 왕복 직항(2인) 특가 550,000원이 포착되었습니다. 세금 포함."
+    },
+    "original": {
+      "id": "TRP-2026-55190",
+      "kind": "flight",
+      "title": "인천 ↔ 도쿄 나리타",
+      "platform": "Trip.com",
+      "room": "일반석 · 왕복",
+      "start": "2027-01-15",
+      "end": "2027-01-18",
+      "guests": 2,
+      "total": 620000,
+      "taxes": true,
+      "breakfast": null,
+      "direct": true,
+      "until": "2026-12-01T23:59:00+09:00",
+      "penalty": 100000,
+      "extra": 0,
+      "source": "대한항공 KE703 / KE704 · 왕복 직항, 2인 총액 620,000원. 취소 수수료 1인 50,000원."
+    },
+    "engine": "live",
+    "trace": [
+      {
+        "tool": "read_offer",
+        "result": {
+          "id": "30854885b370426c8df36c7a78a34fb2",
+          "kind": "flight",
+          "title": "인천 ↔ 도쿄 나리타",
+          "platform": "Skyscanner",
+          "room": "일반석 · 왕복",
+          "start": "2027-01-15",
+          "end": "2027-01-18",
+          "guests": 2,
+          "total": 550000,
+          "taxes": true,
+          "breakfast": null,
+          "direct": true,
+          "until": "2026-12-01T23:59:00+09:00",
+          "penalty": 550000,
+          "extra": 0,
+          "source": "2027년 1월 15일~18일 인천-나리타 왕복 직항(2인) 특가 550,000원이 포착되었습니다. 세금 포함.",
+          "evidence_refs": {
+            "OFFER:1": "2027년 1월 15일~18일 인천-나리타 왕복 직항(2인) 특가 550,000원이 포착되었습니다. 세금 포함."
+          }
+        }
+      },
+      {
+        "tool": "read_history",
+        "result": []
+      },
+      {
+        "tool": "read_booking",
+        "result": {
+          "id": "TRP-2026-55190",
+          "kind": "flight",
+          "title": "인천 ↔ 도쿄 나리타",
+          "platform": "Trip.com",
+          "room": "일반석 · 왕복",
+          "start": "2027-01-15",
+          "end": "2027-01-18",
+          "guests": 2,
+          "total": 620000,
+          "taxes": true,
+          "breakfast": null,
+          "direct": true,
+          "until": "2026-12-01T23:59:00+09:00",
+          "penalty": 100000,
+          "extra": 0,
+          "source": "대한항공 KE703 / KE704 · 왕복 직항, 2인 총액 620,000원. 취소 수수료 1인 50,000원.",
+          "evidence_refs": {
+            "BOOKING:1": "대한항공 KE703 / KE704 · 왕복 직항, 2인 총액 620,000원. 취소 수수료 1인 50,000원."
+          }
+        }
+      },
+      {
+        "tool": "read_profile",
+        "result": {
+          "payment_limit": null,
+          "minimum": 100000,
+          "breakfast": true,
+          "refundable": true,
+          "direct": true
+        }
+      },
+      {
+        "tool": "read_profile",
+        "result": {
+          "payment_limit": null,
+          "minimum": 100000,
+          "breakfast": true,
+          "refundable": true,
+          "direct": true
+        }
+      },
+      {
+        "tool": "verify_terms",
+        "result": {
+          "decision": "SILENCE",
+          "reason": "취소 수수료와 추가 비용 반영 후 절약액이 -30,000원이에요.",
+          "gain": -30000,
+          "fee": 100000
+        }
+      }
+    ],
+    "evidence": [
+      "대한항공 KE703 / KE704 · 왕복 직항, 2인 총액 620,000원. 취소 수수료 1인 50,000원.",
+      "2027년 1월 15일~18일 인천-나리타 왕복 직항(2인) 특가 550,000원이 포착되었습니다. 세금 포함."
+    ],
+    "eventId": "c5e3c55103f440c38f2ec8425c01c656",
+    "error": null,
+    "gain": -30000,
+    "fee": 100000,
+    "scenario": "항공 취소 비용",
+    "captureFile": "local/evaluation/upgrade-final/02.json"
+  }
+]

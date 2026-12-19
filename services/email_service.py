@@ -73,7 +73,7 @@ def _extract_body_and_url(msg: email.message.Message) -> tuple[str, str]:
     raw_for_url = html_text or plain_text
     extracted_url = _extract_booking_url(raw_for_url)
     # plain_text가 비어 있거나 너무 짧으면 HTML에서 텍스트 추출
-    final_body = plain_text.strip() if len(plain_text.strip()) >= 30 else _strip_html(html_text)
+    final_body = plain_text.strip() or _strip_html(html_text)
     return final_body[:2000], extracted_url
 
 
@@ -180,9 +180,11 @@ def fetch_gmail_price_alerts(limit: int = 5) -> list[dict[str, Any]]:
     pw = os.getenv("GMAIL_APP_PASSWORD", "").strip()
 
     alerts: list[dict[str, Any]] = []
-    with imaplib.IMAP4_SSL("imap.gmail.com") as mail:
+    with imaplib.IMAP4_SSL("imap.gmail.com", timeout=25) as mail:
         mail.login(user, pw)
-        mail.select("INBOX")
+        status, _ = mail.select(os.getenv("GMAIL_MAILBOX", "INBOX"), readonly=True)
+        if status != "OK":
+            raise RuntimeError("Gmail IMAP mailbox selection failed")
 
         status, data = mail.search(None, "ALL")
         if status != "OK" or not data or not data[0]:
@@ -194,7 +196,7 @@ def fetch_gmail_price_alerts(limit: int = 5) -> list[dict[str, Any]]:
         for mid in reversed(msg_ids):
             if len(alerts) >= limit:
                 break
-            st, msg_data = mail.fetch(mid, "(RFC822)")
+            st, msg_data = mail.fetch(mid, "(BODY.PEEK[])")
             if st != "OK" or not msg_data or not isinstance(msg_data[0], tuple):
                 continue
 
@@ -246,9 +248,11 @@ def fetch_gmail_booking_confirmations(limit: int = 5) -> list[dict[str, Any]]:
     pw = os.getenv("GMAIL_APP_PASSWORD", "").strip()
 
     confirmations: list[dict[str, Any]] = []
-    with imaplib.IMAP4_SSL("imap.gmail.com") as mail:
+    with imaplib.IMAP4_SSL("imap.gmail.com", timeout=25) as mail:
         mail.login(user, pw)
-        mail.select("INBOX")
+        status, _ = mail.select(os.getenv("GMAIL_MAILBOX", "INBOX"), readonly=True)
+        if status != "OK":
+            raise RuntimeError("Gmail IMAP mailbox selection failed")
 
         status, data = mail.search(None, "ALL")
         if status != "OK" or not data or not data[0]:
@@ -260,7 +264,7 @@ def fetch_gmail_booking_confirmations(limit: int = 5) -> list[dict[str, Any]]:
         for mid in reversed(msg_ids):
             if len(confirmations) >= limit:
                 break
-            st, msg_data = mail.fetch(mid, "(RFC822)")
+            st, msg_data = mail.fetch(mid, "(BODY.PEEK[])")
             if st != "OK" or not msg_data or not isinstance(msg_data[0], tuple):
                 continue
 
