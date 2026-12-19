@@ -772,6 +772,10 @@ function Detail({ p, send }: { p: Proposal; send: Send }) {
             <Copy size={14} />
             {copied ? "복사했어요" : "초안 복사"}
           </button>
+          <SendDraftEmailButton
+            subject={`[예약 취소 요청] ${p.old.title} (${p.old.id})`}
+            body={p.draft!}
+          />
         </details>
       )}
       {active(p) && (
@@ -1179,18 +1183,106 @@ function CloudWatchButton() {
   };
 
   return (
-    <button
-      className="textbtn"
-      disabled={!cw?.configured || busy}
-      onClick={toggle}
-    >
-      {!cw
-        ? "☁️ 24시간 클라우드 감시 상태 확인 중..."
-        : !cw.configured
-          ? "☁️ 24시간 클라우드 감시 (GITHUB_TOKEN 필요)"
-          : cw.active
-            ? "☁️ 24시간 클라우드 감시: 켜짐 (클릭하여 끄기)"
-            : "☁️ 24시간 클라우드 감시: 꺼짐 (클릭하여 켜기)"}
+    <>
+      <button
+        className="textbtn"
+        disabled={!cw?.configured || busy}
+        onClick={toggle}
+      >
+        {!cw
+          ? "☁️ 24시간 클라우드 감시 상태 확인 중..."
+          : !cw.configured
+            ? "☁️ 24시간 클라우드 감시 (GITHUB_TOKEN 필요)"
+            : cw.active
+              ? "☁️ 24시간 클라우드 감시: 켜짐 (클릭하여 끄기)"
+              : "☁️ 24시간 클라우드 감시: 꺼짐 (클릭하여 켜기)"}
+      </button>
+      <EmailRegisterPanel />
+    </>
+  );
+}
+
+function EmailRegisterPanel() {
+  const [addr, setAddr] = useState(() => localStorage.getItem("rg_notify_email") || "");
+  const [status, setStatus] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const saveAddr = (v: string) => {
+    setAddr(v);
+    localStorage.setItem("rg_notify_email", v.trim());
+  };
+
+  const sendTest = async () => {
+    setSending(true);
+    setStatus("");
+    try {
+      const res = await fetch("/api/send-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          to: addr.trim(),
+          kind: "alert",
+          subject: "도쿄 신주쿠 호텔 갈아타기 테스트 알림",
+          body: "등록하신 이메일로 RebookGuard 갈아타기 알림이 정상 발송됩니다.",
+          net_gain_krw: 180000,
+          booking_url: "http://127.0.0.1:8501",
+        }),
+      });
+      const data = await res.json();
+      setStatus(res.ok ? `✅ 발송 완료 (${data.to || addr})` : `❌ ${data.detail || "발송 실패"}`);
+    } catch {
+      setStatus("❌ 메일 발송 요청 실패");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div style={{ marginTop: 10, padding: 10, border: "1px solid #e5e7eb", borderRadius: 10 }}>
+      <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>✉️ 알림·취소 메일 수신 주소 등록</div>
+      <div style={{ display: "flex", gap: 6 }}>
+        <input
+          type="email"
+          value={addr}
+          onChange={(e) => saveAddr(e.target.value)}
+          placeholder="your@gmail.com"
+          style={{ flex: 1, padding: "6px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 13 }}
+        />
+        <button className="secondary" type="button" disabled={sending} onClick={sendTest}>
+          {sending ? "발송 중..." : "테스트 발송"}
+        </button>
+      </div>
+      {status && <div style={{ fontSize: 12, marginTop: 6 }}>{status}</div>}
+    </div>
+  );
+}
+
+function SendDraftEmailButton({ subject, body }: { subject: string; body: string }) {
+  const [msg, setMsg] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const sendMail = async () => {
+    setSending(true);
+    setMsg("");
+    try {
+      const to = localStorage.getItem("rg_notify_email") || "";
+      const res = await fetch("/api/send-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to, subject, body, kind: "cancel" }),
+      });
+      const data = await res.json();
+      setMsg(res.ok ? `발송 완료 (${data.to})` : data.detail || "발송 실패");
+    } catch {
+      setMsg("발송 오류");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <button className="textbtn" type="button" disabled={sending} onClick={sendMail}>
+      ✉️ {sending ? "발송 중..." : msg || "실제 메일 발송"}
     </button>
   );
 }

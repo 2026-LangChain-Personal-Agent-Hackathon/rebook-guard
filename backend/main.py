@@ -153,6 +153,46 @@ def cloud_watch_toggle(body: CloudWatchToggle):
         raise HTTPException(502, f"GitHub Actions 변경 실패: {exc}") from exc
 
 
+class SendEmailRequest(BaseModel):
+    to: str = ""
+    subject: str = ""
+    body: str = ""
+    kind: str = "cancel"  # "cancel" | "alert"
+    net_gain_krw: int = 0
+    booking_url: str = "https://www.agoda.com/"
+
+
+@app.post("/api/send-email")
+def send_email_endpoint(req: SendEmailRequest):
+    from services.email_service import (
+        is_gmail_configured,
+        send_proactive_alert_email,
+        send_real_email,
+    )
+
+    if not is_gmail_configured():
+        raise HTTPException(400, ".env에 GMAIL_USER와 GMAIL_APP_PASSWORD를 먼저 설정해 주세요.")
+    try:
+        target = req.to.strip() or os.getenv("CANCEL_RECIPIENT_EMAIL", "").strip() or os.getenv("GMAIL_USER", "").strip()
+        if req.kind == "alert":
+            os.environ["CANCEL_RECIPIENT_EMAIL"] = target
+            res = send_proactive_alert_email(
+                summary=req.subject or "RebookGuard 갈아타기 기회 포착",
+                reasoning=req.body or "대시보드에서 조건을 확인하고 승인해 주세요.",
+                net_gain_krw=req.net_gain_krw,
+                booking_url=req.booking_url,
+            )
+        else:
+            res = send_real_email(
+                to_addr=target,
+                subject=req.subject or "[RebookGuard] 예약 취소 요청",
+                body=req.body,
+            )
+        return {"ok": True, **res}
+    except Exception as exc:
+        raise HTTPException(502, f"이메일 발송 실패: {exc}") from exc
+
+
 @app.get("/")
 def index():
     return FileResponse(DIST / "index.html")

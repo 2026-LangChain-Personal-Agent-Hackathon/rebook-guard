@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from backend.mail import sync_mail
 from backend.main import read, save
 from backend.pipeline import check_deadlines
-from services.email_service import is_gmail_configured
+from services.email_service import is_gmail_configured, send_proactive_alert_email
 
 
 def run_once():
@@ -17,9 +17,19 @@ def run_once():
     state = read()
     if state["engine"] != "live":
         raise RuntimeError("Select Gemini in the application before starting IMAP.")
+    before_ids = {p["id"] for p in state.get("proposals", [])}
     check_deadlines(state, datetime.now(ZoneInfo("Asia/Seoul")))
     sync_mail(state)
     save(state, state["version"])
+
+    for p in state.get("proposals", []):
+        if p["id"] not in before_ids and p.get("status") == "PROPOSED":
+            send_proactive_alert_email(
+                summary=f"{p['old'].get('title', '예약')} 갈아타기 기회 (+{p.get('gain', 0):,}원)",
+                reasoning=p.get("reason", ""),
+                net_gain_krw=int(p.get("gain", 0)),
+                booking_url=p.get("offer", {}).get("source", "http://127.0.0.1:8501"),
+            )
 
 
 if __name__ == "__main__":
