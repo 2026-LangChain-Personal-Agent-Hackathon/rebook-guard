@@ -1,0 +1,35 @@
+{
+  "label": "3. 침묵 ② (이득 +16만 원이지만 기거절 중복 특가)",
+  "expected": "SILENCE",
+  "passed": true,
+  "event_id": "EVT-2026-003",
+  "scenario_name": "3. 침묵 ② — 이득(+16만 원)은 크지만 이미 거절한 동일 특가 재수신 (중복 침묵)",
+  "mode": "live_deep_agent",
+  "tool_calls": [
+    {
+      "tool": "read_bookings",
+      "args": {}
+    },
+    {
+      "tool": "read_user_profile",
+      "args": {}
+    },
+    {
+      "tool": "read_decision_history",
+      "args": {}
+    }
+  ],
+  "result": {
+    "decision": "SILENCE",
+    "summary": "동일 특가(offer_fingerprint)가 이미 사용자에 의해 거절된 이력이 있어 중복 알림을 방지합니다.",
+    "reasoning": "read_decision_history 조회 결과, 동일한 offer_fingerprint('agoda:gracery-shinjuku:2027-01-15:680000')가 이미 사용자로부터 'rejected_by_user' 처리되었음을 확인했습니다. 원칙에 따라 동일 특가 재수신 건은 침묵(SILENCE) 처리합니다.",
+    "net_gain_krw": 160000,
+    "existing_price_krw": 840000,
+    "new_price_krw": 680000,
+    "cancellation_fee_krw": 0,
+    "checklist": [],
+    "cancellation_email_draft": "",
+    "booking_url": ""
+  },
+  "trace_path": "/home/antigravity/rebook-guard/logs/traces/EVT-2026-003_20261219_212750.json"
+}

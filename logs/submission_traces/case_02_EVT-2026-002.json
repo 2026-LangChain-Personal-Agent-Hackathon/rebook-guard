@@ -1,0 +1,43 @@
+{
+  "label": "2. 침묵 ① (항공권 7만 원 하락 / 수수료 10만 원 손실)",
+  "expected": "SILENCE",
+  "passed": true,
+  "event_id": "EVT-2026-002",
+  "scenario_name": "2. 침묵 ① — 항공권 7만 원 하락 (취소 수수료 10만 원으로 순손실)",
+  "mode": "live_deep_agent",
+  "tool_calls": [
+    {
+      "tool": "read_bookings",
+      "args": {}
+    },
+    {
+      "tool": "read_user_profile",
+      "args": {}
+    },
+    {
+      "tool": "read_decision_history",
+      "args": {}
+    },
+    {
+      "tool": "calculate_switch_net_gain",
+      "args": {
+        "new_price_krw": 550000,
+        "existing_price_krw": 620000,
+        "cancellation_fee_krw": 100000
+      }
+    }
+  ],
+  "result": {
+    "decision": "SILENCE",
+    "summary": "항공권 가격 70,000원 하락했으나 취소 수수료 100,000원으로 순손실(-30,000원)이 발생하여 침묵 처리합니다.",
+    "reasoning": "기존 예약(TRP-2026-55190) 가격은 620,000원, 신규 특가(550,000원), 현재 취소 수수료(100,000원)를 반영하여 순이익을 계산한 결과 -30,000원의 순손실이 발생했습니다. 이는 순이익 0 이하 및 사용자의 최소 순이익 기준(100,000원)에 미달하므로 침묵 기준에 해당합니다.",
+    "net_gain_krw": -30000,
+    "existing_price_krw": 620000,
+    "new_price_krw": 550000,
+    "cancellation_fee_krw": 100000,
+    "checklist": [],
+    "cancellation_email_draft": "",
+    "booking_url": ""
+  },
+  "trace_path": "/home/antigravity/rebook-guard/logs/traces/EVT-2026-002_20261219_212744.json"
+}

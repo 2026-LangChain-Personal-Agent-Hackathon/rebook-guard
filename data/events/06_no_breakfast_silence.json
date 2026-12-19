@@ -1,0 +1,24 @@
+{
+  "event_id": "EVT-2026-006",
+  "scenario_name": "6. 침묵 ③ (개인화) — 19만 원 저렴하지만 조식 미포함 특가",
+  "source": "Trip.com Price Drop Email",
+  "received_at": "2026-12-14T16:00:00+09:00",
+  "target_booking_id": "AGD-2026-88412",
+  "offer_fingerprint": "tripcom:gracery-shinjuku:2027-01-15:650000-nobreakfast",
+  "offer": {
+    "type": "hotel",
+    "platform": "Trip.com",
+    "title": "호텔 그레이서리 신주쿠 (Hotel Gracery Shinjuku)",
+    "location": "도쿄 신주쿠 (역 도보 5분)",
+    "room_type": "스탠다드 더블룸 (조식 미포함 / 룸온리)",
+    "check_in": "2027-01-15",
+    "check_out": "2027-01-18",
+    "guests": 2,
+    "breakfast_included": false,
+    "new_total_price_krw": 650000,
+    "free_cancellation_until": "2026-12-17T23:59:00+09:00",
+    "booking_url": "https://kr.trip.com/hotels/tokyo-hotel-detail-gracery-shinjuku/?roomOnly=true"
+  },
+  "raw_email_subject": "[Trip.com] 호텔 그레이서리 신주쿠 650,000원 룸온리 특가!",
+  "raw_email_body": "3박 650,000원(19만 원 저렴)이지만 조식 미포함(룸온리) 상품입니다."
+}

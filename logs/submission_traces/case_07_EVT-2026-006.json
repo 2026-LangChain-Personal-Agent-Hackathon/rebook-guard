@@ -1,0 +1,43 @@
+{
+  "label": "6. 침묵 ③ (19만 원 저렴하지만 조식 미포함 — 개인화 위반)",
+  "expected": "SILENCE",
+  "passed": true,
+  "event_id": "EVT-2026-006",
+  "scenario_name": "6. 침묵 ③ (개인화) — 19만 원 저렴하지만 조식 미포함 특가",
+  "mode": "live_deep_agent",
+  "tool_calls": [
+    {
+      "tool": "read_bookings",
+      "args": {}
+    },
+    {
+      "tool": "read_user_profile",
+      "args": {}
+    },
+    {
+      "tool": "read_decision_history",
+      "args": {}
+    },
+    {
+      "tool": "calculate_switch_net_gain",
+      "args": {
+        "cancellation_fee_krw": 0,
+        "new_price_krw": 650000,
+        "existing_price_krw": 840000
+      }
+    }
+  ],
+  "result": {
+    "decision": "SILENCE",
+    "summary": "19만 원 저렴하나 사용자의 조식 필수 선호 조건(require_breakfast=true)을 위반하여 침묵합니다.",
+    "reasoning": "기존 예약(AGD-2026-88412)은 조식 포함(840,000원)인 반면 신규 특가는 19만 원 저렴한 650,000원이나 조식 미포함(룸온리) 상품입니다. 사용자 프로필상 조식이 필수 선호 조건(require_breakfast=true)이므로, 필수 조건을 위반하는 특가는 순이익 기준(19만 원)을 충족하더라도 SILENCE 처리해야 합니다.",
+    "net_gain_krw": 190000,
+    "existing_price_krw": 840000,
+    "new_price_krw": 650000,
+    "cancellation_fee_krw": 0,
+    "checklist": [],
+    "cancellation_email_draft": "",
+    "booking_url": ""
+  },
+  "trace_path": "/home/antigravity/rebook-guard/logs/traces/EVT-2026-006_20261219_212838.json"
+}

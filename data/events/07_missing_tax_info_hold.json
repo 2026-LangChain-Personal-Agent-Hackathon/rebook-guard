@@ -1,0 +1,24 @@
+{
+  "event_id": "EVT-2026-007",
+  "scenario_name": "7. 보류(HOLD) — 세금·봉사료 별도 및 객실 타입 미정 (근거 부족)",
+  "source": "Agoda Flash Promo Email",
+  "received_at": "2026-12-14T16:30:00+09:00",
+  "target_booking_id": "AGD-2026-88412",
+  "offer_fingerprint": "agoda:gracery-shinjuku:2027-01-15:630000-unknown-tax",
+  "offer": {
+    "type": "hotel",
+    "platform": "Agoda",
+    "title": "호텔 그레이서리 신주쿠 (Hotel Gracery Shinjuku)",
+    "location": "도쿄 신주쿠",
+    "room_type": "미정 (체크인 시 배정)",
+    "check_in": "2027-01-15",
+    "check_out": "2027-01-18",
+    "guests": 2,
+    "breakfast_included": null,
+    "tax_included": false,
+    "new_total_price_krw": 630000,
+    "booking_url": "https://www.agoda.com/ko-kr/hotel-gracery-shinjuku/hotel/tokyo-jp.html"
+  },
+  "raw_email_subject": "[Agoda 시크릿 특가] 호텔 그레이서리 신주쿠 630,000원부터~ (세금 별도)",
+  "raw_email_body": "객실 타입 미정(현장 배정), 조식 포함 여부 미기재, 세금 및 봉사료 별도 조건입니다. 최종 결제 금액과 취소 규정은 결제 단계에서 확인하세요."
+}

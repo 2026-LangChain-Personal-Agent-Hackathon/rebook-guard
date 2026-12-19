@@ -382,6 +382,11 @@ with col_right:
             with st.container(border=True):
                 st.info(f"🤫 **조용히 침묵 (개입 불필요)** — {res.get('summary', '')}")
                 st.write(res.get("reasoning", ""))
+        elif decision == "HOLD":
+            with st.container(border=True):
+                st.warning(f"⏸️ **보류 (근거 부족 / 확인 필요)** — {res.get('summary', '')}")
+                st.write(res.get("reasoning", ""))
+                st.caption("※ 필수 조건이나 총비용 근거가 확인되지 않아 승인 요청을 생성하지 않았습니다.")
         else:
             with st.container(border=True):
                 st.success(f"💡 **갈아타기 제안 (승인 대기)** — {res.get('summary', '')}")

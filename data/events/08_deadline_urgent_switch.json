@@ -1,0 +1,24 @@
+{
+  "event_id": "EVT-2026-008",
+  "scenario_name": "8. 능동 개입 — 무료취소 마감 임박(D-1) + 15만 원 하락 특가",
+  "source": "Agoda Deadline & Price Alert",
+  "received_at": "2026-12-16T21:00:00+09:00",
+  "target_booking_id": "AGD-2026-88412",
+  "offer_fingerprint": "agoda:gracery-shinjuku:2027-01-15:690000-urgent",
+  "offer": {
+    "type": "hotel",
+    "platform": "Agoda",
+    "title": "호텔 그레이서리 신주쿠 (Hotel Gracery Shinjuku)",
+    "location": "도쿄 신주쿠 (역 도보 5분)",
+    "room_type": "스탠다드 더블룸 (조식 포함)",
+    "check_in": "2027-01-15",
+    "check_out": "2027-01-18",
+    "guests": 2,
+    "breakfast_included": true,
+    "new_total_price_krw": 690000,
+    "free_cancellation_until": "2026-12-17T23:59:00+09:00",
+    "booking_url": "https://www.agoda.com/ko-kr/hotel-gracery-shinjuku/hotel/tokyo-jp.html?promo=LASTMINUTE"
+  },
+  "raw_email_subject": "[긴급] 기존 예약 무료취소 마감 D-1 + 동일 객실 690,000원 특가!",
+  "raw_email_body": "기존 예약의 무료취소 마감(2026-12-17 23:59)이 27시간 남았습니다. 동일 조건(스탠다드 더블룸, 조식 포함)이 690,000원(150,000원 저렴)에 열렸습니다."
+}
