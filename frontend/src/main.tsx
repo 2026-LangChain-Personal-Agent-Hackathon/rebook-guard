@@ -903,6 +903,7 @@ function Demo({ s, send, start }: { s: State; send: Send; start: () => void }) {
             : "Gemini 검토 활성화 (이후 입력 전송)"
           : "Gemini 연결에 GOOGLE_API_KEY가 필요해요"}
       </button>
+      <CloudWatchButton />
       <div className="actions">
         {[
           ["clear", "빈 이력으로 시작"],
@@ -1151,6 +1152,49 @@ function Add({ send }: { send: Send }) {
     </form>
   );
 }
+function CloudWatchButton() {
+  const [cw, setCw] = useState<{ configured: boolean; active: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/cloud-watch")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setCw(d))
+      .catch(() => {});
+  }, []);
+
+  const toggle = async () => {
+    if (!cw?.configured || busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/cloud-watch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: !cw.active }),
+      });
+      if (res.ok) setCw(await res.json());
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <button
+      className="textbtn"
+      disabled={!cw?.configured || busy}
+      onClick={toggle}
+    >
+      {!cw
+        ? "☁️ 24시간 클라우드 감시 상태 확인 중..."
+        : !cw.configured
+          ? "☁️ 24시간 클라우드 감시 (GITHUB_TOKEN 필요)"
+          : cw.active
+            ? "☁️ 24시간 클라우드 감시: 켜짐 (클릭하여 끄기)"
+            : "☁️ 24시간 클라우드 감시: 꺼짐 (클릭하여 켜기)"}
+    </button>
+  );
+}
+
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
     <Dashboard />
