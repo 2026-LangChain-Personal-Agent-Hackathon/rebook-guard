@@ -123,6 +123,36 @@ def command(cmd: Command):
     return save(s, cmd.version)
 
 
+class CloudWatchToggle(BaseModel):
+    enabled: bool
+
+
+@app.get("/api/cloud-watch")
+def cloud_watch_status():
+    from services.github_actions import get_cloud_watch_state, is_github_token_configured
+
+    if not is_github_token_configured():
+        return {"configured": False, "active": False, "state": "unconfigured"}
+    try:
+        active, state = get_cloud_watch_state()
+        return {"configured": True, "active": active, "state": state}
+    except Exception as exc:
+        raise HTTPException(502, f"GitHub Actions 상태 조회 실패: {exc}") from exc
+
+
+@app.post("/api/cloud-watch")
+def cloud_watch_toggle(body: CloudWatchToggle):
+    from services.github_actions import is_github_token_configured, set_cloud_watch_enabled
+
+    if not is_github_token_configured():
+        raise HTTPException(400, "GITHUB_TOKEN이 .env에 설정되어 있지 않습니다.")
+    try:
+        set_cloud_watch_enabled(body.enabled)
+        return {"configured": True, "active": body.enabled, "state": "active" if body.enabled else "disabled_manually"}
+    except Exception as exc:
+        raise HTTPException(502, f"GitHub Actions 변경 실패: {exc}") from exc
+
+
 @app.get("/")
 def index():
     return FileResponse(DIST / "index.html")
