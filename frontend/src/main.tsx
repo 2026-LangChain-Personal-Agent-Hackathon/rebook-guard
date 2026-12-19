@@ -49,6 +49,7 @@ import {
 import "@fontsource-variable/inter";
 import "pretendard/dist/web/variable/pretendardvariable.css";
 import "./style.css";
+import { HotelCompare, ComparisonResult } from "./HotelCompare";
 import { assessProposal } from "./proposalAssessment";
 
 const client = new QueryClient();
@@ -67,7 +68,7 @@ const status = (a: string) => (
   <span className={"tag " + getMood(a)}>{labels[a] || a}</span>
 );
 type Panel = {
-  type: "demo" | "prefs" | "add" | "log" | "detail" | "booking";
+  type: "compare" | "demo" | "prefs" | "add" | "log" | "detail" | "booking";
   id?: string;
   version?: number;
 };
@@ -379,6 +380,16 @@ function Dashboard() {
                 </div>
               </div>
             </section>
+            {s.bookings.some((b) => b.kind === "hotel") && (
+              <button className="hotelLaunch" onClick={() => open("compare")}>
+                <Hotel size={22} />
+                <span>
+                  <b>비슷한 숙소 비교</b>
+                  <small>추가 요금과 환불 약관까지 확인해요</small>
+                </span>
+                <ChevronRight />
+              </button>
+            )}
             <div className="columns">
               <section>
                 <div className="sectionTitle">
@@ -493,13 +504,18 @@ function Dashboard() {
           <Dialog.Content
             aria-describedby={undefined}
             className={
-              panel?.type === "detail" ? "modal proposal-modal" : "modal"
+              panel?.type === "compare"
+                ? "modal hotelModal"
+                : panel?.type === "detail"
+                  ? "modal proposal-modal"
+                  : "modal"
             }
           >
             <div className="modalHead">
               <Dialog.Title>
                 {panel &&
                   {
+                    compare: "숙소 변경 전략",
                     prefs: "여행 선호 설정",
                     demo: "데모 이벤트",
                     detail: "예약 조건 비교",
@@ -513,6 +529,9 @@ function Dashboard() {
               </Dialog.Close>
             </div>
             <fieldset disabled={mutation.isPending}>
+              {panel?.type === "compare" && (
+                <HotelCompare state={s} send={send} />
+              )}
               {panel?.type === "detail" && selected && (
                 <Detail p={selected} send={send} />
               )}
@@ -655,6 +674,7 @@ function Detail({ p, send }: { p: Proposal; send: Send }) {
     b = p.offer;
   const [copied, setCopied] = useState(false);
   const rows: [string, (v: Booking) => string][] = [
+    ["숙소·상품", (v) => v.title],
     ["예약처", (v) => v.platform],
     ["일정", period],
     ["인원", (v) => v.guests + "명"],
@@ -1239,11 +1259,25 @@ function LogInfo({ log: l }: { log: Log }) {
         {l.at.slice(0, 16).replace("T", " ")} ·{" "}
         {l.engine === "live"
           ? "Deep Agents"
-          : l.engine === "local"
-            ? "로컬 규칙"
-            : "상태 처리"}
+          : l.engine === "archive"
+            ? "저장한 Gemini 검토"
+            : l.engine === "local"
+              ? "로컬 규칙"
+              : "상태 처리"}
       </p>
       <div className="soft">{l.reason}</div>
+      {l.terms?.map((item, i) => (
+        <div key={i} className="guardbox">
+          <b>약관 확인 근거</b>
+          <p>{item.source}</p>
+          {item.cost && item.count && (
+            <p>
+              {won(item.cost / item.count)} × {item.count} = {won(item.cost)}
+            </p>
+          )}
+        </div>
+      ))}
+      {l.action === "HOTEL_REVIEW" && <ComparisonResult log={l} />}
       {l.original && (
         <>
           <b>기존 예약</b>

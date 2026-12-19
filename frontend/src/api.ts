@@ -48,6 +48,7 @@ export type Log = {
   fee?: number;
   offer?: Booking;
   original?: Booking;
+  terms?: { source: string; count?: number; cost?: number }[];
   trace?: unknown[];
   evidence?: string[];
   error?: string;
@@ -63,6 +64,8 @@ export type State = {
   liveAvailable: boolean;
 };
 export type Command = {
+  mode?: string;
+  search?: unknown;
   action: string;
   key?: string;
   profile?: Profile;
@@ -96,6 +99,8 @@ export const won = (x?: number | null) =>
 export const date = (value: string) => value.slice(5, 10).replace("-", ".");
 export const period = (b: Booking) => date(b.start) + " – " + date(b.end);
 export const labels: Record<string, string> = {
+  HOTEL_REVIEW: "숙소 비교",
+  EXCLUDE: "조건 제외",
   REGISTERED: "예약 등록",
   PROPOSE_SWITCH: "변경 제안",
   HOLD: "판단 보류",
@@ -124,6 +129,9 @@ export const active = (p: Proposal) =>
     "CANCELLED",
   ].includes(p.status);
 export const scenarios = [
+  ["onsite", "현장 필수 결제", "2인 3박 · 시설 이용료 별도"],
+  ["conflict", "환불 조건 충돌", "무료 취소와 즉시 환불 불가"],
+  ["unclear", "현장 요금 미기재", "필수 비용의 단가 누락"],
   ["partial", "1인만 조식 포함", "AI 검토 · 3박 추가 비용 계산"],
   ["deal", "호텔 특가 도착", "66만 원 · 조식 포함"],
   ["duplicate", "동일한 특가 재수신", "다른 메일로 다시 도착"],

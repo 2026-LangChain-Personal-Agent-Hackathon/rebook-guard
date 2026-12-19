@@ -64,6 +64,13 @@ export function assessProposal({ old, offer, gain, fee }: Proposal) {
     });
   }
 
+  if (old.title !== offer.title) {
+    tradeoffs.push({
+      title: "숙소 위치와 객실 변경",
+      detail:
+        offer.title + " · " + offer.room + "의 주소와 이동 경로를 확인하세요.",
+    });
+  }
   if (old.kind === "hotel") {
     if (offer.breakfast === true && old.breakfast === false) {
       benefits.push({

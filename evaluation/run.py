@@ -24,6 +24,9 @@ CASES = [
     ("partial", "SILENCE"),
     ("limit deal", "HOLD"),
     ("deal approve confirm expiry resolve_new_cancelled", "RECOVERED"),
+    ("onsite", "SILENCE"),
+    ("conflict", "HOLD"),
+    ("unclear", "HOLD"),
 ]
 
 
@@ -85,6 +88,14 @@ def run(mode, selected=None, pause=0, directory=None):
                 passed
                 and event.get("gain") == 75000
                 and any(t["tool"] == "price_breakfast" for t in event.get("trace", []))
+            )
+        if sequence in {"onsite", "conflict", "unclear"}:
+            h = s["history"][0]
+            passed = (
+                passed
+                and bool(h.get("terms"))
+                and not s["proposals"]
+                and h.get("gain") == (90000 if sequence == "onsite" else None)
             )
         total += passed
         print(sequence, actual, passed)

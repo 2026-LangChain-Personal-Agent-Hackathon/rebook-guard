@@ -1,5 +1,10 @@
 # RebookGuard 로컬 해커톤 버전
 
+### 심사자 빠른 시작
+
+[오프라인 숙소 비교 기록](docs/HOTEL_REPLAY.html)을 다운로드해 브라우저로 연다. 각 후보를 클릭하면 원문과 실제 Deep Agents 실행 기록이 펼쳐진다. 앱에서는 **비슷한 숙소 비교 → 기록으로 비교 → 높은 평점 → 기록으로 비교** 순서로 우선순위를 바꿔 볼 수 있다. [재현 안내](docs/REBOOKGUARD_LOCAL_UPGRADE.md) · [검증 결과](docs/REBOOKGUARD_VERIFICATION.md)
+
+
 무료 취소 숙소의 특가를 검토하고 사용자의 필수 조건, 세금, 수수료, 승인 상태를 확인하는 개인 여행 비서입니다. React와 FastAPI가 한 주소에서 실행됩니다.
 
 [추가 기능과 시연 방법](docs/REBOOKGUARD_LOCAL_UPGRADE.md) · [실측 결과와 한계](docs/REBOOKGUARD_VERIFICATION.md)

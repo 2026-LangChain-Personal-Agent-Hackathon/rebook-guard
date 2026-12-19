@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ValidationError
 
+from .alternatives import Search, example, review_hotels, select_hotel
 from .domain import ROOT, Preferences, Reservation, seed
 from .pipeline import (
     act,
@@ -95,7 +96,14 @@ def dashboard():
     return view(read())
 
 
+@app.get("/api/hotel-example")
+def hotel_example():
+    return example(seed()["bookings"][0])
+
+
 class Command(BaseModel):
+    search: Search | None = None
+    mode: str = ""
     version: int
     action: str
     key: str = ""
@@ -113,6 +121,10 @@ def command(cmd: Command):
     refresh_clock(s)
     try:
         match cmd.action:
+            case "compare_hotels":
+                review_hotels(s, cmd.key, cmd.search, cmd.mode)
+            case "select_hotel":
+                select_hotel(s, cmd.key)
             case "reset":
                 s = initial()
             case "clear":

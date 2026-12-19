@@ -1,0 +1,145 @@
+.hotelLaunch {
+  display: flex;
+  width: 100%;
+  padding: 16px 20px;
+  background: #f0f6ff;
+  color: #1646a0;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 0;
+  border: 1px solid #d6e4fa;
+  border-radius: 16px;
+  text-align: left;
+}
+.hotelLaunch:hover {
+  background: #e4efff;
+}
+.hotelLaunch span {
+  flex: 1;
+}
+.hotelLaunch small,
+.hotelRow small,
+.hotelSummary small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+}
+.hotelModal {
+  width: min(740px, 95vw);
+}
+.hotelSearch label {
+  display: block;
+  font-size: 13px;
+  color: #52647c;
+  margin: 10px 0;
+}
+.hotelSearch select,
+.hotelSearch input:not([type="checkbox"]),
+.hotelSearch textarea {
+  display: block;
+  width: 100%;
+  border: 1px solid #cbd8e8;
+  border-radius: 10px;
+  background: white;
+  padding: 10px;
+  margin-top: 5px;
+  color: #182b49;
+  font: inherit;
+  min-width: 0;
+}
+.hotelOptions,
+.hotelInputs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.hotelOptions {
+  border-radius: 12px;
+  background: #edf2f9;
+  padding: 5px;
+}
+.hotelOptions button {
+  padding: 10px 0;
+  font-size: 14px;
+  font-weight: 650;
+  border-radius: 9px;
+}
+.hotelOptions button[aria-pressed="true"] {
+  color: #124dcc;
+  background: white;
+  box-shadow: 0 1px 5px #15254421;
+}
+.hotelResults {
+  margin-top: 24px;
+}
+.hotelSummary {
+  background: #eaf8f3;
+  color: #0c6954;
+  border-radius: 14px;
+  padding: 18px;
+  margin: 10px 0 16px;
+}
+.hotelSummary strong {
+  display: block;
+  font-size: 20px;
+}
+.hotelSummary p {
+  color: #265a50;
+  font-size: 14px;
+}
+.hotelRow {
+  padding: 14px 0;
+  border-bottom: 1px solid #dae2eb;
+}
+.hotelRow summary {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+}
+.hotelRow summary div:nth-child(2) {
+  text-align: right;
+  color: #174ea7;
+}
+.hotelRow small {
+  color: #586b82;
+}
+.hotelRow dl {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  padding: 14px;
+  background: #f5f8fc;
+  font-size: 14px;
+  gap: 9px;
+  border-radius: 12px;
+}
+.hotelRow dt {
+  font-weight: 700;
+}
+.hotelRow[open] summary svg {
+  transform: rotate(90deg);
+}
+.hotelResults pre {
+  white-space: pre-wrap;
+  max-height: 250px;
+  overflow: auto;
+}
+@media (max-width: 520px) {
+  .hotelModal {
+    padding: 0 15px 20px;
+  }
+  .hotelRow small {
+    font-size: 11px;
+  }
+  .hotelRow summary {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .hotelOptions button {
+    font-size: 12px;
+  }
+  .hotelInputs label {
+    font-size: 12px;
+  }
+}

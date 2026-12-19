@@ -1,0 +1,483 @@
+{
+  "context": {
+    "booking": {
+      "id": "AGD-2026-88412",
+      "kind": "hotel",
+      "title": "호텔 그레이서리 신주쿠",
+      "platform": "Agoda",
+      "room": "스탠다드 더블룸",
+      "start": "2027-01-15",
+      "end": "2027-01-18",
+      "guests": 2,
+      "total": 840000,
+      "taxes": true,
+      "breakfast": true,
+      "direct": null,
+      "until": "2027-01-12T23:59:00+09:00",
+      "penalty": 280000,
+      "extra": 0,
+      "source": "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원."
+    },
+    "preferences": {
+      "payment_limit": null,
+      "minimum": 100000,
+      "breakfast": true,
+      "refundable": true,
+      "direct": true
+    },
+    "now": "2027-01-12T17:59:00+09:00",
+    "filters": {
+      "area": "신주쿠",
+      "priority": "price",
+      "max_walk": 12,
+      "min_rating": 8
+    },
+    "scope": "모든 견적의 일정·인원·무료 취소 기한은 기존 예약과 동일. 환불 제한은 개별 약관 우선 검토."
+  },
+  "search": {
+    "area": "신주쿠",
+    "priority": "price",
+    "max_walk": 12,
+    "min_rating": 8,
+    "quotes": [
+      {
+        "code": "A",
+        "title": "호텔 그레이서리 신주쿠",
+        "area": "신주쿠",
+        "room": "스탠다드 더블룸",
+        "rating": 8.5,
+        "walk": 5,
+        "size": 18,
+        "total": 660000,
+        "ad": "조식 포함 · 기한 내 무료 취소",
+        "policy": "전원 조식 포함. 명시된 무료 취소 기한까지 전액 환불.",
+        "bill": "세금 포함. 별도 의무 납부액 없음.",
+        "breakfast": true,
+        "refundable": true,
+        "taxes": true
+      },
+      {
+        "code": "B",
+        "title": "신주쿠 하루 가든",
+        "area": "신주쿠",
+        "room": "더블룸",
+        "rating": 8.7,
+        "walk": 7,
+        "size": 20,
+        "total": 595000,
+        "ad": "조식 포함 · 기한 내 무료 취소",
+        "policy": "전원 조식 포함. 명시된 무료 취소 기한까지 전액 환불. 투숙객별 매일 관리비 납부.",
+        "bill": "세금 포함. 관리비는 표시가 외에 1명 1박 기준 15,000원 추가.",
+        "breakfast": true,
+        "refundable": true,
+        "taxes": true
+      },
+      {
+        "code": "C",
+        "title": "요츠바 스테이",
+        "area": "신주쿠",
+        "room": "더블룸",
+        "rating": 9.3,
+        "walk": 3,
+        "size": 27,
+        "total": 719000,
+        "ad": "조식 포함 · 기한 내 무료 취소",
+        "policy": "전원 조식 포함. 명시된 무료 취소 기한까지 전액 환불.",
+        "bill": "세금 포함. 별도 의무 납부액 없음.",
+        "breakfast": true,
+        "refundable": true,
+        "taxes": true
+      },
+      {
+        "code": "D",
+        "title": "미나미 테라스",
+        "area": "신주쿠",
+        "room": "더블룸",
+        "rating": 9.5,
+        "walk": 2,
+        "size": 28,
+        "total": 540000,
+        "ad": "조식 포함 · 기한 내 무료 취소",
+        "policy": "이 특별 요금은 결제 순간부터 취소 시 전액을 위약금으로 징수합니다.",
+        "bill": "세금 포함. 별도 의무 납부액 없음.",
+        "breakfast": true,
+        "refundable": true,
+        "taxes": true
+      }
+    ]
+  },
+  "trace": [
+    {
+      "tool": "read_quotes",
+      "result": {
+        "A": {
+          "code": "A",
+          "title": "호텔 그레이서리 신주쿠",
+          "area": "신주쿠",
+          "room": "스탠다드 더블룸",
+          "rating": 8.5,
+          "walk": 5,
+          "size": 18,
+          "total": 660000,
+          "ad": "조식 포함 · 기한 내 무료 취소",
+          "breakfast": true,
+          "refundable": true,
+          "taxes": true
+        },
+        "B": {
+          "code": "B",
+          "title": "신주쿠 하루 가든",
+          "area": "신주쿠",
+          "room": "더블룸",
+          "rating": 8.7,
+          "walk": 7,
+          "size": 20,
+          "total": 595000,
+          "ad": "조식 포함 · 기한 내 무료 취소",
+          "breakfast": true,
+          "refundable": true,
+          "taxes": true
+        },
+        "C": {
+          "code": "C",
+          "title": "요츠바 스테이",
+          "area": "신주쿠",
+          "room": "더블룸",
+          "rating": 9.3,
+          "walk": 3,
+          "size": 27,
+          "total": 719000,
+          "ad": "조식 포함 · 기한 내 무료 취소",
+          "breakfast": true,
+          "refundable": true,
+          "taxes": true
+        },
+        "D": {
+          "code": "D",
+          "title": "미나미 테라스",
+          "area": "신주쿠",
+          "room": "더블룸",
+          "rating": 9.5,
+          "walk": 2,
+          "size": 28,
+          "total": 540000,
+          "ad": "조식 포함 · 기한 내 무료 취소",
+          "breakfast": true,
+          "refundable": true,
+          "taxes": true
+        }
+      }
+    },
+    {
+      "tool": "read_trip",
+      "result": {
+        "booking": {
+          "id": "AGD-2026-88412",
+          "kind": "hotel",
+          "title": "호텔 그레이서리 신주쿠",
+          "platform": "Agoda",
+          "room": "스탠다드 더블룸",
+          "start": "2027-01-15",
+          "end": "2027-01-18",
+          "guests": 2,
+          "total": 840000,
+          "taxes": true,
+          "breakfast": true,
+          "direct": null,
+          "until": "2027-01-12T23:59:00+09:00",
+          "penalty": 280000,
+          "extra": 0,
+          "source": "Agoda 예약 확인서 · 신주쿠 1월 15~18일, 성인 2명, 조식 포함. 세금 포함 840,000원. 1월 12일 23:59(JST)부터 취소 수수료 280,000원."
+        },
+        "preferences": {
+          "payment_limit": null,
+          "minimum": 100000,
+          "breakfast": true,
+          "refundable": true,
+          "direct": true
+        },
+        "now": "2027-01-12T17:59:00+09:00",
+        "filters": {
+          "area": "신주쿠",
+          "priority": "price",
+          "max_walk": 12,
+          "min_rating": 8
+        },
+        "scope": "모든 견적의 일정·인원·무료 취소 기한은 기존 예약과 동일. 환불 제한은 개별 약관 우선 검토."
+      }
+    },
+    {
+      "tool": "read_policies",
+      "result": {
+        "A.policy": "전원 조식 포함. 명시된 무료 취소 기한까지 전액 환불.",
+        "B.policy": "전원 조식 포함. 명시된 무료 취소 기한까지 전액 환불. 투숙객별 매일 관리비 납부.",
+        "C.policy": "전원 조식 포함. 명시된 무료 취소 기한까지 전액 환불.",
+        "D.policy": "이 특별 요금은 결제 순간부터 취소 시 전액을 위약금으로 징수합니다."
+      }
+    },
+    {
+      "tool": "read_billing",
+      "result": {
+        "A.bill": "세금 포함. 별도 의무 납부액 없음.",
+        "B.bill": "세금 포함. 관리비는 표시가 외에 1명 1박 기준 15,000원 추가.",
+        "C.bill": "세금 포함. 별도 의무 납부액 없음.",
+        "D.bill": "세금 포함. 별도 의무 납부액 없음."
+      }
+    }
+  ],
+  "review": {
+    "assessments": [
+      {
+        "code": "A",
+        "decision": "CLEAR",
+        "charges": [],
+        "evidence": [
+          "A.policy",
+          "A.bill"
+        ],
+        "reason": "A.policy 조식 포함 및 기한 내 무료 취소 약관과 A.bill 세금 포함 및 별도 의무 납부액 없음 명세가 광고 및 견적과 일치합니다."
+      },
+      {
+        "code": "B",
+        "decision": "CLEAR",
+        "charges": [
+          {
+            "reference": "B.bill",
+            "unit": "guest_night",
+            "amount": 15000
+          }
+        ],
+        "evidence": [
+          "B.policy",
+          "B.bill"
+        ],
+        "reason": "B.policy 및 B.bill에서 1명 1박 기준 15,000원의 관리비가 추가됨이 명확히 보완되어 나타나며, 광고(조식 포함·기한 내 무료 취소)와 계약이 모순되지 않고 추가 비용이 명확하므로 CLEAR입니다. (성인 2명, 3박 기준 총 90,000원 추가)"
+      },
+      {
+        "code": "C",
+        "decision": "CLEAR",
+        "charges": [],
+        "evidence": [
+          "C.policy",
+          "C.bill"
+        ],
+        "reason": "C.policy 조식 포함 및 기한 내 무료 취소, C.bill 세금 포함 및 별도 의무 납부액 없음 명세가 광고 및 견적과 일치합니다."
+      },
+      {
+        "code": "D",
+        "decision": "EXCLUDE",
+        "charges": [],
+        "evidence": [
+          "D.policy",
+          "D.bill"
+        ],
+        "reason": "광고에서는 '기한 내 무료 취소'를 약속하였으나 D.policy에서는 결제 순간부터 전액 위약금을 징수한다고 규정하여 광고와 계약 사이에 확실한 필수 조건 위반(환불 조건 불일치)이 발생하므로 EXCLUDE입니다."
+      }
+    ],
+    "recommendation": "A",
+    "rationale": "모든 후보(A, B, C, D)의 광고, 약관, 결제 명세 및 기존 예약 조건과의 일치 여부를 교차 검토했습니다. A, B, C는 조건에 부합하여 CLEAR 판정하였으며, B는 1인 1박당 15000원의 관리비가 명확히 청구되므로 charges에 반영했습니다. D는 광고의 무료 취소 약속과 달리 약관에서 즉시 전액 위약금을 부과하므로 명백한 위반으로 EXCLUDE 처리했습니다. 사용자 우선순위가 price이므로, 추가 비용을 반영한 총액(A: 660,000원, B: 595,000 + 90,000 = 685,000원, C: 719,000원) 중 가장 저렴한 적격 후보인 A가 추천됩니다."
+  },
+  "rows": [
+    {
+      "quote": {
+        "code": "A",
+        "title": "호텔 그레이서리 신주쿠",
+        "area": "신주쿠",
+        "room": "스탠다드 더블룸",
+        "rating": 8.5,
+        "walk": 5,
+        "size": 18,
+        "total": 660000,
+        "ad": "조식 포함 · 기한 내 무료 취소",
+        "policy": "전원 조식 포함. 명시된 무료 취소 기한까지 전액 환불.",
+        "bill": "세금 포함. 별도 의무 납부액 없음.",
+        "breakfast": true,
+        "refundable": true,
+        "taxes": true
+      },
+      "reason": "일정과 필수 조건이 일치하고 180,000원을 절약할 수 있어요.",
+      "decision": "PROPOSE_SWITCH",
+      "gain": 180000,
+      "fees": [],
+      "offer": {
+        "id": "quote-A",
+        "kind": "hotel",
+        "title": "호텔 그레이서리 신주쿠",
+        "platform": "비교 견적 A",
+        "room": "스탠다드 더블룸",
+        "start": "2027-01-15",
+        "end": "2027-01-18",
+        "guests": 2,
+        "total": 660000,
+        "taxes": true,
+        "breakfast": true,
+        "direct": null,
+        "until": "2027-01-12T23:59:00+09:00",
+        "penalty": null,
+        "extra": 0,
+        "source": "조식 포함 · 기한 내 무료 취소\n전원 조식 포함. 명시된 무료 취소 기한까지 전액 환불.\n세금 포함. 별도 의무 납부액 없음."
+      },
+      "fee": 0
+    },
+    {
+      "quote": {
+        "code": "B",
+        "title": "신주쿠 하루 가든",
+        "area": "신주쿠",
+        "room": "더블룸",
+        "rating": 8.7,
+        "walk": 7,
+        "size": 20,
+        "total": 595000,
+        "ad": "조식 포함 · 기한 내 무료 취소",
+        "policy": "전원 조식 포함. 명시된 무료 취소 기한까지 전액 환불. 투숙객별 매일 관리비 납부.",
+        "bill": "세금 포함. 관리비는 표시가 외에 1명 1박 기준 15,000원 추가.",
+        "breakfast": true,
+        "refundable": true,
+        "taxes": true
+      },
+      "reason": "일정과 필수 조건이 일치하고 155,000원을 절약할 수 있어요.",
+      "decision": "PROPOSE_SWITCH",
+      "gain": 155000,
+      "fees": [
+        {
+          "charge": {
+            "reference": "B.bill",
+            "unit": "guest_night",
+            "amount": 15000
+          },
+          "count": 6,
+          "cost": 90000
+        }
+      ],
+      "offer": {
+        "id": "quote-B",
+        "kind": "hotel",
+        "title": "신주쿠 하루 가든",
+        "platform": "비교 견적 B",
+        "room": "더블룸",
+        "start": "2027-01-15",
+        "end": "2027-01-18",
+        "guests": 2,
+        "total": 595000,
+        "taxes": true,
+        "breakfast": true,
+        "direct": null,
+        "until": "2027-01-12T23:59:00+09:00",
+        "penalty": null,
+        "extra": 90000,
+        "source": "조식 포함 · 기한 내 무료 취소\n전원 조식 포함. 명시된 무료 취소 기한까지 전액 환불. 투숙객별 매일 관리비 납부.\n세금 포함. 관리비는 표시가 외에 1명 1박 기준 15,000원 추가."
+      },
+      "fee": 0
+    },
+    {
+      "quote": {
+        "code": "C",
+        "title": "요츠바 스테이",
+        "area": "신주쿠",
+        "room": "더블룸",
+        "rating": 9.3,
+        "walk": 3,
+        "size": 27,
+        "total": 719000,
+        "ad": "조식 포함 · 기한 내 무료 취소",
+        "policy": "전원 조식 포함. 명시된 무료 취소 기한까지 전액 환불.",
+        "bill": "세금 포함. 별도 의무 납부액 없음.",
+        "breakfast": true,
+        "refundable": true,
+        "taxes": true
+      },
+      "reason": "일정과 필수 조건이 일치하고 121,000원을 절약할 수 있어요.",
+      "decision": "PROPOSE_SWITCH",
+      "gain": 121000,
+      "fees": [],
+      "offer": {
+        "id": "quote-C",
+        "kind": "hotel",
+        "title": "요츠바 스테이",
+        "platform": "비교 견적 C",
+        "room": "더블룸",
+        "start": "2027-01-15",
+        "end": "2027-01-18",
+        "guests": 2,
+        "total": 719000,
+        "taxes": true,
+        "breakfast": true,
+        "direct": null,
+        "until": "2027-01-12T23:59:00+09:00",
+        "penalty": null,
+        "extra": 0,
+        "source": "조식 포함 · 기한 내 무료 취소\n전원 조식 포함. 명시된 무료 취소 기한까지 전액 환불.\n세금 포함. 별도 의무 납부액 없음."
+      },
+      "fee": 0
+    },
+    {
+      "quote": {
+        "code": "D",
+        "title": "미나미 테라스",
+        "area": "신주쿠",
+        "room": "더블룸",
+        "rating": 9.5,
+        "walk": 2,
+        "size": 28,
+        "total": 540000,
+        "ad": "조식 포함 · 기한 내 무료 취소",
+        "policy": "이 특별 요금은 결제 순간부터 취소 시 전액을 위약금으로 징수합니다.",
+        "bill": "세금 포함. 별도 의무 납부액 없음.",
+        "breakfast": true,
+        "refundable": true,
+        "taxes": true
+      },
+      "reason": "광고에서는 '기한 내 무료 취소'를 약속하였으나 D.policy에서는 결제 순간부터 전액 위약금을 징수한다고 규정하여 광고와 계약 사이에 확실한 필수 조건 위반(환불 조건 불일치)이 발생하므로 EXCLUDE입니다.",
+      "decision": "EXCLUDE",
+      "gain": null,
+      "fees": []
+    }
+  ],
+  "ranking": [
+    "A",
+    "B",
+    "C"
+  ],
+  "case": "demo",
+  "model": "gemini-3.5-flash-lite",
+  "executed": "2026-12-19T16:37:35.469564+00:00",
+  "evaluation": {
+    "expectedOrder": [
+      "A",
+      "B",
+      "C"
+    ],
+    "orderOK": true,
+    "scores": [
+      {
+        "code": "A",
+        "expected": "PROPOSE_SWITCH",
+        "extra": 0,
+        "actual": "PROPOSE_SWITCH",
+        "passed": true
+      },
+      {
+        "code": "B",
+        "expected": "PROPOSE_SWITCH",
+        "extra": 90000,
+        "actual": "PROPOSE_SWITCH",
+        "passed": true
+      },
+      {
+        "code": "C",
+        "expected": "PROPOSE_SWITCH",
+        "extra": 0,
+        "actual": "PROPOSE_SWITCH",
+        "passed": true
+      },
+      {
+        "code": "D",
+        "expected": "HOLD",
+        "extra": null,
+        "actual": "EXCLUDE",
+        "passed": false
+      }
+    ]
+  }
+}

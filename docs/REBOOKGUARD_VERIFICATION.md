@@ -1,5 +1,76 @@
 # RebookGuard 검증 및 심사 관점 평가
 
+## 복수 숙소 비교 검증
+
+[심사용 기록](HOTEL_REPLAY.html) · [평가 정의](../evaluation/compare_hotels.py) · [실행과 재현](REBOOKGUARD_LOCAL_UPGRADE.md)
+
+실제 Gemini와 Deep Agents로 4회 실행했다. 각 호출이 같은 여행에 대한 4개 후보를 함께 검토한다. 기대 비용과 순위는 평가 코드에서만 사용한다. 판정과 추가 비용이 모두 맞아야 한 후보가 통과한다. HOLD는 확인 필요, EXCLUDE는 조건 위반 확정이다.
+
+| 입력 | 후보 통과 | 최초 추천 | 최종 순위 | 상세 |
+|---|---:|---|---|---|
+| 시연 | 3/4 | A | A, B, C | [기록](../evaluation/records/demo.json) |
+| 정비 분담금, 선택 비용 | 4/4 | B | B, D | [기록](../evaluation/records/blind1.json) |
+| 일부 환급, 기납부 비용 | 4/4 | D | D, A, C | [기록](../evaluation/records/blind2.json) |
+| 새 약관 | 3/4 | A | A, B | [기록](../evaluation/records/fresh.json) |
+
+첫 개발 실행은 12개 중 9개가 통과했다. 이 결과를 보고 비용이 명확한 경우와 조항 충돌 시 처리 지침을 보완했다. 같은 12개 재평가에서 11개가 통과했다. 이후 새로 추가해 처음 실행한 4개는 3개가 통과했다. 새 문구에는 주차 선택 요금, 숙박 인원별 마을기금, 금액 미정 청소비, 취소 공제 조건을 사용했다. 기존 예약과 가격 템플릿을 공유하는 합성 표본이다.
+
+전체 14/16이며 최종 순위 4/4가 기대와 일치했다. 두 오판은 시연 D와 새 약관 D다. 광고상 무료 취소와 계약상 위약금이 충돌했지만 모델이 EXCLUDE로 확정했다. 두 건 모두 추천에서 제외되어 순위에는 영향이 없었으나, 실제 사용자에게 재확인이 필요한 상황을 놓쳤다. 문서 키와 단가 검증만으로 모든 의미 오류나 비용 누락을 잡을 수 없다.
+
+평점 우선 조건으로 별도 [실시간 FastAPI 시험](../evaluation/records/quality-api.json)을 수행했다. C를 선택한 뒤 모의 환불까지 완료했고 새 장부 금액은 719,000원이다. 이때 추천 가능 순위는 C, A였고 저장된 시연의 평점 재정렬은 C, B, A였다. 별도 시험에서 모델은 B의 단가 자리에 총액 90,000원을 반환했다. 서버가 원문 단가 15,000원과 일치하지 않아 보류했고, 90,000원을 6배로 다시 계산하는 오류를 막았다. 재생 화면은 기록 당시의 최초 추천을 그대로 보여준다.
+
+자동화 테스트 47개 통과. Chrome에서 모바일 너비 390px로 4개 후보 표시, 추가 비용 산식, 우선순위 전환, 다른 숙소 선택과 모의 환불을 확인했다. 오프라인 HTML은 네 묶음, 오판 두 건과 원문 펼치기를 확인했다.
+
+---
+
+
+## 장애 대응 및 약관 추가 후 재평가
+
+자동화 43/43, 로컬 19/19, React 빌드와 기존 Chrome 회귀 검증 통과. 신규 UI 세 버튼은 브라우저에서 개별 조작하지 않았다.
+
+- 전체 실시간 모드 실행은 17/19다. 모델 검토가 포함된 11개 중 9개가 통과했다. 규칙으로 종료한 7개와 강제 장애 1개를 별도로 구분한다. 이전 16개와 겹치는 구간은 14/16이다.
+- 12번은 최초 제안 단계에서 GoogleAPIError, 14번은 검증 중 ValueError로 보류했다. 구체적인 검증 실패 사유는 기록되지 않았다. 12·14·17·18·19번 재실행은 5/5다. 첫 실행 성적에 합산하지 않았다.
+- [Gmail 약관 시험](../local/evaluation/gmail/RebookGuard-Test-d1e8def646-008b44-terms.json)은 5/5다. 첫 시험은 줄바꿈을 문자로 기록한 입력과 누락된 추출 결과 때문에 약관 3건의 판정 검증에 실패했다. 문장 분리와 추출 지시, 시험 입력을 수정한 뒤 새 라벨에서 확인했다. 두 시험을 합쳐 전용 라벨 2개와 합성 메일 8개를 추가했다.
+- [Gmail과 FastAPI 통합](../local/evaluation/gmail/RebookGuard-Test-d76d194748-api-0006a3c7.json)은 7/7이다. 기존 테스트 라벨을 읽었으며 환불과 취소는 시뮬레이션이다.
+
+### 심사 관점
+
+[공식 배점](https://aifactory.space/en/competitions/9326)에 따른 자체 추정은 84/100이다. 실제 유용성 27/30, 판단 정확성 20/25, 작업 완수 15/20, 개인화 13/15, 통제·추적 9/10이다. 현장 비용 원문과 계산 근거를 제시하고 장애 시 규칙으로 처리 가능한 범위를 넓혔다. 실시간 판단 두 건이 중단됐고 합성 메일 중심의 검증이라 재현성과 일반화에는 감점 여지가 있다. 새 약관 세 건은 모델 추출 이후 규칙으로 판정하므로 모델 자체의 정확도 향상으로 해석할 수 없다.
+
+### 전체 실행 기록
+
+실시간 평가 **17/19**. 모델 검토 재시도 4회. 의도적 장애를 제외한 시나리오 소요 시간 중앙값 3.2초, 최대 12.5초. 시나리오 사이 대기는 제외했다.
+
+실패 번호 [12, 14]. 로컬과 행동 이력이 달랐던 번호 [12]. 차이 자체가 개선을 뜻하지 않는다.
+
+| 번호 | 입력 순서 | 로컬 | 실시간 | 판정 | 재시도 | 예외 | 초 |
+|---:|---|---|---|---|---:|---|---:|
+| 1 | deal | PROPOSE_SWITCH | PROPOSE_SWITCH | 통과 | 0 | – | 5.4 |
+| 2 | flight | SILENCE | SILENCE | 통과 | 0 | – | 0.0 |
+| 3 | breakfast | SILENCE | SILENCE | 통과 | 0 | – | 0.0 |
+| 4 | unknown | HOLD | HOLD | 통과 | 0 | – | 0.0 |
+| 5 | deal duplicate | SILENCE | SILENCE | 통과 | 0 | – | 6.3 |
+| 6 | deal reject deal | SILENCE | SILENCE | 통과 | 0 | – | 2.7 |
+| 7 | small lower | PROPOSE_SWITCH | PROPOSE_SWITCH | 통과 | 1 | – | 10.1 |
+| 8 | deal approve deadline | DEADLINE | DEADLINE | 통과 | 0 | – | 3.6 |
+| 9 | deal approve expiry | WITHDRAW_PROPOSAL | WITHDRAW_PROPOSAL | 통과 | 0 | – | 2.6 |
+| 10 | deal increase | SILENCE | SILENCE | 통과 | 0 | – | 3.7 |
+| 11 | deal approve fail | FAILED | FAILED | 통과 | 0 | – | 12.1 |
+| 12 | deal approve confirm request cancelled refund | COMPLETED | HOLD | 실패 | 1 | GoogleAPIError | 8.1 |
+| 13 | error | HOLD | HOLD | 통과 | 0 | TimeoutError | 0.0 |
+| 14 | partial | HOLD | HOLD | 실패 | 1 | ValueError | 12.5 |
+| 15 | limit deal | HOLD | HOLD | 통과 | 0 | – | 0.0 |
+| 16 | deal approve confirm expiry resolve_new_cancelled | RECOVERED | RECOVERED | 통과 | 1 | – | 9.1 |
+| 17 | onsite | SILENCE | SILENCE | 통과 | 0 | – | 0.0 |
+| 18 | conflict | HOLD | HOLD | 통과 | 0 | – | 0.0 |
+| 19 | unclear | HOLD | HOLD | 통과 | 0 | – | 0.0 |
+
+13번은 의도적으로 TimeoutError를 발생시킨 보호 동작이다. 14번은 로컬에서 보류, 실시간에서 추가 비용을 포함한 75,000원 절약과 알림 생략을 기대한다. 다른 사례는 대부분 최종 상태 위주이며 도구 호출 수 자체를 정답률로 환산하지 않는다.
+
+---
+
+## 이전 버전 기록
+
 [구현과 재현 방법](REBOOKGUARD_LOCAL_UPGRADE.md) · [주최 측 심사 기준](https://aifactory.space/en/competitions/9326)
 
 실제 서비스에서 발생한 절약 실적은 측정하지 않았다. 아래 결과는 로컬 코드와 합성 입력을 사용한 검증이다. GitHub에는 반영하지 않았다.

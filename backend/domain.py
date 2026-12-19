@@ -114,6 +114,9 @@ def seed():
 def sample_offer(key):
     base = seed()["bookings"][int(key == "flight")]
     prices = {
+        "onsite": 660000,
+        "conflict": 660000,
+        "unclear": 660000,
         "partial": 660000,
         "deal": 660000,
         "small": 785000,
@@ -145,6 +148,13 @@ def sample_offer(key):
         base["source"] += (
             "\n조식은 성인 1인만 포함. 나머지 인원은 1인 1박당 35,000원 별도입니다."
         )
+    clauses = {
+        "onsite": "현장 필수 결제 · 시설 이용료 1인 1박당 15,000원 별도",
+        "conflict": "특가 약관 · 결제 즉시 전액 환불 불가",
+        "unclear": "현장 필수 결제 · 시설 이용료 별도",
+    }
+    if key in clauses:
+        base["source"] += "\n" + clauses[key]
     return Reservation.model_validate(base).model_dump(mode="json")
 
 
@@ -168,7 +178,7 @@ def fingerprint(offer):
     return json.dumps([offer[k] for k in keys], ensure_ascii=False)
 
 
-def compare(old, offer, prefs, now):
+def compare(old, offer, prefs, now, *, alternative=False):
     at = datetime.fromisoformat(now)
     fee = None
     if old["until"]:
@@ -184,9 +194,10 @@ def compare(old, offer, prefs, now):
     def result(decision, reason):
         return {"decision": decision, "reason": reason, "gain": gain, "fee": fee}
 
-    if any(
-        old[k] != offer[k] for k in ("kind", "title", "start", "end", "guests", "room")
-    ):
+    fields = ("kind", "start", "end", "guests")
+    if not alternative or old["kind"] != "hotel":
+        fields += ("title", "room")
+    if any(old[k] != offer[k] for k in fields):
         return result("SILENCE", "상품, 일정, 인원 또는 객실 조건이 달라요.")
     if at.date() >= date.fromisoformat(old["start"]):
         return result("HOLD", "여행 시작일이 되어 예약 상태를 다시 확인해야 해요.")

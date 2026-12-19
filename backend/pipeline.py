@@ -12,6 +12,7 @@ from .domain import (
     sample_offer,
     seed,
 )
+from .terms import inspect_terms
 
 ACTIVE = {"PROPOSED", "APPROVED", "CONFIRMED", "REQUESTED", "CANCELLED", "ON_HOLD"}
 
@@ -37,7 +38,8 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
         s["processed"].append(event_id)
     offer = Reservation.model_validate(offer).model_dump(mode="json")
     key = booking_id + fingerprint(offer)
-    if limited_breakfast(offer):
+    terms = inspect_terms(offer)
+    if limited_breakfast(offer) or terms["items"]:
         key += "|partial:" + offer["source"]
     p = active(s, booking_id)
     if (
@@ -64,6 +66,7 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
             s, "SILENCE", "신규 예약이 확정되어 추가 제안을 멈췄어요.", old, offer=offer
         )
     raw_offer = offer
+    offer = dict(offer, extra=terms["extra"])
     outcome = compare(old, offer, s["profile"], s["now"])
     trace = []
     plan = [
@@ -72,7 +75,19 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
     ]
     evidence = [old["source"], offer["source"]]
     error = None
-    if s["engine"] == "live" or force_error:
+    partial = limited_breakfast(offer) and s["profile"]["breakfast"]
+    if partial and terms["items"]:
+        terms["hold"] = "조식과 현장 비용의 중복 여부를 확인해 주세요."
+    if terms["hold"]:
+        outcome.update(decision="HOLD", reason=terms["hold"], gain=None)
+    elif terms["items"]:
+        outcome["reason"] = (
+            f"현장 필수 비용 {offer['extra']:,}원 반영 · " + outcome["reason"]
+        )
+    needs_review = not terms["hold"] and (
+        outcome["decision"] == "PROPOSE_SWITCH" or partial
+    )
+    if (s["engine"] == "live" and needs_review) or force_error:
         history = [
             {k: h[k] for k in ("action", "reason", "at", "profile")}
             for h in s["history"]
@@ -137,7 +152,8 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
         old,
         offer=offer,
         original=old,
-        engine=s["engine"],
+        engine=s["engine"] if trace or error else "local",
+        terms=terms["items"],
         trace=trace,
         evidence=evidence,
         eventId=event_id or uuid4().hex,
@@ -191,7 +207,13 @@ def recovery(s, p):
 
 
 def recheck(s, p):
-    result = compare(p["old"], p["offer"], s["profile"], s["now"])
+    result = compare(
+        p["old"],
+        p["offer"],
+        s["profile"],
+        s["now"],
+        alternative=p.get("alternative", False),
+    )
     if result["decision"] != "PROPOSE_SWITCH" or result["gain"] != p["gain"]:
         p["status"] = "ON_HOLD" if p["status"] == "CONFIRMED" else "WITHDRAWN"
         record(
@@ -321,6 +343,9 @@ def replay(s, key):
         check_deadlines(s, now + timedelta(hours=4 if key == "deadline" else 7))
         return
     if key not in {
+        "onsite",
+        "conflict",
+        "unclear",
         "partial",
         "deal",
         "flight",
@@ -351,7 +376,7 @@ def replay(s, key):
         target,
         offer,
         force_error=key == "error",
-        update=key in {"increase", "partial"},
+        update=key in {"increase", "partial", "onsite", "conflict", "unclear"},
     )
 
 

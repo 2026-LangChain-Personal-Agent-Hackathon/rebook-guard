@@ -41,6 +41,39 @@ try {
   assert(
     await page.evaluate(() => document.documentElement.scrollWidth <= 390),
   );
+  await go("비슷한 숙소 비교");
+  await btn("기록으로 비교");
+  await page
+    .locator(".hotelSummary")
+    .getByText("180,000원 절약 예상")
+    .waitFor();
+  assert.equal(await page.locator(".hotelRow").count(), 4);
+  await page.locator(".hotelRow").nth(1).locator("summary").click();
+  await page.getByText("추가 비용 15,000원 × 6 = 90,000원").waitFor();
+  assert(
+    await page
+      .locator(".hotelModal")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  );
+  await btn("높은 평점");
+  await btn("기록으로 비교");
+  await page.locator(".hotelSummary").getByText("요츠바 스테이").waitFor();
+  await page.getByText(/최저가보다 59,000원/).waitFor();
+  await btn("추천 숙소로 변경안 만들기");
+  await btn("조건 비교하기");
+  await page
+    .getByText("숙소 위치와 객실 변경", { exact: true })
+    .first()
+    .waitFor();
+  await btn("변경 계획 승인");
+  await btn("신규 예약 확정 재생");
+  await btn("기존 예약 취소 요청 승인");
+  await btn("취소 확인 재생");
+  await btn("환불 확인 재생");
+  await page.getByText("지금 확인할 변경 제안이 없어요.").waitFor();
+  await btn("데모 재생");
+  await btn("첫 화면 복원");
+  console.log("multi-hotel replay, ranking, approval and replacement OK");
   await page
     .getByLabel("변경 장단점 요약")
     .getByText("무료 취소 기한 1일 연장")

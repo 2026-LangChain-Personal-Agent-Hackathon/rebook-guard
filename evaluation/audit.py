@@ -19,7 +19,10 @@ def audit(local, live):
     differences = []
     retries = 0
     passed = 0
-    for i, (sequence, _) in enumerate(CASES, 1):
+    cases = (
+        CASES[:16] if (local, live) == ("upgrade-local", "verify-release") else CASES
+    )
+    for i, (sequence, _) in enumerate(cases, 1):
         baseline = load(local, i)
         run = load(live, i)
         assert baseline["sequence"] == run["sequence"] == sequence
@@ -40,7 +43,7 @@ def audit(local, live):
         )
     return "\n".join(
         [
-            f"실시간 평가 **{passed}/{len(CASES)}**. 모델 검토 재시도 {retries}회. 의도적 장애를 제외한 시나리오 소요 시간 중앙값 {median(duration):.1f}초, 최대 {max(duration):.1f}초. 시나리오 사이 대기는 제외했다.",
+            f"실시간 평가 **{passed}/{len(cases)}**. 모델 검토 재시도 {retries}회. 의도적 장애를 제외한 시나리오 소요 시간 중앙값 {median(duration):.1f}초, 최대 {max(duration):.1f}초. 시나리오 사이 대기는 제외했다.",
             "",
             f"실패 번호 {errors or '없음'}. 로컬과 행동 이력이 달랐던 번호 {differences or '없음'}. 차이 자체가 개선을 뜻하지 않는다.",
             "",
