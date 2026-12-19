@@ -1237,9 +1237,46 @@ function EmailRegisterPanel() {
     }
   };
 
+  const [showKeys, setShowKeys] = useState(false);
+  const [gKey, setGKey] = useState("");
+  const [gMail, setGMail] = useState("");
+  const [gPass, setGPass] = useState("");
+  const [ghTok, setGhTok] = useState("");
+  const [savingKeys, setSavingKeys] = useState(false);
+
+  const saveKeys = async () => {
+    setSavingKeys(true);
+    setStatus("");
+    try {
+      const res = await fetch("/api/env-config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          google_api_key: gKey,
+          gmail_user: gMail || addr,
+          gmail_app_password: gPass,
+          github_token: ghTok,
+        }),
+      });
+      if (res.ok) {
+        setStatus("✅ 연동 키 저장 완료! 페이지를 새로고침합니다...");
+        setTimeout(() => window.location.reload(), 600);
+      } else {
+        setStatus("❌ 키 저장 실패");
+      }
+    } finally {
+      setSavingKeys(false);
+    }
+  };
+
   return (
     <div style={{ marginTop: 10, padding: 10, border: "1px solid #e5e7eb", borderRadius: 10 }}>
-      <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>✉️ 알림·취소 메일 수신 주소 등록</div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+        <span style={{ fontSize: 12, fontWeight: 600 }}>✉️ 알림·취소 메일 수신 주소 등록</span>
+        <button className="textbtn" type="button" style={{ fontSize: 12 }} onClick={() => setShowKeys(!showKeys)}>
+          🔑 {showKeys ? "키 설정 닫기" : "API · Gmail · GitHub 키 설정"}
+        </button>
+      </div>
       <div style={{ display: "flex", gap: 6 }}>
         <input
           type="email"
@@ -1252,6 +1289,41 @@ function EmailRegisterPanel() {
           {sending ? "발송 중..." : "테스트 발송"}
         </button>
       </div>
+      {showKeys && (
+        <div style={{ marginTop: 10, display: "grid", gap: 6, paddingTop: 8, borderTop: "1px dashed #e5e7eb" }}>
+          <input
+            type="password"
+            value={gKey}
+            onChange={(e) => setGKey(e.target.value)}
+            placeholder="GOOGLE_API_KEY (Gemini API 키)"
+            style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 12 }}
+          />
+          <input
+            type="email"
+            value={gMail}
+            onChange={(e) => setGMail(e.target.value)}
+            placeholder="GMAIL_USER (비워두면 위 이메일 사용)"
+            style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 12 }}
+          />
+          <input
+            type="password"
+            value={gPass}
+            onChange={(e) => setGPass(e.target.value)}
+            placeholder="GMAIL_APP_PASSWORD (구글 16자리 앱 비밀번호)"
+            style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 12 }}
+          />
+          <input
+            type="password"
+            value={ghTok}
+            onChange={(e) => setGhTok(e.target.value)}
+            placeholder="GITHUB_TOKEN (24시간 클라우드 감시 제어용)"
+            style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 12 }}
+          />
+          <button className="primary" type="button" disabled={savingKeys} onClick={saveKeys}>
+            {savingKeys ? "저장 중..." : "💾 .env에 키 저장 및 즉시 적용"}
+          </button>
+        </div>
+      )}
       {status && <div style={{ fontSize: 12, marginTop: 6 }}>{status}</div>}
     </div>
   );

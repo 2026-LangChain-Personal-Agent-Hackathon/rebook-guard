@@ -193,6 +193,60 @@ def send_email_endpoint(req: SendEmailRequest):
         raise HTTPException(502, f"이메일 발송 실패: {exc}") from exc
 
 
+class EnvConfigRequest(BaseModel):
+    google_api_key: str = ""
+    gmail_user: str = ""
+    gmail_app_password: str = ""
+    github_token: str = ""
+
+
+def _upsert_env_file(updates: dict[str, str]) -> None:
+    env_path = ROOT / ".env"
+    lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
+    existing: dict[str, int] = {}
+    for idx, line in enumerate(lines):
+        if "=" in line and not line.strip().startswith("#"):
+            k = line.split("=", 1)[0].strip()
+            existing[k] = idx
+    for k, v in updates.items():
+        if not v:
+            continue
+        os.environ[k] = v
+        entry = f"{k}={v}"
+        if k in existing:
+            lines[existing[k]] = entry
+        else:
+            lines.append(entry)
+    env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+@app.get("/api/env-config")
+def get_env_config():
+    from services.email_service import is_gmail_configured
+    from services.github_actions import is_github_token_configured
+
+    return {
+        "google": configured(),
+        "gmail": is_gmail_configured(),
+        "github": is_github_token_configured(),
+        "gmail_user": os.getenv("GMAIL_USER", ""),
+    }
+
+
+@app.post("/api/env-config")
+def save_env_config(req: EnvConfigRequest):
+    updates = {
+        "GOOGLE_API_KEY": req.google_api_key.strip(),
+        "GMAIL_USER": req.gmail_user.strip(),
+        "GMAIL_APP_PASSWORD": req.gmail_app_password.strip().replace(" ", ""),
+        "GITHUB_TOKEN": req.github_token.strip(),
+    }
+    if updates["GMAIL_USER"]:
+        updates["CANCEL_RECIPIENT_EMAIL"] = updates["GMAIL_USER"]
+    _upsert_env_file(updates)
+    return get_env_config()
+
+
 @app.get("/")
 def index():
     return FileResponse(DIST / "index.html")
