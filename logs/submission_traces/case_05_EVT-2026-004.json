@@ -1,0 +1,47 @@
+{
+  "label": "4-B. 개인화 후 (최소 기준 3만 원 변경 → 반전)",
+  "expected": "PROPOSE_SWITCH",
+  "passed": true,
+  "event_id": "EVT-2026-004",
+  "scenario_name": "4. 개인화 반전 — 5만 원 하락 특가 (기준 10만→3만 변경 시 반전)",
+  "mode": "live_deep_agent",
+  "tool_calls": [
+    {
+      "tool": "read_bookings",
+      "args": {}
+    },
+    {
+      "tool": "read_user_profile",
+      "args": {}
+    },
+    {
+      "tool": "read_decision_history",
+      "args": {}
+    },
+    {
+      "tool": "calculate_switch_net_gain",
+      "args": {
+        "existing_price_krw": 840000,
+        "cancellation_fee_krw": 0,
+        "new_price_krw": 785000
+      }
+    }
+  ],
+  "result": {
+    "decision": "PROPOSE_SWITCH",
+    "summary": "신주쿠 호텔 그레이서리 55,000원 절감 특가 (순이익 기준 충족)",
+    "reasoning": "기존 예약 가격 840,000원, 신규 특가 785,000원, 취소 수수료 0원(무료취소 기간 내)으로 순이익 55,000원이 발생합니다. 이는 사용자 최소 순이익 기준(30,000원)을 충족하며, 조식 포함·스탠다드 더블룸으로 조건도 동일합니다.",
+    "net_gain_krw": 55000,
+    "existing_price_krw": 840000,
+    "new_price_krw": 785000,
+    "cancellation_fee_krw": 0,
+    "checklist": [
+      "1. 신규 예약 화면(Trip.com)에서 객실 및 날짜(2027-01-15 ~ 2027-01-18) 확인 후 먼저 결제 확정",
+      "2. 신규 예약번호 발급 확인",
+      "3. 기존 아고다 예약(AGD-2026-88412) 무료 취소 진행 및 환불 확인"
+    ],
+    "cancellation_email_draft": "수신: kr-support@agoda-mock.example.com\n제목: [예약 취소 요청] AGD-2026-88412 호텔 그레이서리 신주쿠\n\n안녕하세요,\n예약번호 AGD-2026-88412 (호텔 그레이서리 신주쿠, 2027-01-15 ~ 2027-01-18)의 무료 취소를 요청합니다.\n처리 부탁드립니다.\n감사합니다.",
+    "booking_url": "https://kr.trip.com/hotels/tokyo-hotel-detail-gracery-shinjuku/?checkIn=2027-01-15&checkOut=2027-01-18&adult=2"
+  },
+  "trace_path": "/home/antigravity/rebook-guard/logs/traces/EVT-2026-004_20261219_212806.json"
+}

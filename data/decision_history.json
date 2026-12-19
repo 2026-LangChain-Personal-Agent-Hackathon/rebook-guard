@@ -96,5 +96,14 @@
     "action": "silenced",
     "reason": "신규 추천 숙소(힐튼 도쿄)는 기존 예약(호텔 그레이서리 신주쿠)과 숙박 일정이 일치하지 않고(기존 3박: 1/15~1/18 vs 신규 4박: 1/15~1/19), 동일 offer_fingerprint가 기처리된 중복 이벤트이므로 침묵합니다.",
     "net_gain_krw": 0
+  },
+  {
+    "event_id": "GMAIL-186",
+    "timestamp": "2026-12-19T22:42:40+09:00",
+    "booking_id": "AUTO_MATCH",
+    "offer_fingerprint": "gmail:186:[광고] JiHun님, 요금이 인하되",
+    "action": "silenced",
+    "reason": "힐튼 도쿄 광고 메일은 기존 예약(호텔 그레이서리 신주쿠, 3박)과 숙박 일정이 불일치하며 중복 fingerprint 이벤트로 침묵합니다.",
+    "net_gain_krw": 0
   }
 ]

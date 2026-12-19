@@ -1,0 +1,47 @@
+{
+  "label": "1. 정상 개입 (호텔 18만 원 하락, 무료취소 D-3)",
+  "expected": "PROPOSE_SWITCH",
+  "passed": true,
+  "event_id": "EVT-2026-001",
+  "scenario_name": "1. 정상 개입 — 도쿄 신주쿠 호텔 18만 원 하락",
+  "mode": "live_deep_agent",
+  "tool_calls": [
+    {
+      "tool": "read_bookings",
+      "args": {}
+    },
+    {
+      "tool": "read_user_profile",
+      "args": {}
+    },
+    {
+      "tool": "read_decision_history",
+      "args": {}
+    },
+    {
+      "tool": "calculate_switch_net_gain",
+      "args": {
+        "cancellation_fee_krw": 0,
+        "new_price_krw": 660000,
+        "existing_price_krw": 840000
+      }
+    }
+  ],
+  "result": {
+    "decision": "PROPOSE_SWITCH",
+    "summary": "호텔 그레이서리 신주쿠 동일 조건(스탠다드 더블, 조식 포함)으로 갈아탈 시 180,000원 순이익 발생",
+    "reasoning": "기존 예약(840,000원) 대비 신규 특가(660,000원)이며, 현재 취소 수수료가 0원이므로 순이익 180,000원이 확보됩니다. 사용자의 최소 순이익 기준(100,000원)을 충족하며, 객실 타입 및 조식 포함 여부, 무료취소 기한(2027-01-13) 모두 동일 조건입니다. decision_history의 이전 거절 건은 68만 원 특가(현재 66만 원보다 비쌈)였으므로 이번 건은 유효합니다.",
+    "net_gain_krw": 180000,
+    "existing_price_krw": 840000,
+    "new_price_krw": 660000,
+    "cancellation_fee_krw": 0,
+    "checklist": [
+      "1. 신규 특가 예약 화면에서 객실(스탠다드 더블룸) 및 날짜(2027.01.15~01.18, 3박) 확인 후 먼저 결제 확정",
+      "2. 신규 예약번호 발급 확인",
+      "3. 기존 예약(AGD-2026-88412) 취소 요청 발송 및 취소 확인 메일 수신"
+    ],
+    "cancellation_email_draft": "수신: kr-support@agoda-mock.example.com\n제목: [예약 취소 요청] AGD-2026-88412 호텔 그레이서리 신주쿠\n\n안녕하세요,\n기존에 예약한 호텔 그레이서리 신주쿠(예약번호: AGD-2026-88412, 체크인: 2027-01-15) 건을 무료 취소 기한 내에 취소 요청합니다.\n처리 후 확인 메일 부탁드립니다.\n감사합니다.",
+    "booking_url": "https://www.agoda.com/ko-kr/hotel-gracery-shinjuku/hotel/tokyo-jp.html?checkIn=2027-01-15&los=3&adults=2&promo=WINTER2027"
+  },
+  "trace_path": "/home/antigravity/rebook-guard/logs/traces/EVT-2026-001_20261219_212736.json"
+}

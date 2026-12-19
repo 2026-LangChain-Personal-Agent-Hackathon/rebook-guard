@@ -1,0 +1,43 @@
+{
+  "label": "4-A. 개인화 전 (최소 기준 10만 원 / 5.5만 원 하락)",
+  "expected": "SILENCE",
+  "passed": true,
+  "event_id": "EVT-2026-004",
+  "scenario_name": "4. 개인화 반전 — 5만 원 하락 특가 (기준 10만→3만 변경 시 반전)",
+  "mode": "live_deep_agent",
+  "tool_calls": [
+    {
+      "tool": "read_bookings",
+      "args": {}
+    },
+    {
+      "tool": "read_user_profile",
+      "args": {}
+    },
+    {
+      "tool": "read_decision_history",
+      "args": {}
+    },
+    {
+      "tool": "calculate_switch_net_gain",
+      "args": {
+        "cancellation_fee_krw": 0,
+        "new_price_krw": 785000,
+        "existing_price_krw": 840000
+      }
+    }
+  ],
+  "result": {
+    "decision": "SILENCE",
+    "summary": "순이익이 55,000원으로 사용자 최소 순이익 기준(100,000원) 미만이므로 침묵합니다.",
+    "reasoning": "기존 예약 가격 840,000원, 신규 특가 가격 785,000원, 취소 수수료 0원으로 계산된 순이익은 55,000원입니다. 하지만 사용자의 여행 선호 조건에 설정된 최소 순이익 기준(min_net_gain_krw)이 100,000원이므로, 기준에 미달하여 'SILENCE'로 결정하였습니다.",
+    "net_gain_krw": 55000,
+    "existing_price_krw": 840000,
+    "new_price_krw": 785000,
+    "cancellation_fee_krw": 0,
+    "checklist": [],
+    "cancellation_email_draft": "",
+    "booking_url": ""
+  },
+  "trace_path": "/home/antigravity/rebook-guard/logs/traces/EVT-2026-004_20261219_212758.json"
+}

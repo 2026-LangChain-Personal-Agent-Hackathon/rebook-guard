@@ -1,0 +1,43 @@
+{
+  "label": "7. 보류(HOLD) (세금 별도·객실 미정 — 근거 부족)",
+  "expected": "HOLD",
+  "passed": true,
+  "event_id": "EVT-2026-007",
+  "scenario_name": "7. 보류(HOLD) — 세금·봉사료 별도 및 객실 타입 미정 (근거 부족)",
+  "mode": "live_deep_agent",
+  "tool_calls": [
+    {
+      "tool": "read_bookings",
+      "args": {}
+    },
+    {
+      "tool": "read_user_profile",
+      "args": {}
+    },
+    {
+      "tool": "read_decision_history",
+      "args": {}
+    },
+    {
+      "tool": "calculate_switch_net_gain",
+      "args": {
+        "new_price_krw": 630000,
+        "cancellation_fee_krw": 0,
+        "existing_price_krw": 840000
+      }
+    }
+  ],
+  "result": {
+    "decision": "HOLD",
+    "summary": "신규 특가의 세금·봉사료 별도 및 객실 타입 미정(조식 여부 불명확)으로 근거가 부족하여 보류합니다.",
+    "reasoning": "기존 예약(AGD-2026-88412)은 '스탠다드 더블룸(조식 포함)' 840,000원이나, 신규 특가는 표시 가격 630,000원에 '세금 및 봉사료 별도', '객실 타입 미정(현장 배정)', '조식 포함 여부 미기재' 상태입니다. 세금 추가 시 총액 상승 및 조식 필수 조건(사용자 프로필: require_breakfast=true) 충족 여부를 확정할 수 없으므로 근거 부족으로 HOLD 처리합니다.",
+    "net_gain_krw": 210000,
+    "existing_price_krw": 840000,
+    "new_price_krw": 630000,
+    "cancellation_fee_krw": 0,
+    "checklist": [],
+    "cancellation_email_draft": "",
+    "booking_url": "https://www.agoda.com/ko-kr/hotel-gracery-shinjuku/hotel/tokyo-jp.html"
+  },
+  "trace_path": "/home/antigravity/rebook-guard/logs/traces/EVT-2026-007_20261219_212846.json"
+}

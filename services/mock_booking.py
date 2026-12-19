@@ -179,13 +179,13 @@ def reset_demo_data() -> None:
             "guests": 2,
             "total_price_krw": 840000,
             "cancellation_policy": {
-                "free_cancellation_until": "2027-01-12T23:59:00+09:00",
+                "free_cancellation_until": "2026-12-17T23:59:00+09:00",
                 "fee_after_deadline_krw": 280000,
                 "current_cancellation_fee_krw": 0,
             },
             "support_email": "kr-support@agoda-mock.example.com",
             "status": "confirmed",
-            "notes": "신주쿠 중심가 위치 최우선으로 예약함",
+            "notes": "신주쿠 중심가 위치 최우선으로 예약함 (무료취소 D-3 기준)",
         },
         {
             "booking_id": "TRP-2026-55190",
@@ -226,9 +226,9 @@ def reset_demo_data() -> None:
             "event_id": "EVT-2026-000",
             "timestamp": "2026-12-13T14:20:00+09:00",
             "booking_id": "AGD-2026-88412",
-            "offer_fingerprint": "agoda:gracery-shinjuku:2027-01-15:790000",
+            "offer_fingerprint": "agoda:gracery-shinjuku:2027-01-15:680000",
             "action": "rejected_by_user",
-            "reason": "차액 5만 원은 갈아타기 번거로움 대비 부족함 (이미 검토 완료)",
+            "reason": "16만 원 저렴하지만 카드 프로모션 조건이 번거로워 이미 거절함",
         }
     ]
     save_json(DATA_DIR / "bookings.json", initial_bookings)

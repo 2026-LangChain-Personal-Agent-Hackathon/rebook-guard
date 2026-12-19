@@ -221,20 +221,31 @@ def evaluate_event(event: dict[str, Any], use_live_llm: bool = True) -> dict[str
                 break
 
         if last_err is not None:
-            mode = f"dry_run_fallback ({last_err})"
-            parsed, tool_calls = _dry_run_evaluate(event)
+            mode = f"live_error_hold ({last_err})"
+            parsed = {
+                "decision": "HOLD",
+                "summary": "AI 판단 호출 중 일시적 오류가 발생하여 안전하게 보류(HOLD) 처리했습니다.",
+                "reasoning": f"실제 Deep Agent 호출이 실패({last_err})하여 오판 및 잘못된 자동 실행을 방지하기 위해 보류합니다.",
+                "net_gain_krw": 0,
+                "existing_price_krw": 0,
+                "new_price_krw": event["offer"].get("new_total_price_krw", 0),
+                "cancellation_fee_krw": 0,
+                "checklist": [],
+                "cancellation_email_draft": "",
+                "booking_url": event["offer"].get("booking_url", ""),
+            }
     else:
         mode = "dry_run"
         parsed, tool_calls = _dry_run_evaluate(event)
 
-    # SILENCE인 경우 이력에 자동 기록 (단, 중복 침묵은 제외하거나 silence 로그로 남김)
-    if parsed.get("decision") == "SILENCE":
+    # SILENCE 또는 HOLD인 경우 이력에 자동 기록
+    if parsed.get("decision") in ("SILENCE", "HOLD"):
         record_decision(
             event_id=event["event_id"],
             booking_id=event["target_booking_id"],
             offer_fingerprint=event["offer_fingerprint"],
-            action="silenced",
-            reason=parsed.get("summary", "개입 불필요"),
+            action="silenced" if parsed["decision"] == "SILENCE" else "held",
+            reason=parsed.get("summary", "개입 불필요/보류"),
             net_gain_krw=parsed.get("net_gain_krw", 0),
         )
 

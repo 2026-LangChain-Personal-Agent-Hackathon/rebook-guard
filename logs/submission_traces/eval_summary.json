@@ -1,0 +1,118 @@
+{
+  "total_cases": 9,
+  "passed_cases": 9,
+  "accuracy_pct": 100.0,
+  "non_actionable_total": 5,
+  "non_actionable_filtered": 5,
+  "false_positives": 0,
+  "results": [
+    {
+      "case": 1,
+      "label": "1. 정상 개입 (호텔 18만 원 하락, 무료취소 D-3)",
+      "event_id": "EVT-2026-001",
+      "expected": "PROPOSE_SWITCH",
+      "actual": "PROPOSE_SWITCH",
+      "mode": "live_deep_agent",
+      "passed": true,
+      "net_gain_krw": 180000,
+      "summary": "호텔 그레이서리 신주쿠 동일 조건(스탠다드 더블, 조식 포함)으로 갈아탈 시 180,000원 순이익 발생",
+      "trace_file": "case_01_EVT-2026-001.json"
+    },
+    {
+      "case": 2,
+      "label": "2. 침묵 ① (항공권 7만 원 하락 / 수수료 10만 원 손실)",
+      "event_id": "EVT-2026-002",
+      "expected": "SILENCE",
+      "actual": "SILENCE",
+      "mode": "live_deep_agent",
+      "passed": true,
+      "net_gain_krw": -30000,
+      "summary": "항공권 가격 70,000원 하락했으나 취소 수수료 100,000원으로 순손실(-30,000원)이 발생하여 침묵 처리합니다.",
+      "trace_file": "case_02_EVT-2026-002.json"
+    },
+    {
+      "case": 3,
+      "label": "3. 침묵 ② (이득 +16만 원이지만 기거절 중복 특가)",
+      "event_id": "EVT-2026-003",
+      "expected": "SILENCE",
+      "actual": "SILENCE",
+      "mode": "live_deep_agent",
+      "passed": true,
+      "net_gain_krw": 160000,
+      "summary": "동일 특가(offer_fingerprint)가 이미 사용자에 의해 거절된 이력이 있어 중복 알림을 방지합니다.",
+      "trace_file": "case_03_EVT-2026-003.json"
+    },
+    {
+      "case": 4,
+      "label": "4-A. 개인화 전 (최소 기준 10만 원 / 5.5만 원 하락)",
+      "event_id": "EVT-2026-004",
+      "expected": "SILENCE",
+      "actual": "SILENCE",
+      "mode": "live_deep_agent",
+      "passed": true,
+      "net_gain_krw": 55000,
+      "summary": "순이익이 55,000원으로 사용자 최소 순이익 기준(100,000원) 미만이므로 침묵합니다.",
+      "trace_file": "case_04_EVT-2026-004.json"
+    },
+    {
+      "case": 5,
+      "label": "4-B. 개인화 후 (최소 기준 3만 원 변경 → 반전)",
+      "event_id": "EVT-2026-004",
+      "expected": "PROPOSE_SWITCH",
+      "actual": "PROPOSE_SWITCH",
+      "mode": "live_deep_agent",
+      "passed": true,
+      "net_gain_krw": 55000,
+      "summary": "신주쿠 호텔 그레이서리 55,000원 절감 특가 (순이익 기준 충족)",
+      "trace_file": "case_05_EVT-2026-004.json"
+    },
+    {
+      "case": 6,
+      "label": "5. 승인 거절 테스트 대상 (시부야 호텔 13만 원 하락)",
+      "event_id": "EVT-2026-005",
+      "expected": "PROPOSE_SWITCH",
+      "actual": "PROPOSE_SWITCH",
+      "mode": "live_deep_agent",
+      "passed": true,
+      "net_gain_krw": 130000,
+      "summary": "시부야 스트림 호텔로 변경 시 130,000원 순이익 발생 (무료취소 기간 내 수수료 0원)",
+      "trace_file": "case_06_EVT-2026-005.json"
+    },
+    {
+      "case": 7,
+      "label": "6. 침묵 ③ (19만 원 저렴하지만 조식 미포함 — 개인화 위반)",
+      "event_id": "EVT-2026-006",
+      "expected": "SILENCE",
+      "actual": "SILENCE",
+      "mode": "live_deep_agent",
+      "passed": true,
+      "net_gain_krw": 190000,
+      "summary": "19만 원 저렴하나 사용자의 조식 필수 선호 조건(require_breakfast=true)을 위반하여 침묵합니다.",
+      "trace_file": "case_07_EVT-2026-006.json"
+    },
+    {
+      "case": 8,
+      "label": "7. 보류(HOLD) (세금 별도·객실 미정 — 근거 부족)",
+      "event_id": "EVT-2026-007",
+      "expected": "HOLD",
+      "actual": "HOLD",
+      "mode": "live_deep_agent",
+      "passed": true,
+      "net_gain_krw": 210000,
+      "summary": "신규 특가의 세금·봉사료 별도 및 객실 타입 미정(조식 여부 불명확)으로 근거가 부족하여 보류합니다.",
+      "trace_file": "case_08_EVT-2026-007.json"
+    },
+    {
+      "case": 9,
+      "label": "8. 능동 개입 (무료취소 D-1 마감 임박 + 15만 원 하락)",
+      "event_id": "EVT-2026-008",
+      "expected": "PROPOSE_SWITCH",
+      "actual": "PROPOSE_SWITCH",
+      "mode": "live_deep_agent",
+      "passed": true,
+      "net_gain_krw": 150000,
+      "summary": "기존 예약 무료취소 마감 D-1 임박 상황에서 동일 객실·조식 포함 조건으로 15만 원 순이익(기준 10만 원 이상) 발생하여 갈아타기를 제안합니다.",
+      "trace_file": "case_09_EVT-2026-008.json"
+    }
+  ]
+}
