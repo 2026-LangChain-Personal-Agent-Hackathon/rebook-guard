@@ -1,0 +1,129 @@
+export type Profile = {
+  minimum: number;
+  breakfast: boolean;
+  refundable: boolean;
+  direct: boolean;
+};
+export type Booking = {
+  id: string;
+  kind: "hotel" | "flight";
+  title: string;
+  platform: string;
+  room: string;
+  start: string;
+  end: string;
+  guests: number;
+  total: number | null;
+  taxes: boolean | null;
+  breakfast: boolean | null;
+  direct: boolean | null;
+  until: string | null;
+  penalty: number | null;
+  extra: number | null;
+  source: string;
+};
+export type Proposal = {
+  id: string;
+  old: Booking;
+  offer: Booking;
+  gain: number;
+  fee: number;
+  status: string;
+  reason: string;
+  plan: string[];
+  draft?: string;
+  at: string;
+};
+export type Log = {
+  id: string;
+  at: string;
+  action: string;
+  reason: string;
+  title: string;
+  engine?: string;
+  gain?: number;
+  fee?: number;
+  offer?: Booking;
+  original?: Booking;
+  trace?: unknown[];
+  evidence?: string[];
+  error?: string;
+};
+export type State = {
+  version: number;
+  now: string;
+  bookings: Booking[];
+  profile: Profile;
+  history: Log[];
+  proposals: Proposal[];
+  engine: string;
+  liveAvailable: boolean;
+};
+export type Command = {
+  action: string;
+  key?: string;
+  profile?: Profile;
+  booking?: Booking;
+};
+export type Send = (command: Command, close?: boolean) => void;
+export async function request(
+  body?: Command & { version: number },
+): Promise<State> {
+  const res = await fetch(
+    body ? "/api/commands" : "/api/dashboard",
+    body
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }
+      : {},
+  );
+  const data = await res.json();
+  if (!res.ok)
+    throw Error(
+      typeof data.detail === "string"
+        ? data.detail
+        : "입력값과 여행 일정을 확인해 주세요.",
+    );
+  return data;
+}
+export const won = (x?: number | null) =>
+  x == null ? "미확인" : x.toLocaleString("ko-KR") + "원";
+export const date = (value: string) => value.slice(5, 10).replace("-", ".");
+export const period = (b: Booking) => date(b.start) + " – " + date(b.end);
+export const labels: Record<string, string> = {
+  REGISTERED: "예약 등록",
+  PROPOSE_SWITCH: "변경 제안",
+  HOLD: "판단 보류",
+  SILENCE: "알림 생략",
+  WITHDRAW_PROPOSAL: "제안 철회",
+  DEADLINE: "마감 임박",
+  PROPOSED: "검토 대기",
+  APPROVED: "예약 대기",
+  CONFIRMED: "신규 예약 확정",
+  REQUESTED: "취소 요청",
+  CANCELLED: "환불 대기",
+  COMPLETED: "변경 완료",
+  REJECTED: "거절",
+  FAILED: "예약 실패",
+  WITHDRAWN: "제안 철회",
+  ON_HOLD: "변경 보류",
+};
+export const active = (p: Proposal) =>
+  ["PROPOSED", "APPROVED", "CONFIRMED", "REQUESTED", "CANCELLED"].includes(
+    p.status,
+  );
+export const scenarios = [
+  ["deal", "호텔 특가 도착", "66만 원 · 조식 포함"],
+  ["duplicate", "동일한 특가 재수신", "다른 메일로 다시 도착"],
+  ["increase", "가격 정정", "기존 특가가 81만 원으로 상승"],
+  ["better", "추가 가격 인하", "64만 원 · 조식 포함"],
+  ["small", "소폭 가격 하락", "78만 5천 원 · 5만 5천 원 차이"],
+  ["breakfast", "조식 제외 특가", "60만 원 · 조식 별도"],
+  ["unknown", "세금 정보 누락", "59만 원 · 세금 미확인"],
+  ["flight", "항공권 할인", "55만 원 · 취소 비용 10만 원"],
+  ["deadline", "4시간 경과", "무료 취소 마감 확인"],
+  ["expiry", "7시간 경과", "수수료 재계산"],
+  ["error", "AI 장애 재현", "응답 시간 초과"],
+];
