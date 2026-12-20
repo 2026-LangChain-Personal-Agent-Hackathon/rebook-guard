@@ -373,6 +373,7 @@ class Command(BaseModel):
     reason: str = Field(default="", max_length=300)
     recipient: str = Field(default="", max_length=150)
     decision: str = ""
+    send_mail: bool = False
     profile: Preferences | None = None
     booking: Reservation | None = None
     selected: list[str] = Field(default_factory=list, max_length=50)
@@ -480,7 +481,31 @@ def command(cmd: Command):
                     raise ValueError(
                         "실제 메일 동기화 중에는 데모 시계를 사용할 수 없어요."
                     )
-                replay(s, cmd.key)
+                before_ids = {p["id"] for p in s.get("proposals", [])}
+                entry = replay(s, cmd.key)
+                if cmd.send_mail and not JUDGE and gmail_ready() and entry:
+                    from .mail import dispatch_demo_emails_async
+
+                    new_prop = next(
+                        (
+                            p
+                            for p in s.get("proposals", [])
+                            if p["id"] not in before_ids
+                        ),
+                        None,
+                    )
+                    dispatch_demo_emails_async(
+                        entry.get("original"),
+                        entry.get("offer"),
+                        entry,
+                        new_prop,
+                    )
+            case "gmail_demo":
+                if JUDGE or not gmail_ready():
+                    raise ValueError("실제 Gmail과 Gemini API 설정이 필요해요.")
+                from .mail import trigger_live_gmail_demo
+
+                trigger_live_gmail_demo(s)
             case "profile" if cmd.profile:
                 change_profile(s, cmd.profile.model_dump(mode="json"))
             case "engine" if cmd.key in ("local", "live"):
@@ -514,7 +539,7 @@ def command(cmd: Command):
                 record(
                     s,
                     "HITL_INTERRUPT",
-                    f"Deep Agents interrupt_on이 send_cancellation_email 실행 직전 일시정지했어요. ({res['recipient']})",
+                    f"취소 메일 발송 직전에 AI가 멈추고 최종 승인을 기다리고 있어요. ({res['recipient']})",
                     p["old"],
                     proposalId=p["id"],
                     threadId=res["threadId"],

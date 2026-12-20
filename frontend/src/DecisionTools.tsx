@@ -294,27 +294,39 @@ export function DecisionEvidence({ log: l }: { log: Log }) {
       )}
       {!!l.trace?.length && l.action !== "HOTEL_REVIEW" && (
         <details className="guardbox">
-          <summary>AI 확인 단계 및 근거 ({l.trace.length}단계)</summary>
-          <ul>
+          <summary>AI가 확인한 순서 보기 ({l.trace.length}단계)</summary>
+          <ul style={{ margin: "8px 0", paddingLeft: "18px", display: "grid", gap: "5px", fontSize: "13px" }}>
             {l.trace.map((call, i) => {
               const toolLabels: Record<string, string> = {
-                read_booking: "기존 예약 조건·취소 기한 확인",
-                read_offer: "새 특가 요금·약관 원문 확인",
-                read_profile: "사용자 여행 선호·최소 절약 기준 확인",
-                read_history: "과거 제안·거절 이력 대조",
-                verify_terms: "추가 비용·약관 계산 검증",
-                calculate_net_gain: "취소 수수료 반영 순절약액 계산",
+                read_booking: "내 기존 예약 조건과 무료 취소 기한 확인",
+                read_offer: "새 특가 금액과 숨은 약관 원문 확인",
+                read_profile: "내가 정한 여행 기준(절약 목표·선호·기억 규칙) 확인",
+                read_history: "예전에 거절하거나 이미 본 특가인지 중복 확인",
+                verify_terms: "일정·인원·조식·수수료 조건 자동 대조",
+                convert_currency: "외화(엔화·달러 등) 현장 필수 비용을 원화로 환산",
+                price_breakfast: "일부 인원만 포함된 조식의 추가 비용 계산",
+                check_deposits: "보증금 반환 조건과 내 결제 한도 확인",
+                calculate_net_gain: "취소 수수료를 뺀 실제 절약 금액 계산",
+                retry: "잠시 지연된 AI 응답을 다시 요청해 정상 확인",
               };
+              const r = call.result as Record<string, unknown> | null;
+              const fxDetail =
+                call.tool === "convert_currency" && r && typeof r.krw === "number"
+                  ? ` (${String(r.currency ?? "")} ${Number(r.totalForeign ?? 0).toLocaleString("ko-KR")} → ${Number(r.krw).toLocaleString("ko-KR")}원)`
+                  : "";
               return (
                 <li key={i}>
-                  {toolLabels[call.tool] ?? `${call.tool} 확인 완료`}
-                  {call.invokedBy ? " (서버 재검증 완료)" : ""}
+                  {toolLabels[call.tool] ?? "세부 예약 조건 확인"}
+                  {fxDetail}
+                  {call.invokedBy ? " · 서버 재검증 완료" : ""}
                 </li>
               );
             })}
           </ul>
           {l.evidence?.map((text, i) => (
-            <p key={i}>• {text}</p>
+            <p key={i} style={{ fontSize: "12.5px", color: "var(--muted)", margin: "4px 0" }}>
+              • 참고 원문: {text}
+            </p>
           ))}
         </details>
       )}

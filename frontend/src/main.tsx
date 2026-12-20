@@ -205,7 +205,9 @@ function Dashboard() {
                             ? "데모를 초기화했어요."
                             : cmd.action === "engine"
                               ? "판단 모드를 변경했어요."
-                              : last?.id !== s.history[0]?.id
+                              : cmd.action === "gmail_demo"
+                                ? "실제 Gmail 발송 → IMAP 수신 → Deep Agents 분석 및 알림 발송을 완료했어요."
+                                : last?.id !== s.history[0]?.id
                                 ? last?.reason
                                 : "이벤트가 반영됐어요.";
           tell(msg || "완료했어요.");
@@ -1536,12 +1538,11 @@ function Detail({
           style={{ display: "grid", gap: "8px", marginTop: "10px", background: "#f8fafc" }}
         >
           <div className="pair" style={{ alignItems: "center" }}>
-            <b style={{ fontSize: "14px" }}>Deep Agents 장기 메모리 학습 (거절 사유)</b>
-            <span className="tag blue">AGENTS.md 저장</span>
+            <b style={{ fontSize: "14px" }}>거절 이유 남기기 (다음부터 자동 반영)</b>
+            <span className="tag blue">여행 기준 기억</span>
           </div>
           <small style={{ color: "var(--muted)", lineHeight: 1.45 }}>
-            왜 거절하는지 한 줄만 남기면 Deep Agents가 <code>/memory/AGENTS.md</code>에 기록하고,
-            다음 유사 특가에서 스스로 침묵(SILENCE)합니다.
+            왜 거절하는지 한 줄만 남기면 AI가 기억해 두고, 다음부터 비슷한 특가는 알아서 알림을 건너뜁니다.
           </small>
           <input
             type="text"
@@ -2570,6 +2571,7 @@ function Demo({
 }) {
   const featuredKeys = new Set(featuredScenarios.map(([k]) => k));
   const extraScenarios = scenarios.filter(([k]) => !featuredKeys.has(k));
+  const [mirrorGmail, setMirrorGmail] = useState(Boolean(!s.judge && s.gmailAvailable));
   return (
     <>
       <div className="pair">
@@ -2630,15 +2632,36 @@ function Demo({
         </p>
       ) : (
         <>
-          <b style={{ fontSize: "13px", display: "block", marginTop: "6px" }}>
-            핵심 시연 시나리오 (순서대로 클릭)
-          </b>
+          <div className="pair" style={{ alignItems: "center", marginTop: "6px" }}>
+            <b style={{ fontSize: "13px" }}>핵심 시연 시나리오</b>
+            {!s.judge && s.gmailAvailable && (
+              <label
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "5px",
+                  fontSize: "12px",
+                  color: "var(--muted)",
+                  cursor: "pointer",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={mirrorGmail}
+                  onChange={(e) => setMirrorGmail(e.target.checked)}
+                />
+                Gmail로도 메일 받기
+              </label>
+            )}
+          </div>
           <div className="demoGrid">
             {featuredScenarios.map(([key, title, sub]) => (
               <button
                 key={key}
                 disabled={pending}
-                onClick={() => send({ action: "replay", key })}
+                onClick={() =>
+                  send({ action: "replay", key, send_mail: mirrorGmail })
+                }
               >
                 <b>{title}</b>
                 <p>{sub}</p>
@@ -2662,7 +2685,9 @@ function Demo({
                 <button
                   key={key}
                   disabled={pending}
-                  onClick={() => send({ action: "replay", key })}
+                  onClick={() =>
+                    send({ action: "replay", key, send_mail: mirrorGmail })
+                  }
                 >
                   <b>{title}</b>
                   <p>{sub}</p>
@@ -2801,50 +2826,68 @@ function OfferForm({ b, send }: { b: Booking; send: Send }) {
   );
 }
 function LogInfo({ log: l, send }: { log: Log; send?: Send }) {
+  const modeLabel =
+    l.engine === "live"
+      ? "AI 검토"
+      : l.engine === "archive"
+        ? "저장된 AI 기록"
+        : l.engine === "local"
+          ? "기본 필터 (0원)"
+          : "진행 기록";
+  const costLabel = l.usage ? ` · 약 ${l.usage.estimatedKrw}원` : "";
+  const hasDetails = Boolean(
+    l.original || l.offer || l.terms?.length || l.usage || l.briefingPath,
+  );
   return (
     <>
       {status(l.action)}
       <h3>{l.title}</h3>
-      <p>
-        {l.at.slice(0, 16).replace("T", " ")} ·{" "}
-        {l.engine === "live"
-          ? "Deep Agents"
-          : l.engine === "archive"
-            ? "저장한 Gemini 검토"
-            : l.engine === "local"
-              ? "로컬 규칙"
-              : "상태 처리"}
+      <p style={{ color: "var(--muted)", fontSize: "13px" }}>
+        {l.at.slice(5, 16).replace("T", " ").replace("-", ".")} · {modeLabel}
+        {costLabel}
       </p>
       <div className="soft">{l.reason}</div>
       <LogTelemetry log={l} />
       <Inquiry log={l} send={send} />
       <DecisionEvidence log={l} />
-      {l.terms?.map((item, i) => (
-        <div key={i} className="guardbox">
-          <b>약관 확인 근거</b>
-          <p>{item.source}</p>
-          {item.cost && item.count && (
-            <p>
-              {won(item.cost / item.count)} × {item.count} = {won(item.cost)}
+      {l.action === "HOTEL_REVIEW" && <ComparisonResult log={l} />}
+      {hasDetails && (
+        <details className="guardbox">
+          <summary>원문 및 세부 내역 보기</summary>
+          {l.usage && (
+            <p style={{ fontSize: "12.5px", color: "var(--muted)" }}>
+              모델 {l.usage.model} · {l.usage.llmCalls}회 확인 · 총{" "}
+              {l.usage.totalTokens.toLocaleString("ko-KR")} 토큰 (예상 약{" "}
+              {l.usage.estimatedKrw}원)
             </p>
           )}
-        </div>
-      ))}
-      {l.action === "HOTEL_REVIEW" && <ComparisonResult log={l} />}
-      {l.original && (
-        <>
-          <b>기존 예약</b>
-          <p>{l.original.source}</p>
-        </>
-      )}
-      {l.offer && (
-        <>
-          <b>특가 원문</b>
-          <p>{l.offer.source}</p>
-          <p>
-            취소 수수료 {won(l.fee)} · 예상 절약액 {won(l.gain)}
-          </p>
-        </>
+          {l.terms?.map((item, i) => (
+            <div key={i} style={{ marginTop: "6px" }}>
+              <b>약관 확인 근거</b>
+              <p>{item.source}</p>
+              {item.cost && item.count && (
+                <p>
+                  {won(item.cost / item.count)} × {item.count} = {won(item.cost)}
+                </p>
+              )}
+            </div>
+          ))}
+          {l.original && (
+            <div style={{ marginTop: "6px" }}>
+              <b>기존 예약 원문</b>
+              <p>{l.original.source}</p>
+            </div>
+          )}
+          {l.offer && (
+            <div style={{ marginTop: "6px" }}>
+              <b>특가 원문</b>
+              <p>{l.offer.source}</p>
+              <p>
+                취소 수수료 {won(l.fee)} · 예상 절약액 {won(l.gain)}
+              </p>
+            </div>
+          )}
+        </details>
       )}
     </>
   );

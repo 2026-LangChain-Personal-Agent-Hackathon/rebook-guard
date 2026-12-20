@@ -173,6 +173,7 @@ export type Command = {
   reason?: string;
   recipient?: string;
   decision?: string;
+  send_mail?: boolean;
   confirmed_fee?: number;
   receipt?: { number: string; total: number; terms_checked: boolean };
   profile?: Profile;
@@ -230,9 +231,9 @@ export const labels: Record<string, string> = {
   WITHDRAWN: "제안 철회",
   RECOVERED: "기존 예약 유지",
   ON_HOLD: "변경 보류",
-  HITL_INTERRUPT: "HITL 승인 대기",
-  HITL_APPROVED: "HITL 승인 실행",
-  HITL_REJECTED: "HITL 거절 중단",
+  HITL_INTERRUPT: "발송 전 승인 대기",
+  HITL_APPROVED: "승인 후 발송 완료",
+  HITL_REJECTED: "발송 취소됨",
 };
 export const active = (p: Proposal) =>
   [
@@ -247,7 +248,9 @@ export const featuredScenarios = [
   ["en_jpy_tax", "1. 영문·엔화(JPY) 현장비 특가", "61만 + 숙박세·시설비 JPY 5,700 자동 환산"],
   ["memory_deal", "2. 개인 메모리 테스트 (67만)", "2층 저층 · 엘리베이터 인접 (거절 학습용)"],
   ["memory_deal_retry", "3. 유사 특가 재도착 (66만)", "학습 후 원클릭 자율 침묵(SILENCE) 확인"],
-  ["deal", "4. 호텔 특가 도착 (66만)", "승인 → 확정 → HITL(interrupt_on) 테스트"],
+  ["deal", "4. 호텔 특가 도착 (66만)", "승인 → 확정 → 취소 발송 전 최종 승인 테스트"],
+  ["flight_deal", "5. 항공권 직항 특가 (40만)", "대한항공 직항 · 수수료 10만 차감 후 +12만 절약"],
+  ["flight_layover", "6. 항공권 경유 특가 (38만)", "1회 경유(14:20→20:50) · 직항 필수 위반 침묵"],
 ];
 export const scenarios = [
   ...featuredScenarios,
@@ -262,8 +265,6 @@ export const scenarios = [
   ["small", "소폭 가격 하락", "78만 5천 원 · 5만 5천 원 차이"],
   ["breakfast", "조식 제외 특가", "60만 원 · 조식 별도"],
   ["unknown", "세금 정보 누락", "59만 원 · 세금 미확인"],
-  ["flight_deal", "항공권 특가 도착", "40만 원 · 직항 · 수수료 차감 후 12만 원 절약"],
-  ["flight_layover", "항공권 경유 특가", "38만 원 · 1회 경유 · 직항 필수 위반"],
   ["flight", "항공권 할인 (손실 차단)", "55만 원 · 취소 비용 10만 원"],
   ["deadline", "4시간 경과", "무료 취소 마감 확인"],
   ["expiry", "7시간 경과", "수수료 재계산"],

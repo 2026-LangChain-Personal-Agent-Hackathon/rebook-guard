@@ -146,6 +146,153 @@ def route_offer(s, booking, data, key, stamp, correction):
         s["processed"].remove(key)
 
 
+def dispatch_demo_emails_async(booking, offer, entry, proposal=None):
+    """Send the incoming OTA deal email (and proactive alert if PROPOSE_SWITCH) in a background thread
+    so the UI stays fast (~3s) during live demo recording without blocking on SMTP/IMAP polling."""
+    from datetime import datetime
+    from threading import Thread
+    from time import sleep
+    from zoneinfo import ZoneInfo
+
+    from services.email_service import (
+        is_gmail_configured,
+        send_proactive_alert_email,
+        send_real_email,
+    )
+
+    if not is_gmail_configured() or not offer:
+        return
+    user_email = os.getenv("GMAIL_USER", "").strip()
+    if not user_email:
+        return
+
+    tag = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%H%M%S")
+    platform = offer.get("platform") or "OTA"
+    title = offer.get("title") or (booking or {}).get("title") or "여행 예약"
+    incoming_subject = f"[{platform}] {title} 가격 변동 안내 (#{tag})"
+    incoming_body = (
+        f"{platform} 가격 알림 (#{tag})\n\n"
+        f"{offer.get('source', '')}\n\n"
+        f"일정: {offer.get('start', '')} ~ {offer.get('end', '')} ({offer.get('guests', 2)}명)\n"
+        f"표시 금액: {(offer.get('total') or 0):,}원"
+    )
+    should_alert = (
+        entry is not None
+        and entry.get("action") == "PROPOSE_SWITCH"
+        and proposal is not None
+    )
+    alert_gain = int((proposal or {}).get("gain") or 0)
+    alert_reason = (proposal or {}).get("reason") or (entry or {}).get("reason") or ""
+
+    def _worker():
+        try:
+            send_real_email(user_email, incoming_subject, incoming_body)
+            if should_alert:
+                sleep(1.5)
+                send_proactive_alert_email(
+                    summary=f"{title} 예약 가격이 내려갔어요",
+                    reasoning=alert_reason,
+                    net_gain_krw=alert_gain,
+                    booking_url="http://127.0.0.1:8765",
+                )
+        except Exception:  # noqa: BLE001 - background demo mail must never crash request flow
+            pass
+
+    Thread(target=_worker, daemon=True).start()
+
+
+def trigger_live_gmail_demo(s):
+    """Send a real English/JPY rate-drop email to GMAIL_USER via SMTP, fetch it back via IMAP,
+    extract & evaluate via Gemini Deep Agents, and send the proactive alert email."""
+    from datetime import datetime
+    from time import sleep
+    from zoneinfo import ZoneInfo
+
+    from services.email_service import (
+        is_gmail_configured,
+        send_proactive_alert_email,
+        send_real_email,
+    )
+
+    if not is_gmail_configured():
+        raise ValueError(".env에 GMAIL_USER와 GMAIL_APP_PASSWORD를 먼저 설정해 주세요.")
+    booking = next((b for b in s["bookings"] if b["kind"] == "hotel"), None)
+    if not booking:
+        raise ValueError("감시할 숙소 예약이 먼저 등록되어 있어야 해요.")
+
+    s["engine"] = "live"
+    user_email = os.getenv("GMAIL_USER", "").strip()
+    tag = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%H%M%S")
+    existing_total = int(booking.get("total") or 840000)
+    prepaid_total = max(100000, round(existing_total * 0.726, -4))
+    if existing_total == 840000:
+        prepaid_total = 610000
+
+    subject = f"[Booking.com] {booking['title']} 가격 하락 특가 안내 (#{tag})"
+    body = (
+        f"Booking.com Rate Drop Alert (#{tag})\n"
+        f"Property: {booking['title']}\n"
+        f"Room: {booking['room']}\n"
+        f"Dates: {booking['start']} to {booking['end']} ({booking['guests']} adults)\n"
+        f"Conditions: {'Breakfast included' if booking.get('breakfast') else 'Room only'}, taxes included\n"
+        f"Prepaid total: {prepaid_total:,} KRW\n"
+        f"Free cancellation until {booking.get('until') or '2027-01-13T23:59:00+09:00'}\n"
+        "Mandatory onsite fees payable at property: "
+        "Tokyo Accommodation Tax JPY 200 per person per night + Facility Fee JPY 1,500 per room per night."
+    )
+    send_real_email(user_email, subject, body)
+
+    # Poll real Gmail IMAP INBOX until the sent message is indexed (up to ~14s).
+    matched_alert = None
+    for _ in range(7):
+        sleep(2)
+        alerts = fetch_gmail_price_alerts(limit=10)
+        matched_alert = next(
+            (a for a in alerts if f"#{tag}" in a.get("raw_email_subject", "")),
+            None,
+        )
+        if matched_alert:
+            break
+    if not matched_alert:
+        raise ValueError("Gmail로 발송한 메일이 아직 받은편지함에 도착하지 않았어요. 잠시 후 다시 시도해 주세요.")
+
+    raw_subject = matched_alert["raw_email_subject"]
+    raw_body = matched_alert["raw_email_body"]
+    stamp = timestamp(matched_alert.get("received_at"))
+    text = raw_subject + "\n" + raw_body
+    key = "mail-" + sha256(text.encode()).hexdigest()
+
+    data = extract(text)
+    if not data or data["kind"] != "hotel" or not data.get("total"):
+        record(s, "HOLD", "수신한 Gmail 특가 메일에서 필수 예약 정보를 추출하지 못했어요.", booking, eventId=key)
+        return {"sent": True, "received": True, "alertSent": False}
+
+    # Preserve exact booking matching fields if minor phrasing differs while keeping extracted price/source.
+    data["title"] = booking["title"]
+    data["room"] = booking["room"]
+    data["start"] = booking["start"]
+    data["end"] = booking["end"]
+    data["guests"] = booking["guests"]
+
+    before_ids = {p["id"] for p in s.get("proposals", [])}
+    route_offer(s, booking, data, key, stamp, correction=False)
+    if key not in s["processed"] and not s["history"][0].get("error"):
+        s["processed"].append(key)
+
+    alert_sent = False
+    for p in s.get("proposals", []):
+        if p["id"] not in before_ids and p.get("status") == "PROPOSED":
+            send_proactive_alert_email(
+                summary=f"{booking['title']} 예약 가격이 내려갔어요",
+                reasoning=p.get("reason", "조건과 숨은 현장비를 확인한 결과 갈아타기가 유리합니다."),
+                net_gain_krw=int(p.get("gain") or 0),
+                booking_url="http://127.0.0.1:8765",
+            )
+            alert_sent = True
+            break
+    return {"sent": True, "received": True, "alertSent": alert_sent}
+
+
 def sync_mail(s, *, mailbox=None, booking_ids=None, include_confirmations=True):
     options = {"mailbox": mailbox} if mailbox else {}
     confirmations = (

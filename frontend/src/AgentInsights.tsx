@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Brain, Coins, PauseCircle, ShieldAlert } from "lucide-react";
+import { Brain, Coins, PauseCircle } from "lucide-react";
 import type { Log, Proposal, Send, State } from "./api";
 
 export function AgentMemoryAndCostCard({ state }: { state: State }) {
@@ -85,9 +85,9 @@ export function AgentMemoryAndCostCard({ state }: { state: State }) {
       <div className="pair" style={{ alignItems: "center" }}>
         <b style={{ display: "inline-flex", alignItems: "center", gap: "7px", fontSize: "15px" }}>
           <Brain size={16} />
-          Deep Agents 장기 메모리 (AGENTS.md)
+          나의 여행 기준 기억 (AGENTS.md)
         </b>
-        <span className="tag blue">{rules.length}개 학습</span>
+        <span className="tag blue">{rules.length}개 기억 중</span>
       </div>
       {justLearned && (
         <div
@@ -101,14 +101,14 @@ export function AgentMemoryAndCostCard({ state }: { state: State }) {
             lineHeight: 1.5,
           }}
         >
-          <b>방금 AGENTS.md에 새 규칙을 학습했어요</b>
+          <b>방금 새 여행 기준을 기억했어요</b>
           <div style={{ marginTop: "2px" }}>{justLearned}</div>
         </div>
       )}
       {rules.length === 0 ? (
         <p style={{ margin: 0, fontSize: "13px", lineHeight: 1.55, color: "var(--muted)" }}>
-          제안을 거절하며 사유를 남기거나 아래에 입력하면 에이전트가 /memory/AGENTS.md에 기록하고,
-          다음 유사 특가에서 규칙 코드 수정 없이 스스로 침묵(SILENCE)합니다.
+          제안을 거절하며 이유를 남기거나 아래에 적어두면 AI가 기억해 두고,
+          다음부터 비슷한 조건의 특가는 알아서 알림을 건너뜁니다.
         </p>
       ) : (
         <ul
@@ -211,29 +211,29 @@ export function HitlCancelPanel({
       <div className="pair">
         <b style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
           <PauseCircle size={15} />
-          Deep Agents 네이티브 HITL (interrupt_on)
+          취소 메일 발송 전 최종 승인
         </b>
         <span className={`tag ${isPaused ? "amber" : "blue"}`}>
           {isPaused
-            ? "그래프 일시정지"
+            ? "승인 대기 중"
             : hitl?.status === "RESUMED_APPROVED"
-              ? "승인 재개 완료"
+              ? "승인 · 발송 완료"
               : hitl?.status === "RESUMED_REJECTED"
-                ? "거절 안전 중단"
-                : "외부 발송 보호"}
+                ? "발송 취소됨"
+                : "발송 전 보호"}
         </span>
       </div>
       {!isPaused ? (
         <>
-          <small style={{ color: "var(--muted)" }}>
-            send_cancellation_email 호출 직전 LangGraph interrupt_on으로 실행이 자동 정지됩니다.
+          <small style={{ color: "var(--muted)", lineHeight: 1.45 }}>
+            취소 메일을 보내기 직전에 AI가 자동으로 멈추고, 직접 승인해야만 발송됩니다.
           </small>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
             <input
               type="email"
               value={recipient}
               onChange={(e) => setRecipient(e.target.value)}
-              placeholder="수신자 이메일 (모의 outbox 또는 승인 SMTP)"
+              placeholder="취소 요청을 받을 이메일 주소"
               style={{
                 flex: "1 1 180px",
                 minWidth: 0,
@@ -251,22 +251,25 @@ export function HitlCancelPanel({
                 send({ action: "hitl_start", key: p.id, recipient }, false)
               }
             >
-              HITL 취소 실행 시작
+              취소 메일 발송 요청
             </button>
           </div>
           {hitl?.reply && <p style={{ margin: 0, fontSize: "13px" }}>{hitl.reply}</p>}
         </>
       ) : (
         <>
-          <p style={{ margin: 0, fontSize: "13px" }}>
-            <b>스레드 {hitl.threadId}</b>가 <code>send_cancellation_email</code> 실행 직전에서
-            일시정지했습니다. 수신자: <b>{hitl.recipient}</b>
+          <p style={{ margin: 0, fontSize: "13px", lineHeight: 1.5 }}>
+            취소 메일 발송 직전에 멈춰 있어요. 받는 사람(<b>{hitl.recipient}</b>)을 확인한 뒤
+            승인해 주세요.
           </p>
+          <small style={{ color: "var(--muted)" }}>
+            실행 일시정지 상태 · Deep Agents interrupt_on ({hitl.threadId})
+          </small>
           <input
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="거절 시 사유 (선택)"
+            placeholder="보내지 않을 이유 (선택)"
             style={{
               width: "100%",
               boxSizing: "border-box",
@@ -293,7 +296,7 @@ export function HitlCancelPanel({
                 )
               }
             >
-              거절하고 중단
+              보내지 않고 중단
             </button>
             <button
               type="button"
@@ -309,7 +312,7 @@ export function HitlCancelPanel({
                 )
               }
             >
-              승인하여 그래프 재개
+              승인하고 발송하기
             </button>
           </div>
         </>
@@ -319,38 +322,28 @@ export function HitlCancelPanel({
 }
 
 export function LogTelemetry({ log }: { log: Log }) {
-  if (!log.usage && !log.memoryRuleTriggered && !log.learnedRule && !log.briefingPath) {
+  if (!log.memoryRuleTriggered && !log.learnedRule) {
     return null;
   }
   return (
-    <section className="guardbox" style={{ display: "grid", gap: "6px" }}>
-      <b style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-        <ShieldAlert size={15} />
-        Deep Agents 실행 메타 · 비용 · 메모리
-      </b>
-      {log.usage && (
-        <p style={{ margin: 0, fontSize: "13px" }}>
-          모델 <b>{log.usage.model}</b> · {log.usage.llmCalls}턴 · 입력{" "}
-          {log.usage.inputTokens.toLocaleString("ko-KR")} / 출력{" "}
-          {log.usage.outputTokens.toLocaleString("ko-KR")} (총{" "}
-          <b>{log.usage.totalTokens.toLocaleString("ko-KR")} tokens</b> · 예상{" "}
-          <b>{log.usage.estimatedKrw}원</b>)
-        </p>
-      )}
+    <section
+      className="guardbox"
+      style={{
+        display: "grid",
+        gap: "4px",
+        background: "#eff6ff",
+        borderColor: "#bfdbfe",
+      }}
+    >
       {log.memoryRuleTriggered && (
-        <p style={{ margin: 0, fontSize: "13px" }}>
-          <b>적용된 개인 메모리 규칙:</b> {log.memoryRuleTriggered}
+        <p style={{ margin: 0, fontSize: "13px", color: "#1e40af" }}>
+          <b>기억한 내 기준 적용:</b> {log.memoryRuleTriggered}
         </p>
       )}
       {log.learnedRule && (
-        <p style={{ margin: 0, fontSize: "13px" }}>
-          <b>AGENTS.md 신규 학습:</b> {log.learnedRule}
+        <p style={{ margin: 0, fontSize: "13px", color: "#1e40af" }}>
+          <b>새로 기억한 기준:</b> {log.learnedRule}
         </p>
-      )}
-      {log.briefingPath && (
-        <small style={{ color: "var(--muted)" }}>
-          워크스페이스 브리핑 저장: <code>{log.briefingPath}</code>
-        </small>
       )}
     </section>
   );
