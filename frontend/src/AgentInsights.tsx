@@ -85,7 +85,7 @@ export function AgentMemoryAndCostCard({ state }: { state: State }) {
       <div className="pair" style={{ alignItems: "center" }}>
         <b style={{ display: "inline-flex", alignItems: "center", gap: "7px", fontSize: "15px" }}>
           <Brain size={16} />
-          나의 여행 기준 기억 (AGENTS.md)
+          나만의 여행 기준
         </b>
         <span className="tag blue">{rules.length}개 기억 중</span>
       </div>
@@ -175,19 +175,16 @@ export function AgentMemoryAndCostCard({ state }: { state: State }) {
           <div className="pair" style={{ alignItems: "center" }}>
             <b style={{ display: "inline-flex", alignItems: "center", gap: "6px", color: "var(--ink)" }}>
               <Coins size={15} />
-              토큰 · 비용 효율 리포트
+              AI 이용 현황
             </b>
-            <span className="tag quiet">0원 선차단 {tok.zeroTokenFiltered}건</span>
+            <span className="tag quiet">0원 차단 {tok.zeroTokenFiltered}건</span>
           </div>
           <p style={{ margin: 0, color: "var(--ink)", lineHeight: 1.5 }}>
-            라이브 호출 <b>{tok.liveRuns}회</b> ({tok.llmCalls}턴) · 누적{" "}
-            <b>{tok.totalTokens.toLocaleString("ko-KR")} tokens</b> · 예상{" "}
-            <b>{tok.estimatedKrw.toLocaleString("ko-KR")}원</b>
+            AI 검토 <b>{tok.liveRuns}회</b> · 누적{" "}
+            <b>{tok.totalTokens.toLocaleString("ko-KR")} 토큰</b> · 예상{" "}
+            <b>약 {tok.estimatedKrw.toLocaleString("ko-KR")}원</b>
             {tok.liveRuns > 0 && ` (건당 평균 ${tok.avgKrwPerRun}원)`}
           </p>
-          <small style={{ color: "var(--muted)", lineHeight: 1.45 }}>
-            중복·기거절·날짜 불일치는 0토큰 프리게이트로 즉시 침묵하고, 비정형 약관/메모리 판단에만 저가형 Deep Agents를 호출합니다.
-          </small>
         </div>
       )}
     </section>

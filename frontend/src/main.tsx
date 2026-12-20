@@ -214,12 +214,14 @@ function Dashboard() {
           if (close) set(null);
           else set((p) => (p ? { ...p, version: data.version } : null));
           if (cmd.action === "reject" && last?.learnedRule) {
-            nav(0);
-            window.dispatchEvent(
-              new CustomEvent("rebook:memory-learned", {
-                detail: last.learnedRule,
-              }),
-            );
+            nav(3);
+            window.setTimeout(() => {
+              window.dispatchEvent(
+                new CustomEvent("rebook:memory-learned", {
+                  detail: last.learnedRule,
+                }),
+              );
+            }, 80);
           }
         },
       },
@@ -839,7 +841,6 @@ function Dashboard() {
                   </div>
                   <ChevronRight size={17} />
                 </button>
-                <AgentMemoryAndCostCard state={s} />
               </section>
             </div>
             <button className="caseLink" onClick={() => open("cases")}>
@@ -916,6 +917,7 @@ function Dashboard() {
                     (h) => filter === "all" || h.action === filter,
                   ),
                 )}
+                <AgentMemoryAndCostCard state={s} />
               </>
             )}
           </section>
