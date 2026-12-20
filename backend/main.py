@@ -73,7 +73,11 @@ DIST = ROOT / "frontend" / "dist"
 monitor_lock = Lock()
 
 
+_last_gmail_sync = 0.0
+
+
 def scheduled_monitor():
+    global _last_gmail_sync
     if JUDGE or not monitor_lock.acquire(blocking=False):
         return
     try:
@@ -91,6 +95,20 @@ def scheduled_monitor():
             except HTTPException as exc:
                 if exc.status_code != 409:
                     raise
+
+        # Gemini 검토가 활성화되어 있고 Gmail이 설정된 경우 60초마다 자동 메일 확인 + 알림 발송
+        if (
+            not os.getenv("PYTEST_CURRENT_TEST")
+            and s.get("engine") == "live"
+            and time() - _last_gmail_sync >= 60
+        ):
+            from services.email_service import is_gmail_configured
+
+            if is_gmail_configured():
+                _last_gmail_sync = time()
+                from watcher import run_once
+
+                run_once(notify=True)
     finally:
         monitor_lock.release()
 
