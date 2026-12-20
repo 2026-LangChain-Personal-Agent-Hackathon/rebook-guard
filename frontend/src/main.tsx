@@ -110,7 +110,7 @@ function Dashboard() {
   const [tab, setTab] = useState(0),
     [panel, set] = useState<Panel | null>(null),
     [notice, tell] = useState(""),
-    [filter, setFilter] = useState("all");
+    [filter, setFilter] = useState("key");
   const [issue, showIssue] = useState("");
   const [queue, setQueue] = useState<string[]>([]);
   const [inbox, setInbox] = useState<string[]>([]);
@@ -429,6 +429,27 @@ function Dashboard() {
       ))}
     </div>
   );
+  const NOISE_LOG_ACTIONS = new Set([
+    "REGISTERED",
+    "APPROVED",
+    "CONFIRMED",
+    "REQUESTED",
+    "CANCELLED",
+    "MAIL_ATTEMPT",
+    "MAIL_SENT",
+    "MAIL_UNKNOWN",
+    "PRICE_RECHECK",
+    "HITL_INTERRUPT",
+  ]);
+  const isKeyLog = (h: Log) =>
+    !NOISE_LOG_ACTIONS.has(h.action) &&
+    !(
+      h.action === "HOLD" &&
+      (h.reason === "예약 정보가 불충분한 메일이에요." ||
+        h.reason === "일치하는 예약을 하나로 특정할 수 없어요." ||
+        h.reason === "메일 분석 지연")
+    );
+  const keyHistory = s.history.filter(isKeyLog);
   const history = (list: Log[]) => (
     <div className="card history">
       {list.length === 0 && <p className="empty">아직 기록이 없어요.</p>}
@@ -850,7 +871,7 @@ function Dashboard() {
                   <h2>최근 판단 기록</h2>
                   {seeAll(3)}
                 </div>
-                {history(s.history.slice(0, 5))}
+                {history(keyHistory.slice(0, 5))}
                 <button className="prefs" onClick={() => open("prefs")}>
                   <SlidersHorizontal size={19} />
                   <div>
@@ -924,25 +945,28 @@ function Dashboard() {
               <>
                 <div className="filters">
                   {[
-                    "all",
-                    "PROPOSE_SWITCH",
-                    "SILENCE",
-                    "HOLD",
-                    "WITHDRAW_PROPOSAL",
-                  ].map((v) => (
+                    ["key", "핵심 판단"],
+                    ["PROPOSE_SWITCH", labels.PROPOSE_SWITCH],
+                    ["SILENCE", labels.SILENCE],
+                    ["HOLD", labels.HOLD],
+                    ["WITHDRAW_PROPOSAL", labels.WITHDRAW_PROPOSAL],
+                    ["all", "전체 (진행 포함)"],
+                  ].map(([v, text]) => (
                     <button
                       className={filter === v ? "on" : ""}
                       onClick={() => setFilter(v)}
                       key={v}
                     >
-                      {labels[v] || "전체"}
+                      {text}
                     </button>
                   ))}
                 </div>
                 {history(
-                  s.history.filter(
-                    (h) => filter === "all" || h.action === filter,
-                  ),
+                  filter === "key"
+                    ? keyHistory
+                    : filter === "all"
+                      ? s.history
+                      : s.history.filter((h) => h.action === filter),
                 )}
                 <AgentMemoryAndCostCard state={s} />
               </>
