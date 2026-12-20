@@ -3215,7 +3215,7 @@ function EmailRegisterPanel() {
           subject: "호텔 그레이서리 신주쿠 예약 가격이 내려갔어요",
           body: "등록하신 이메일로 예약 가격 변동 알림이 정상적으로 도착하는지 확인하는 테스트 메일입니다.",
           net_gain_krw: 180000,
-          booking_url: "http://127.0.0.1:8765",
+          booking_url: window.location.origin,
         }),
       });
       const data = await res.json();
