@@ -1,7 +1,10 @@
+import re
 from datetime import datetime, timedelta
 from uuid import uuid4
 
-from agent.review import review
+from agent.executor import learn_from_rejection
+from agent.review import has_unstructured_fx_terms, pop_last_meta, review
+from agent.workspace import learned_rules
 
 from .domain import (
     Reservation,
@@ -124,6 +127,8 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
     evidence = [old["source"], offer["source"]]
     error = None
     partial = limited_breakfast(offer) and s["profile"]["breakfast"]
+    fx_terms = has_unstructured_fx_terms(offer)
+    mem_rules = learned_rules()
     if partial and terms["items"]:
         terms["hold"] = "조식과 현장 비용의 중복 여부를 확인해 주세요."
     if terms["hold"]:
@@ -133,8 +138,9 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
             f"현장 필수 비용 {offer['extra']:,}원 반영 · " + outcome["reason"]
         )
     needs_review = not terms["hold"] and (
-        outcome["decision"] == "PROPOSE_SWITCH" or partial
+        outcome["decision"] == "PROPOSE_SWITCH" or partial or fx_terms
     )
+    meta_out = {}
     if (s["engine"] == "live" and needs_review) or force_error:
         history = [
             {k: h[k] for k in ("action", "reason", "at", "profile")}
@@ -145,6 +151,7 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
             if force_error:
                 raise TimeoutError()
             v = review(old, offer, s["profile"], history, s["now"], trace)
+            meta_out.update(pop_last_meta())
             charges = [t["result"] for t in trace if t["tool"] == "price_breakfast"]
             if charges:
                 if len({c["extra"] for c in charges}) != 1:
@@ -157,7 +164,19 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
                 evidence = v.evidence
             elif s["profile"]["breakfast"] and limited_breakfast(offer):
                 raise ValueError("부분 조식 검증 필요")
-            if outcome["decision"] == "PROPOSE_SWITCH":
+            if fx_terms and meta_out.get("fxExtraKrw"):
+                fx_extra = int(meta_out["fxExtraKrw"])
+                offer = dict(offer, extra=(offer.get("extra") or 0) + fx_extra)
+                outcome = compare(old, offer, s["profile"], s["now"])
+                outcome["reason"] = (
+                    f"외화·영문 현장비 {fx_extra:,}원 환산 반영 · "
+                    + (v.reason or outcome["reason"])
+                )
+                if v.decision in {"SILENCE", "HOLD"}:
+                    outcome["decision"] = v.decision
+                plan = v.plan or plan
+                evidence = v.evidence
+            elif outcome["decision"] == "PROPOSE_SWITCH":
                 outcome.update(decision=v.decision, reason=v.reason)
                 plan = v.plan
                 evidence = v.evidence
@@ -168,6 +187,20 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
             )
     if s["engine"] != "live" and limited_breakfast(offer) and s["profile"]["breakfast"]:
         outcome.update(decision="HOLD", reason="부분 조식 약관은 AI 검토가 필요해요.")
+    elif s["engine"] != "live" and fx_terms and outcome["decision"] == "PROPOSE_SWITCH":
+        outcome.update(
+            decision="HOLD",
+            reason="영문·외화 현장 비용 약관은 Deep Agents(Gemini) 실시간 환산 검토가 필요해요.",
+            gain=None,
+        )
+    elif s["engine"] != "live" and mem_rules and outcome["decision"] == "PROPOSE_SWITCH":
+        matched_rule = _match_local_memory_rule(offer.get("source", ""), mem_rules)
+        if matched_rule:
+            outcome.update(
+                decision="SILENCE",
+                reason=f"개인 메모리(AGENTS.md) 학습 규칙에 따라 침묵했어요 · {matched_rule}",
+            )
+            meta_out["memoryRuleTriggered"] = matched_rule
     decision = outcome.pop("decision")
     reason = outcome.pop("reason")
     if p and update:
@@ -207,6 +240,10 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
         evidence=evidence,
         eventId=event_id or uuid4().hex,
         error=error,
+        usage=meta_out.get("usage"),
+        workspace=meta_out.get("workspace"),
+        briefingPath=meta_out.get("briefingPath"),
+        memoryRuleTriggered=meta_out.get("memoryRuleTriggered"),
         **outcome,
     )
     if decision == "HOLD" and terms["hold"]:
@@ -403,7 +440,41 @@ STEPS = {
 }
 
 
-def act(s, pid, action):
+def _match_local_memory_rule(source: str, rules: list[str]) -> str | None:
+    """Lightweight offline matcher for AGENTS.md rules when live Gemini is disabled."""
+    src = source.lower()
+    src_sqm = re.search(r"(\d+)\s*(?:㎡|m2|제곱미터)", src)
+    src_floor = re.search(r"(\d+)\s*층", src)
+    src_checkin = re.search(r"체크인\s*(\d{1,2})\s*(?::00|시)\s*마감", src)
+    for rule in rules:
+        low = rule.lower()
+        rule_sqm = re.search(r"(\d+)\s*(?:㎡|m2|제곱미터)", low)
+        if rule_sqm and src_sqm and int(src_sqm.group(1)) < int(rule_sqm.group(1)):
+            return rule
+        rule_floor = re.search(r"(\d+)\s*층\s*(?:이하|미만)", low)
+        if rule_floor and src_floor and int(src_floor.group(1)) <= int(rule_floor.group(1)):
+            return rule
+        if any(k in low for k in ("저층", "엘리베이터")) and any(
+            k in src for k in ("저층", "엘리베이터")
+        ):
+            return rule
+        if any(k in low for k in ("좁은", "초소형", "콤팩트")) and any(
+            k in src for k in ("초소형", "콤팩트", "15㎡", "14㎡", "13㎡")
+        ):
+            return rule
+        if ("21시" in low or "체크인" in low) and src_checkin and int(src_checkin.group(1)) <= 21:
+            return rule
+        tokens = [
+            t
+            for t in re.findall(r"[가-힣a-z0-9]{2,}", low)
+            if t not in {"거절", "학습", "안감", "안가", "제외", "싫음", "금지", "미만", "이상", "숙소", "호텔", "특가", "원", "만원", "deep", "agents"}
+        ]
+        if len(tokens) >= 2 and sum(1 for t in tokens if t in src) >= 2:
+            return rule
+    return None
+
+
+def act(s, pid, action, *, reason: str = ""):
     p = next((p for p in s["proposals"] if p["id"] == pid), None)
     if not p or p["status"] not in ACTIVE:
         raise ValueError("이미 처리되었거나 만료된 제안이에요.")
@@ -427,12 +498,28 @@ def act(s, pid, action):
     if action == "reject" and p["status"] in {"PROPOSED", "APPROVED"}:
         p["status"] = "REJECTED"
         s["rejected"].append(p["key"])
+        learned = None
+        if reason and reason.strip():
+            learned = learn_from_rejection(
+                old,
+                p["offer"],
+                reason.strip(),
+                live=(s.get("engine") == "live"),
+            )
+        msg = (
+            f"변경을 중단하고 개인 메모리(AGENTS.md)에 새 규칙을 학습했어요 · {learned['rule']}"
+            if learned and learned.get("learned")
+            else "변경을 중단하고 같은 특가의 재알림을 껐어요."
+        )
         return record(
             s,
             "REJECTED",
-            "변경을 중단하고 같은 특가의 재알림을 껐어요.",
+            msg,
             old,
             proposalId=pid,
+            rejectionReason=reason.strip() or None,
+            learnedRule=learned["rule"] if learned and learned.get("learned") else None,
+            usage=learned.get("usage") if learned else None,
         )
     if action not in STEPS or STEPS[action][0] != p["status"]:
         raise ValueError("현재 단계에서 가능한 작업이 아니에요.")
@@ -494,6 +581,9 @@ def replay(s, key):
         "better",
         "error",
         "duplicate",
+        "en_jpy_tax",
+        "memory_deal",
+        "memory_deal_retry",
     }:
         raise ValueError("알 수 없는 이벤트예요.")
     target = (
@@ -518,7 +608,7 @@ def replay(s, key):
         target,
         offer,
         force_error=key == "error",
-        update=key in {"increase", "partial", "onsite", "conflict", "unclear"},
+        update=key in {"increase", "partial", "onsite", "conflict", "unclear", "en_jpy_tax", "memory_deal", "memory_deal_retry"},
     )
 
 

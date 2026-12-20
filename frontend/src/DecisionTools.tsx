@@ -294,18 +294,27 @@ export function DecisionEvidence({ log: l }: { log: Log }) {
       )}
       {!!l.trace?.length && l.action !== "HOTEL_REVIEW" && (
         <details className="guardbox">
-          <summary>도구 실행 내역과 인용 근거</summary>
-          {l.trace.map((call, i) => (
-            <details key={i}>
-              <summary>
-                {call.tool}
-                {call.invokedBy ? " · 구조화 응답 검증" : ""}
-              </summary>
-              <pre>{JSON.stringify(call.result, null, 2)}</pre>
-            </details>
-          ))}
+          <summary>AI 확인 단계 및 근거 ({l.trace.length}단계)</summary>
+          <ul>
+            {l.trace.map((call, i) => {
+              const toolLabels: Record<string, string> = {
+                read_booking: "기존 예약 조건·취소 기한 확인",
+                read_offer: "새 특가 요금·약관 원문 확인",
+                read_profile: "사용자 여행 선호·최소 절약 기준 확인",
+                read_history: "과거 제안·거절 이력 대조",
+                verify_terms: "추가 비용·약관 계산 검증",
+                calculate_net_gain: "취소 수수료 반영 순절약액 계산",
+              };
+              return (
+                <li key={i}>
+                  {toolLabels[call.tool] ?? `${call.tool} 확인 완료`}
+                  {call.invokedBy ? " (서버 재검증 완료)" : ""}
+                </li>
+              );
+            })}
+          </ul>
           {l.evidence?.map((text, i) => (
-            <p key={i}>{text}</p>
+            <p key={i}>• {text}</p>
           ))}
         </details>
       )}

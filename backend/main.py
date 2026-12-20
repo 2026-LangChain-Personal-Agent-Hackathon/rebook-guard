@@ -15,6 +15,20 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
+from agent.executor import (
+    hitl_pending_threads,
+    resume_hitl_cancellation,
+    start_hitl_cancellation,
+)
+from agent.usage import summarize_history_usage
+from agent.workspace import (
+    append_memory_rule,
+    learned_rules,
+    read_memory,
+    reset_memory,
+    write_memory,
+)
+
 from .alternatives import (
     Quote,
     Search,
@@ -26,13 +40,13 @@ from .alternatives import (
     saved_search,
     select_hotel,
 )
+from .domain import ROOT, Preferences, Reservation, record, seed
+from .followup import confirm_receipt, open_inquiry, preview_profile, resolve_fee
 from .hotel_feed import (
     discover_hotel_quotes,
     recheck_hotel_quote,
     recheck_proposal,
 )
-from .domain import ROOT, Preferences, Reservation, record, seed
-from .followup import confirm_receipt, open_inquiry, preview_profile, resolve_fee
 from .onboarding import (
     confirm_bookings,
     import_bookings,
@@ -220,6 +234,10 @@ def view(s):
     refresh_clock(s)
     session = manual_session()
     inquiry = open_inquiry(s)
+    for b in s["bookings"]:
+        if b.get("id") == "TRP-2026-55190" and not b.get("depart_time"):
+            b["depart_time"] = "09:55 → 12:25"
+            b["return_time"] = "13:55 → 16:40"
     for p in s["proposals"]:
         if p["status"] in {"PROPOSED", "APPROVED", "CONFIRMED"}:
             p["ceiling"] = ceiling(p["old"], p["fee"], s["profile"], p["offer"])
@@ -244,6 +262,10 @@ def view(s):
         "hotelRecommendations": comparison_preview(s),
         "judge": JUDGE,
         "openInquiry": inquiry["id"] if inquiry else None,
+        "agentMemory": read_memory(),
+        "learnedRules": learned_rules(),
+        "tokenSummary": summarize_history_usage(s.get("history", [])),
+        "hitlPending": hitl_pending_threads(),
         "manualGmail": (
             {
                 "completed": s.get("manualStages", [])
@@ -328,6 +350,9 @@ class Command(BaseModel):
     version: int
     action: str
     key: str = ""
+    reason: str = Field(default="", max_length=300)
+    recipient: str = Field(default="", max_length=150)
+    decision: str = ""
     profile: Preferences | None = None
     booking: Reservation | None = None
     selected: list[str] = Field(default_factory=list, max_length=50)
@@ -455,8 +480,51 @@ def command(cmd: Command):
                 s["bookings"].append(b.model_dump(mode="json"))
             case "offer" if cmd.booking:
                 evaluate(s, cmd.key, cmd.booking.model_dump(mode="json"), update=True)
+            case "hitl_start":
+                p = next((item for item in s["proposals"] if item["id"] == cmd.key), None)
+                if not p or p["status"] not in {"CONFIRMED", "REQUESTED"}:
+                    raise ValueError("신규 예약 확정 또는 취소 요청 단계에서 HITL 실행을 시작할 수 있어요.")
+                res = start_hitl_cancellation(
+                    p,
+                    cmd.recipient,
+                    live=(s.get("engine") == "live" and configured()),
+                    allow_smtp=(not JUDGE and bool(p.get("receipt")) and not manual_session()),
+                )
+                p["hitl"] = res
+                record(
+                    s,
+                    "HITL_INTERRUPT",
+                    f"Deep Agents interrupt_on이 send_cancellation_email 실행 직전 일시정지했어요. ({res['recipient']})",
+                    p["old"],
+                    proposalId=p["id"],
+                    threadId=res["threadId"],
+                    hitlMode=res["mode"],
+                    usage=res.get("usage"),
+                )
+            case "hitl_resume":
+                res = resume_hitl_cancellation(
+                    cmd.key,
+                    cmd.decision or "reject",
+                    note=cmd.reason,
+                )
+                p = next((item for item in s["proposals"] if item["id"] == res["proposalId"]), None)
+                if p:
+                    p["hitl"] = res
+                    if res["decision"] == "approve" and p["status"] == "CONFIRMED":
+                        act(s, p["id"], "request")
+                record(
+                    s,
+                    "HITL_APPROVED" if res["decision"] == "approve" else "HITL_REJECTED",
+                    res["reply"] or ("HITL 승인 후 실행을 완료했어요." if res["decision"] == "approve" else "HITL 거절로 외부 발송을 중단했어요."),
+                    p["old"] if p else None,
+                    proposalId=res["proposalId"],
+                    threadId=res["threadId"],
+                    hitlMode=res["mode"],
+                    executed=res["executed"],
+                    usage=res.get("usage"),
+                )
             case _:
-                act(s, cmd.key, cmd.action)
+                act(s, cmd.key, cmd.action, reason=cmd.reason)
     except (ValueError, ValidationError) as exc:
         raise HTTPException(422, str(exc)) from exc
     return save(s, cmd.version)
@@ -778,6 +846,40 @@ def recheck_hotel(req: HotelRecheckRequest):
     save(s, s["version"])
     result["version"] = s["version"]
     return result
+
+
+class MemoryUpdateRequest(BaseModel):
+    action: str = "append"  # "append" | "replace" | "reset"
+    rule: str = Field(default="", max_length=300)
+    content: str = Field(default="", max_length=10000)
+
+
+@app.get("/api/memory")
+def get_memory():
+    return {
+        "memory": read_memory(),
+        "rules": learned_rules(),
+        "path": "/memory/AGENTS.md",
+    }
+
+
+@app.post("/api/memory")
+def update_memory(req: MemoryUpdateRequest):
+    if req.action == "reset":
+        content = reset_memory()
+    elif req.action == "replace":
+        if not req.content.strip():
+            raise HTTPException(422, "메모리 내용이 비어 있어요.")
+        content = write_memory(req.content)
+    else:
+        if not req.rule.strip():
+            raise HTTPException(422, "추가할 선호·금기 규칙을 입력하세요.")
+        content = append_memory_rule(req.rule, source="사용자 직접 입력")
+    return {
+        "memory": content,
+        "rules": learned_rules(),
+        "path": "/memory/AGENTS.md",
+    }
 
 
 @app.get("/")

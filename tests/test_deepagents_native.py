@@ -1,0 +1,178 @@
+"""Tests for Deep Agents native workspace, AGENTS.md memory learning, FX/English terms, token telemetry, and interrupt_on HITL."""
+
+from __future__ import annotations
+
+import langchain_google_genai
+from fastapi.testclient import TestClient
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.outputs import ChatGeneration, ChatResult
+
+from agent.executor import resume_hitl_cancellation, start_hitl_cancellation
+from agent.review import has_unstructured_fx_terms
+from agent.usage import extract_usage, summarize_history_usage
+from agent.workspace import append_memory_rule, learned_rules, read_memory, reset_memory
+from backend import main, pipeline
+from backend.domain import sample_offer, seed
+
+CORE_TOOLS = ["read_booking", "read_offer", "read_profile", "read_history", "verify_terms"]
+
+
+def test_workspace_memory_and_skill_sync(tmp_path, monkeypatch):
+    monkeypatch.setenv("REBOOK_WORKSPACE", str(tmp_path / "ws"))
+    reset_memory()
+    assert learned_rules() == []
+    assert (tmp_path / "ws" / "skills" / "ota-terms-audit" / "SKILL.md").is_file()
+    append_memory_rule("18㎡ 미만 초소형 객실은 거절한다", source="테스트")
+    assert len(learned_rules()) == 1
+    assert "18㎡ 미만" in read_memory()
+
+
+def test_fx_english_offer_and_token_telemetry(tmp_path, monkeypatch):
+    monkeypatch.setenv("REBOOK_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.setenv("GOOGLE_API_KEY", "test")
+    reset_memory()
+
+    class FxScriptedModel(BaseChatModel):
+        @property
+        def _llm_type(self):
+            return "test-fx"
+
+        def bind_tools(self, tools, **kwargs):
+            return self
+
+        def _generate(self, messages, **kwargs):
+            tool_msgs = [m for m in messages if isinstance(m, ToolMessage)]
+            if not tool_msgs:
+                calls = [{"id": n, "name": n, "args": {}} for n in CORE_TOOLS] + [
+                    {
+                        "id": "fx1",
+                        "name": "convert_currency",
+                        "args": {"amount": 200, "currency": "JPY", "multiplier": 6},
+                    },
+                    {
+                        "id": "fx2",
+                        "name": "convert_currency",
+                        "args": {"amount": 1500, "currency": "JPY", "multiplier": 3},
+                    },
+                ]
+                msg = AIMessage(
+                    content="",
+                    tool_calls=calls,
+                    usage_metadata={"input_tokens": 3200, "output_tokens": 240, "total_tokens": 3440},
+                )
+            else:
+                call = {
+                    "id": "verdict",
+                    "name": "UnstructuredVerdict",
+                    "args": {
+                        "decision": "PROPOSE_SWITCH",
+                        "reason": "도쿄 숙박세·시설비 JPY 환산(53,010원) 반영 후에도 순이익 176,990원",
+                        "evidence": ["BOOKING:1", "OFFER:3"],
+                        "plan": ["최종 결제액과 현장 숙박세 JPY 5,700 확인"],
+                        "extra_fee_krw": 53010,
+                        "memory_rule_triggered": None,
+                    },
+                }
+                msg = AIMessage(
+                    content="",
+                    tool_calls=[call],
+                    usage_metadata={"input_tokens": 4100, "output_tokens": 180, "total_tokens": 4280},
+                )
+            return ChatResult(generations=[ChatGeneration(message=msg)])
+
+    monkeypatch.setattr(
+        langchain_google_genai, "ChatGoogleGenerativeAI", lambda **kw: FxScriptedModel()
+    )
+    offer = sample_offer("en_jpy_tax")
+    assert has_unstructured_fx_terms(offer)
+
+    s = seed()
+    s["engine"] = "live"
+    entry = pipeline.replay(s, "en_jpy_tax")
+    assert entry["action"] == "PROPOSE_SWITCH", entry.get("error")
+    assert entry["gain"] == 840000 - 610000 - 53010
+    assert entry["usage"]["totalTokens"] == 7720
+    assert entry["usage"]["llmCalls"] == 2
+    assert entry["usage"]["estimatedKrw"] > 0
+    assert entry["briefingPath"].startswith("/briefings/")
+
+
+def test_rejection_learns_memory_and_silences_next_deal(tmp_path, monkeypatch):
+    monkeypatch.setenv("REBOOK_WORKSPACE", str(tmp_path / "ws"))
+    reset_memory()
+
+    s = seed()
+    first = pipeline.replay(s, "memory_deal")
+    assert first["action"] == "PROPOSE_SWITCH"
+    pid = s["proposals"][0]["id"]
+
+    rejected = pipeline.act(
+        s,
+        pid,
+        "reject",
+        reason="3층 이하 저층이나 엘리베이터 인접 객실은 소음 때문에 17만 원 싸도 안 감",
+    )
+    assert rejected["action"] == "REJECTED"
+    assert "저층" in (rejected.get("learnedRule") or "")
+    assert len(learned_rules()) == 1
+
+    # Different offer (different price) with the same 2nd floor / near-elevator deal-breaker
+    similar = sample_offer("memory_deal")
+    similar["total"] = 665000
+    similar["source"] = similar["source"].replace("670,000원", "665,000원")
+    second = pipeline.evaluate(s, "AGD-2026-88412", similar, update=True)
+    assert second["action"] == "SILENCE"
+    assert second.get("memoryRuleTriggered")
+    assert "AGENTS.md" in second["reason"]
+
+
+def test_native_hitl_interrupt_on_approve_and_reject(tmp_path, monkeypatch):
+    monkeypatch.setenv("REBOOK_WORKSPACE", str(tmp_path / "ws"))
+    reset_memory()
+
+    s = seed()
+    pipeline.replay(s, "deal")
+    pid = s["proposals"][0]["id"]
+    pipeline.act(s, pid, "approve")
+    pipeline.act(s, pid, "confirm")
+    proposal = s["proposals"][0]
+
+    # 1) Start HITL -> natively paused by Deep Agents interrupt_on before send_cancellation_email
+    paused = start_hitl_cancellation(proposal, "support@agoda-test.example", live=False)
+    assert paused["status"] == "INTERRUPTED"
+    assert paused["interruptCount"] >= 1
+
+    # Reject path -> tool must NOT execute
+    rejected = resume_hitl_cancellation(paused["threadId"], "reject", note="직접 전화로 취소할 예정")
+    assert rejected["status"] == "RESUMED_REJECTED"
+    assert rejected["executed"] is False
+
+    # 2) Approve path -> tool executes and writes outbox draft
+    paused2 = start_hitl_cancellation(proposal, "support@agoda-test.example", live=False)
+    assert paused2["status"] == "INTERRUPTED"
+    approved = resume_hitl_cancellation(paused2["threadId"], "approve")
+    assert approved["status"] == "RESUMED_APPROVED"
+    assert approved["executed"] is True
+    assert approved["dispatch"]["savedPath"].startswith("/drafts/cancel_")
+
+
+def test_memory_and_hitl_api_endpoints(tmp_path, monkeypatch):
+    monkeypatch.setenv("REBOOK_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.setattr(main, "DB", tmp_path / "api.sqlite")
+    reset_memory()
+
+    client = TestClient(main.app)
+    dash = client.get("/api/dashboard").json()
+    assert "agentMemory" in dash
+    assert "tokenSummary" in dash
+    assert dash["tokenSummary"]["zeroTokenFiltered"] >= 1
+
+    r = client.post("/api/memory", json={"action": "append", "rule": "체크인 21시 마감 숙소 제외"})
+    assert r.status_code == 200
+    assert len(r.json()["rules"]) == 1
+
+    usage = extract_usage([AIMessage(content="ok", usage_metadata={"input_tokens": 1000, "output_tokens": 200, "total_tokens": 1200})])
+    assert usage["totalTokens"] == 1200
+    summary = summarize_history_usage([{"action": "PROPOSE_SWITCH", "usage": usage}])
+    assert summary["liveRuns"] == 1 and summary["totalTokens"] == 1200
