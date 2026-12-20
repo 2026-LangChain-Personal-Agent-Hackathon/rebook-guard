@@ -70,9 +70,23 @@ def confirm_bookings(s, selected):
         for p in s["proposals"]
     ):
         raise ValueError("이미 취소된 예약은 감시할 수 없어요.")
+    seed_ids = {"AGD-2026-88412", "TRP-2026-55190"}
     for bid in dict.fromkeys(selected):
         if not any(b["id"] == bid for b in s["bookings"]):
             booking = candidates[bid]
+            if bid not in seed_ids:
+                s["bookings"] = [
+                    b
+                    for b in s["bookings"]
+                    if not (
+                        b["id"] in seed_ids
+                        and b["id"] not in selected
+                        and all(
+                            b[k] == booking[k]
+                            for k in ("kind", "title", "start", "end", "guests")
+                        )
+                    )
+                ]
             s["bookings"].append(booking)
             record(
                 s,
