@@ -317,10 +317,10 @@ def compare(old, offer, prefs, now, *, alternative=False):
     )
 
 
-def record(state, action, reason, booking=None, **details):
+def record(state, action, reason, booking=None, *, at=None, **details):
     entry = dict(
         id=uuid4().hex,
-        at=state["now"],
+        at=at or state["now"],
         action=action,
         reason=reason,
         title=booking["title"] if booking else "예약 관리",

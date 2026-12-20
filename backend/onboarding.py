@@ -75,7 +75,11 @@ def confirm_bookings(s, selected):
             booking = candidates[bid]
             s["bookings"].append(booking)
             record(
-                s, "REGISTERED", "사용자가 예약 정보를 확인하고 등록했어요.", booking
+                s,
+                "REGISTERED",
+                "사용자가 예약 정보를 확인하고 등록했어요.",
+                booking,
+                at=datetime.now(ZoneInfo("Asia/Seoul")).isoformat(timespec="seconds"),
             )
     setup.update(
         selected=list(dict.fromkeys(selected)),
