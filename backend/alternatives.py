@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, model_validator
 from agent.alternatives import investigate
 
 from .domain import ROOT, compare, fingerprint, record, seed
+from .terms import refund_conflict
 
 
 class Quote(BaseModel):
@@ -95,7 +96,54 @@ def example(old):
 
 
 def quote_key(old, offer):
-    return old["id"] + fingerprint(offer)
+    return old["id"] + fingerprint(dict(offer, platform="비교 견적"))
+
+
+def rejected_quote(old, offer, rejected):
+    if quote_key(old, offer) in rejected:
+        return True
+    # Earlier records used the screen letter as part of the vendor name.
+    return (
+        any(
+            old["id"] + fingerprint(dict(offer, platform="비교 견적 " + letter))
+            in rejected
+            for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        )
+        if rejected
+        else False
+    )
+
+
+def verify_unit(q, charge, source):
+    def infer(line):
+        guest = bool(
+            re.search(
+                r"(?<!\d)1\s*(?:명|인)|인당|한 명|투숙객별|사람마다|인원별|한 분마다",
+                line,
+            )
+        )
+        night = bool(
+            re.search(r"(?<!\d)1\s*박|박당|하루|매일|밤 수|밤마다|숙박일당", line)
+        )
+        if guest and night:
+            return "guest_night"
+        if guest:
+            return "guest"
+        if night:
+            return "night"
+        if re.search(r"건별|숙박 전체|예약당|체류당|객실당 1회", line):
+            return "stay"
+        return None
+
+    policy = infer(q.policy)
+    bill = infer(q.bill)
+    expected = infer(source) or policy or bill
+    if (
+        expected != charge["unit"]
+        or (policy and bill and policy != bill)
+        or len(re.findall(r"\d+\s*원", source)) != 1
+    ):
+        raise ValueError("약관과 명세의 부과 단위를 확인해 주세요.")
 
 
 def costs(q, assessment, old):
@@ -110,13 +158,42 @@ def costs(q, assessment, old):
         "guest_night": nights * old["guests"],
     }
     fees = []
+    for ref, document in refs.items():
+        for clause in re.split(r"[.\n;]", document.replace(",", "")):
+            if not re.search(r"표시가 외|별도|분리 수납|더해|별개|의무|필수", clause):
+                continue
+            if re.search(r"선택|희망자|이용자만|신청자만|없음|없습니다", clause):
+                continue
+            amounts = re.findall(r"(\d+)\s*원", clause)
+            if any(
+                not any(
+                    c["reference"] == ref and c["amount"] == int(amount)
+                    for c in assessment["charges"]
+                )
+                for amount in amounts
+            ):
+                raise ValueError("별도 비용이 누락되어 확인이 필요해요.")
+            if (
+                not amounts
+                and not assessment["charges"]
+                and re.search(r"의무|필수", clause)
+                and re.search(r"납부|부과|청구|결제", clause)
+            ):
+                raise ValueError("필수 비용의 금액을 확인해 주세요.")
     for charge in assessment["charges"]:
         amount = charge["amount"]
         source = refs.get(charge["reference"], "").replace(",", "")
-        if not re.search(rf"(?<![0-9]){amount}\s*원", source) or charge in [
-            f["charge"] for f in fees
-        ]:
+        if (
+            not re.search(rf"(?<![0-9]){amount}\s*원", source)
+            or amount <= 0
+            or any(
+                f["charge"]["amount"] == amount
+                and f["charge"]["unit"] == charge["unit"]
+                for f in fees
+            )
+        ):
             raise ValueError("추가 요금 원문 불일치 또는 중복")
+        verify_unit(q, charge, source)
         count = counts[charge["unit"]]
         fees.append({"charge": charge, "count": count, "cost": amount * count})
     return fees
@@ -139,6 +216,11 @@ def rank(old, profile, now, search, review, rejected=()):
             "fees": [],
         }
         rows.append(row)
+        if refund_conflict(q.ad + "\n" + q.policy + "\n" + q.bill, q.refundable):
+            row["reason"] = (
+                "무료 취소 안내와 환불 제한이 충돌해요. 판매처 확인이 필요합니다."
+            )
+            continue
         if assessment["decision"] != "CLEAR":
             row["decision"] = assessment["decision"]
             continue
@@ -170,7 +252,7 @@ def rank(old, profile, now, search, review, rejected=()):
             or q.walk > search.max_walk
         ):
             row.update(decision="EXCLUDE", reason="지역, 평점 또는 도보 조건 미달")
-        if quote_key(old, offer) in rejected:
+        if rejected_quote(old, offer, rejected):
             row.update(decision="EXCLUDE", reason="이미 거절한 견적")
 
     def score(row):
@@ -245,11 +327,12 @@ def review_hotels(state, booking_id, search, mode):
             )
         )
     elif mode == "live" and state["engine"] == "live":
-        if (
-            old != seed()["bookings"][0]
-            and any(q in example(seed()["bookings"][0]).quotes for q in search.quotes)
+        if old != seed()["bookings"][0] and any(
+            q in example(seed()["bookings"][0]).quotes for q in search.quotes
         ):
-            raise ValueError("기본 예시 견적을 모두 지우거나 선택한 예약에 맞게 수정하세요.")
+            raise ValueError(
+                "기본 예시 견적을 모두 지우거나 선택한 예약에 맞게 수정하세요."
+            )
         report = run(old, state["profile"], state["now"], search, state["rejected"])
     else:
         raise ValueError("데모 재생에서 Gemini 검토를 활성화하세요.")

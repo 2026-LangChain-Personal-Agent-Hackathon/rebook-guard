@@ -26,13 +26,16 @@ def verify(name, order, extras):
                 raise ValueError("문서 입력 불일치")
         if tools["read_quotes"][q.code] != q.model_dump(exclude={"bill", "policy"}):
             raise ValueError("견적 입력 불일치")
-    for key, value in rank(
+    recalculated = rank(
         ctx["booking"], ctx["preferences"], ctx["now"], search, data["review"]
-    ).items():
-        if data[key] != value:
-            raise ValueError("저장된 비용 또는 순위 불일치")
+    )
     if assess(data, order, extras) != data["evaluation"]:
         raise ValueError("채점 결과 불일치")
+    data["recordedEvaluation"] = data["evaluation"]
+    data["recordedRows"] = data["rows"]
+    data["recordedRanking"] = data["ranking"]
+    data.update(recalculated)
+    data["evaluation"] = assess(data, order, extras)
     return data
 
 
@@ -56,9 +59,10 @@ def section(data, label):
         <p>표시 {q["total"]:,}원 · 평점 {q["rating"]} · 도보 {q["walk"]}분 · {q["size"]}㎡</p>
         <dl><dt>광고</dt><dd>{escape(q["ad"])}</dd><dt>약관</dt><dd>{escape(q["policy"])}</dd><dt>결제</dt><dd>{escape(q["bill"])}</dd></dl>
         <p><b>Gemini</b> {escape(a["reason"])}</p><b>{fees}</b><p>{escape(row["reason"])}</p></details>""")
+    original = sum(x["passed"] for x in data["recordedEvaluation"]["scores"])
     scores = sum(s["passed"] for s in evaluation["scores"])
-    return f"""<section><h2>{label} · {scores}/4</h2><p>모델 추천 {escape(data["review"]["recommendation"])} / 서버 순위 {" → ".join(data["ranking"])}</p>
-    {"".join(cards)}<details><summary>도구 호출과 원본 응답</summary><pre>{escape(json.dumps(data, ensure_ascii=False, indent=2))}</pre></details></section>"""
+    return f"""<section><h2>{label} · 저장 당시 {original}/4 · 현재 규칙 {scores}/4</h2><p>모델 추천 {escape(data["review"]["recommendation"])} / 서버 순위 {" → ".join(data["ranking"])}</p>
+    {"".join(cards)}<details><summary>도구 호출과 원본 응답 및 재계산 결과</summary><pre>{escape(json.dumps(data, ensure_ascii=False, indent=2))}</pre></details></section>"""
 
 
 def main():

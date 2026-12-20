@@ -1,0 +1,45 @@
+name: RebookGuard 24/7 Cloud Watch
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rebook-cloud-watch
+  cancel-in-progress: false
+
+jobs:
+  watch-gmail:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - uses: actions/cache/restore@v4
+        with:
+          path: local/cloud/state.enc
+          key: rebook-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: rebook-v1-
+      - name: Run RebookGuard watcher once
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GEMINI_MODEL: gemini-3.5-flash-lite
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          CANCEL_RECIPIENT_EMAIL: ${{ secrets.CANCEL_RECIPIENT_EMAIL }}
+          REBOOK_STATE_KEY: ${{ secrets.REBOOK_STATE_KEY }}
+          REBOOK_NOTIFY: ${{ vars.REBOOK_NOTIFY }}
+        run: python cloud_watch.py
+      - uses: actions/cache/save@v4
+        with:
+          path: local/cloud/state.enc
+          key: rebook-v1-${{ github.run_id }}-${{ github.run_attempt }}

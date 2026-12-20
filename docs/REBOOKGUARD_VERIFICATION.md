@@ -1,6 +1,40 @@
 # RebookGuard 검증 및 심사 관점 평가
 
-## 복수 숙소 비교 검증
+## 2026-12-20 로컬 통합 검증
+
+[개인정보를 제외한 실행 결과](MERGE_RESULTS.json) · [재현 방법](REBOOKGUARD_LOCAL_UPGRADE.md) · [저장 기록 재채점](HOTEL_REPLAY.html)
+
+| 검증 범위 | 통과 | 실제 실행한 내용 |
+|---|---:|---|
+| Python 자동 테스트 | 61/61 | 기존 47개와 병합 회귀 14개. 승인 보호, 거절 이력, 비용 누락·중복·단위, 클라우드 복원, SMTP 중복 차단 및 재시도 포함 |
+| 로컬 규칙 / Gemini 연동 | 각각 19/19 | 예약 변경, 마감, 결제 한도, 부분 조식, 장애, 복구 및 환불. 각 시나리오에서 필요한 경우에만 모델 호출 |
+| Gmail → 워처 → FastAPI | 7/7 | IMAP 수신, 별도 SQLite 저장, 실제 예약 ID와 금액 연결, 취소 초안, 모의 환불, 재수신 중복 억제 |
+| Gmail 정정 | 9/9 | 660,000원 특가의 순절약 180,000원 확인 후 승인. 810,000원 정정 수신 후 승인 철회와 후속 진행 차단 |
+| Gmail 약관 | 5/5 | 예약 등록, 현장 결제와 환불 충돌, 금액 불명확 시나리오 및 변경 제안 미생성 |
+| 프론트엔드 | 빌드 성공, 브라우저 7개 흐름 통과 | 다중 숙소 선택, 승인부터 모의 환불까지, 결제 한도·복구, 중복·철회, 설정·거절·초기화, 자동 재생, 직접 입력 |
+| 최종 Gemini 복수 숙소 비교 | 후보 16/16, 순위 4/4 | gemini-3.5-flash-lite, 각 묶음에서 예약·견적·약관·결제 도구 4종 호출 확인 |
+
+**실패를 포함한 경과**  첫 비교 실행에서 blind2가 GoogleAPIError로 중단돼 전체 12/16, 순위 3/4를 기록했다. 해당 묶음만 수동 재실행해 4/4가 통과했다. 이후 한 번의 자동 재시도와 실패 시 빈 추천을 검증하는 테스트를 추가했다. 마지막 네 묶음은 모두 앱 수준의 재시도 없이 완료됐다. 기대 순위는 demo A→B→C, blind1 B→D, blind2 D→A→C, fresh A→B다.
+
+**결과 해석**  최종 16/16은 모델과 서버를 합친 판정이다. demo D와 fresh D에서 모델은 EXCLUDE를 반환했고 서버는 무료 취소와 공제 조항의 충돌을 확인해 HOLD로 변경했다. 저장된 과거 평가도 원래 14/16에서 현재 규칙으로 재채점하면 16/16이다. 과거 기록과 이번 실행은 별개다. 개발에 사용한 합성 사례를 재검증한 결과이므로 새 약관에 대한 정확도를 보장하지 않는다. 비용 표현 및 환불 예외의 문구가 달라지면 누락이나 불필요한 보류가 생길 수 있다.
+
+**외부 실행 범위**  실제 Gmail의 테스트 전용 라벨에 있는 합성 메일과 Gemini를 사용했다. 신규 예약 및 환불은 모의 상태 전이다. 실제 발송과 GitHub 워크플로 제어는 모의 객체로 검사했다. 암호화된 체크포인트의 계정 격리 및 복원은 임시 로컬 DB로 검증했다. 실제 Actions 실행, 외부 숙소 거래와 환불 입금은 검증하지 않았다. 원문과 장부는 로컬에만 둔다.
+
+### 재검증 명령
+
+저장소 루트에서 가상환경을 활성화한 뒤 실행한다. 실시간 모델 실행에는 비용이 발생할 수 있으며 출력 경로는 새 이름을 사용한다.
+
+```powershell
+python -m pytest -q
+python -m evaluation.judge
+python -m evaluation.run --output local/evaluation/recheck-local
+python -m evaluation.run --live --pause 5 --output local/evaluation/recheck-live
+python -m evaluation.compare_hotels --output recheck-hotels
+npm.cmd --prefix frontend run build
+node frontend/verify.mjs
+```
+
+## 이전 버전의 복수 숙소 비교 검증
 
 [심사용 기록](HOTEL_REPLAY.html) · [평가 정의](../evaluation/compare_hotels.py) · [실행과 재현](REBOOKGUARD_LOCAL_UPGRADE.md)
 

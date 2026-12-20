@@ -27,6 +27,24 @@ class Review(BaseModel):
 
 
 def investigate(context, quotes, trace):
+    from time import sleep
+
+    calls = []
+    try:
+        return _investigate(context, quotes, calls)
+    except Exception as exc:
+        name = type(exc).__name__
+        if name not in {"GoogleAPIError", "GoogleRateLimitError"}:
+            raise
+        trace.append({"tool": "retry", "result": {"error": name, "attempted": calls}})
+        calls = []
+        sleep(10 if name == "GoogleRateLimitError" else 2)
+        return _investigate(context, quotes, calls)
+    finally:
+        trace.extend(calls)
+
+
+def _investigate(context, quotes, trace):
     from deepagents import create_deep_agent
     from langchain.agents.structured_output import ToolStrategy
     from langchain_core.tools import tool

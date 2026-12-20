@@ -4,11 +4,31 @@ import re
 from datetime import date
 
 
+def refund_conflict(text, refundable):
+    if not refundable and not re.search(r"무료\s*취소|전액\s*환불", text):
+        return False
+    for clause in re.split(r"[.\n;]", text):
+        if re.search(
+            r"(?:마감|기한|종료|체크인|시각)\s*(?:후|이후)|[0-9]시부터", clause
+        ) and not re.search(r"즉시|기한 내|결제 순간", clause):
+            continue
+        if re.search(
+            r"환불\s*불가|취소\s*불가|non[- ]?refundable|위약금.{0,12}(징수|부과)|반환.{0,8}제외|취소.{0,25}공제|환급.{0,6}불가",
+            clause,
+            re.IGNORECASE,
+        ):
+            return True
+    return False
+
+
 def inspect_terms(offer):
     text = offer["source"]
     result = {"extra": offer["extra"], "items": [], "hold": None}
     if offer["kind"] != "hotel":
         return result
+    if refund_conflict(text, bool(offer["until"])):
+        result["hold"] = "무료 취소와 환불 제한이 충돌해요."
+        result["items"].append({"source": text})
     for line in re.split(r"\\n|\r?\n|(?<=\.)\s+", text):
         if re.search(
             r"환불\s*불가|취소\s*불가|non[- ]?refundable", line, re.IGNORECASE

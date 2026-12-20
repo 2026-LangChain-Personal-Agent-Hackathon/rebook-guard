@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -153,6 +154,190 @@ def command(cmd: Command):
     except (ValueError, ValidationError) as exc:
         raise HTTPException(422, str(exc)) from exc
     return save(s, cmd.version)
+
+
+class CloudWatchToggle(BaseModel):
+    enabled: bool
+
+
+@app.get("/api/cloud-watch")
+def cloud_watch_status():
+    from services.github_actions import (
+        get_cloud_watch_state,
+        is_github_token_configured,
+    )
+
+    if not is_github_token_configured():
+        return {"configured": False, "active": False, "state": "unconfigured"}
+    try:
+        active, state = get_cloud_watch_state()
+        return {"configured": True, "active": active, "state": state}
+    except Exception as exc:
+        raise HTTPException(502, f"GitHub Actions 상태 조회 실패: {exc}") from exc
+
+
+@app.post("/api/cloud-watch")
+def cloud_watch_toggle(body: CloudWatchToggle):
+    from services.github_actions import (
+        is_github_token_configured,
+        set_cloud_watch_enabled,
+    )
+
+    if not is_github_token_configured():
+        raise HTTPException(400, "GITHUB_TOKEN이 .env에 설정되어 있지 않습니다.")
+    try:
+        set_cloud_watch_enabled(body.enabled)
+        return {
+            "configured": True,
+            "active": body.enabled,
+            "state": "active" if body.enabled else "disabled_manually",
+        }
+    except Exception as exc:
+        raise HTTPException(502, f"GitHub Actions 변경 실패: {exc}") from exc
+
+
+class SendEmailRequest(BaseModel):
+    to: str = ""
+    subject: str = ""
+    body: str = ""
+    proposal_id: str = ""
+    kind: str = "cancel"  # "cancel" | "alert"
+    net_gain_krw: int = 0
+    booking_url: str = "https://www.agoda.com/"
+
+
+@app.post("/api/send-email")
+def send_email_endpoint(req: SendEmailRequest):
+    from services.email_service import (
+        is_gmail_configured,
+        send_proactive_alert_email,
+        send_real_email,
+    )
+
+    if not is_gmail_configured():
+        raise HTTPException(
+            400, ".env에 GMAIL_USER와 GMAIL_APP_PASSWORD를 먼저 설정해 주세요."
+        )
+    try:
+        target = (
+            req.to.strip()
+            or os.getenv("CANCEL_RECIPIENT_EMAIL", "").strip()
+            or os.getenv("GMAIL_USER", "").strip()
+        )
+        if not re.fullmatch(r"[^@,;<>\s]+@[^@,;<>\s]+\.[^@,;<>\s]+", target) or any(
+            c in req.subject for c in "\r\n"
+        ):
+            raise HTTPException(422, "수신 주소 한 개와 제목을 확인하세요.")
+        if req.kind == "alert":
+            res = send_proactive_alert_email(
+                summary=req.subject or "RebookGuard 갈아타기 기회 포착",
+                reasoning=req.body or "대시보드에서 조건을 확인하고 승인해 주세요.",
+                net_gain_krw=req.net_gain_krw,
+                booking_url=req.booking_url,
+                recipient=target,
+            )
+        else:
+            s = read()
+            refresh_clock(s)
+            proposal = next(
+                (p for p in s["proposals"] if p["id"] == req.proposal_id), None
+            )
+            if (
+                not proposal
+                or proposal["status"] != "REQUESTED"
+                or proposal.get("draft") != req.body
+                or not req.to.strip()
+                or req.kind != "cancel"
+            ):
+                raise HTTPException(409, "승인된 취소 초안과 수신 주소를 확인하세요.")
+            from .domain import compare
+
+            current = compare(
+                proposal["old"],
+                proposal["offer"],
+                s["profile"],
+                s["now"],
+                alternative=proposal.get("alternative", False),
+            )
+            if (
+                current["decision"] != "PROPOSE_SWITCH"
+                or current["gain"] != proposal["gain"]
+            ):
+                raise HTTPException(409, "취소 비용 또는 예약 조건이 변경됐어요.")
+            if proposal.get("mailAttempted"):
+                raise HTTPException(
+                    409, "이미 발송을 시도했어요. Gmail 보낸편지함을 확인해 주세요."
+                )
+            proposal["mailAttempted"] = True
+            save(s, s["version"])
+            res = send_real_email(
+                to_addr=target,
+                subject=req.subject or "[RebookGuard] 예약 취소 요청",
+                body=req.body,
+            )
+        return {"ok": True, **res}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            502, "발송 결과를 확인할 수 없어요. Gmail 보낸편지함을 확인하세요."
+        ) from exc
+
+
+class EnvConfigRequest(BaseModel):
+    google_api_key: str = ""
+    gmail_user: str = ""
+    gmail_app_password: str = ""
+    github_token: str = ""
+
+
+def _upsert_env_file(updates: dict[str, str]) -> None:
+    if any(any(c in value for c in "\r\n\0") for value in updates.values()):
+        raise HTTPException(422, "설정 값은 한 줄로 입력하세요.")
+    env_path = ROOT / ".env"
+    lines = (
+        env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
+    )
+    existing: dict[str, int] = {}
+    for idx, line in enumerate(lines):
+        if "=" in line and not line.strip().startswith("#"):
+            k = line.split("=", 1)[0].strip()
+            existing[k] = idx
+    for k, v in updates.items():
+        if not v:
+            continue
+        os.environ[k] = v
+        entry = f"{k}={v}"
+        if k in existing:
+            lines[existing[k]] = entry
+        else:
+            lines.append(entry)
+    env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+@app.get("/api/env-config")
+def get_env_config():
+    from services.email_service import is_gmail_configured
+    from services.github_actions import is_github_token_configured
+
+    return {
+        "google": configured(),
+        "gmail": is_gmail_configured(),
+        "github": is_github_token_configured(),
+        "gmail_user": os.getenv("GMAIL_USER", ""),
+    }
+
+
+@app.post("/api/env-config")
+def save_env_config(req: EnvConfigRequest):
+    updates = {
+        "GOOGLE_API_KEY": req.google_api_key.strip(),
+        "GMAIL_USER": req.gmail_user.strip(),
+        "GMAIL_APP_PASSWORD": req.gmail_app_password.strip().replace(" ", ""),
+        "GITHUB_TOKEN": req.github_token.strip(),
+    }
+    _upsert_env_file(updates)
+    return get_env_config()
 
 
 @app.get("/")

@@ -490,7 +490,7 @@ function Dashboard() {
           </section>
         )}
         <footer>
-          RebookGuard · 모의 예약 환경 · 외부 결제 및 메일 발송 없음
+          RebookGuard · 모의 예약 환경 · 실제 메일 발송은 별도 확인
         </footer>
       </main>
       <Dialog.Root
@@ -826,6 +826,11 @@ function Detail({ p, send }: { p: Proposal; send: Send }) {
             <Copy size={14} />
             {copied ? "복사했어요" : "초안 복사"}
           </button>
+          {p.mailAttempted && <small>발송을 시도했어요. Gmail 보낸편지함에서 결과를 확인하세요.</small>}
+          {p.status==="REQUESTED" && !p.mailAttempted && <SendDraftEmailButton proposalId={p.id}
+            subject={`[예약 취소 요청] ${p.old.title} (${p.old.id})`}
+            body={p.draft!}
+          />}
         </details>
       )}
       {active(p) && stage >= 0 && (
@@ -1126,6 +1131,7 @@ function Demo({ s, send, start }: { s: State; send: Send; start: () => void }) {
             : "Gemini 검토 활성화 (이후 입력 전송)"
           : "Gemini 연결에 GOOGLE_API_KEY가 필요해요"}
       </button>
+      <CloudWatchButton />
       <div className="actions">
         {[
           ["clear", "빈 이력으로 시작"],
@@ -1388,6 +1394,219 @@ function Add({ send }: { send: Send }) {
     </form>
   );
 }
+function CloudWatchButton() {
+  const [cloudError, setCloudError] = useState(false);
+  const [cw, setCw] = useState<{ configured: boolean; active: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/cloud-watch")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d ? setCw(d) : setCloudError(true))
+      .catch(() => setCloudError(true));
+  }, []);
+
+  const toggle = async () => {
+    if (!cw?.configured || busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/cloud-watch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: !cw.active }),
+      });
+      if (!res.ok) throw new Error();
+      setCw(await res.json());
+      setCloudError(false);
+    } catch {
+      setCloudError(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        className="textbtn"
+        disabled={cloudError || !cw?.configured || busy}
+        onClick={toggle}
+      >
+        {cloudError ? "클라우드 상태 확인 실패 · 새로고침 후 다시 시도" : !cw
+          ? "☁️ 24시간 클라우드 감시 상태 확인 중..."
+          : !cw.configured
+            ? "☁️ 24시간 클라우드 감시 (GITHUB_TOKEN 필요)"
+            : cw.active
+              ? "☁️ 24시간 클라우드 감시: 켜짐 (클릭하여 끄기)"
+              : "☁️ 24시간 클라우드 감시: 꺼짐 (클릭하여 켜기)"}
+      </button>
+      <small>매시간 실행 · 원격 저장소에 인증 정보와 REBOOK_STATE_KEY가 필요합니다. 로컬 장부와 별도로 동작합니다.</small>
+      <EmailRegisterPanel />
+    </>
+  );
+}
+
+function EmailRegisterPanel() {
+  const [addr, setAddr] = useState(() => localStorage.getItem("rg_notify_email") || "");
+  const [status, setStatus] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const saveAddr = (v: string) => {
+    setAddr(v);
+    localStorage.setItem("rg_notify_email", v.trim());
+  };
+
+  const sendTest = async () => {
+    setSending(true);
+    setStatus("");
+    try {
+      const res = await fetch("/api/send-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          to: addr.trim(),
+          kind: "alert",
+          subject: "도쿄 신주쿠 호텔 갈아타기 테스트 알림",
+          body: "등록하신 이메일로 RebookGuard 갈아타기 알림이 정상 발송됩니다.",
+          net_gain_krw: 180000,
+          booking_url: "http://127.0.0.1:8765",
+        }),
+      });
+      const data = await res.json();
+      setStatus(res.ok ? `✅ 발송 완료 (${data.to || addr})` : `❌ ${data.detail || "발송 실패"}`);
+    } catch {
+      setStatus("❌ 메일 발송 요청 실패");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const [showKeys, setShowKeys] = useState(false);
+  const [gKey, setGKey] = useState("");
+  const [gMail, setGMail] = useState("");
+  const [gPass, setGPass] = useState("");
+  const [ghTok, setGhTok] = useState("");
+  const [savingKeys, setSavingKeys] = useState(false);
+
+  const saveKeys = async () => {
+    setSavingKeys(true);
+    setStatus("");
+    try {
+      const res = await fetch("/api/env-config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          google_api_key: gKey,
+          gmail_user: gMail,
+          gmail_app_password: gPass,
+          github_token: ghTok,
+        }),
+      });
+      if (res.ok) {
+        setStatus("✅ 연동 키 저장 완료! 페이지를 새로고침합니다...");
+        setTimeout(() => window.location.reload(), 600);
+      } else {
+        setStatus("❌ 키 저장 실패");
+      }
+    } catch {
+      setStatus("설정 저장 요청에 실패했어요.");
+    } finally {
+      setSavingKeys(false);
+    }
+  };
+
+  return (
+    <div style={{ marginTop: 10, padding: 10, border: "1px solid #e5e7eb", borderRadius: 10 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+        <span style={{ fontSize: 12, fontWeight: 600 }}>✉️ 테스트 알림 수신 주소</span>
+        <button className="textbtn" type="button" style={{ fontSize: 12 }} onClick={() => setShowKeys(!showKeys)}>
+          🔑 {showKeys ? "키 설정 닫기" : "API · Gmail · GitHub 키 설정"}
+        </button>
+      </div>
+      <div style={{ display: "flex", gap: 6 }}>
+        <input
+          type="email"
+          value={addr}
+          onChange={(e) => saveAddr(e.target.value)}
+          placeholder="your@gmail.com"
+          style={{ flex: 1, padding: "6px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 13 }}
+        />
+        <button className="secondary" type="button" disabled={sending} onClick={sendTest}>
+          {sending ? "발송 중..." : "테스트 발송"}
+        </button>
+      </div>
+      {showKeys && (
+        <div style={{ marginTop: 10, display: "grid", gap: 6, paddingTop: 8, borderTop: "1px dashed #e5e7eb" }}>
+          <input
+            type="password"
+            value={gKey}
+            onChange={(e) => setGKey(e.target.value)}
+            placeholder="GOOGLE_API_KEY (Gemini API 키)"
+            style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 12 }}
+          />
+          <input
+            type="email"
+            value={gMail}
+            onChange={(e) => setGMail(e.target.value)}
+            placeholder="GMAIL_USER (비워두면 기존 계정 유지)"
+            style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 12 }}
+          />
+          <input
+            type="password"
+            value={gPass}
+            onChange={(e) => setGPass(e.target.value)}
+            placeholder="GMAIL_APP_PASSWORD (구글 16자리 앱 비밀번호)"
+            style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 12 }}
+          />
+          <input
+            type="password"
+            value={ghTok}
+            onChange={(e) => setGhTok(e.target.value)}
+            placeholder="GITHUB_TOKEN (24시간 클라우드 감시 제어용)"
+            style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 12 }}
+          />
+          <button className="primary" type="button" disabled={savingKeys} onClick={saveKeys}>
+            {savingKeys ? "저장 중..." : "💾 .env에 키 저장 및 즉시 적용"}
+          </button>
+        </div>
+      )}
+      {status && <div style={{ fontSize: 12, marginTop: 6 }}>{status}</div>}
+    </div>
+  );
+}
+
+function SendDraftEmailButton({ proposalId, subject, body }: { proposalId:string;subject: string; body: string }) {
+  const [msg, setMsg] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const sendMail = async () => {
+    setSending(true);
+    setMsg("");
+    try {
+      const to = window.prompt("취소 요청을 보낼 실제 수신 주소를 입력하세요.")?.trim();
+      if(!to || !window.confirm(to+" 주소로 취소 요청 메일을 실제 발송할까요?"))return;
+      const res = await fetch("/api/send-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to, subject, body, kind: "cancel",proposal_id:proposalId }),
+      });
+      const data = await res.json();
+      setMsg(res.ok ? `발송 완료 (${data.to})` : data.detail || "발송 실패");
+    } catch {
+      setMsg("발송 오류");
+    } finally {
+      void client.invalidateQueries({queryKey:["state"]});
+      setSending(false);
+    }
+  };
+
+  return (
+    <button className="textbtn" type="button" disabled={sending} onClick={sendMail}>
+      ✉️ {sending ? "발송 중..." : msg || "실제 메일 발송"}
+    </button>
+  );
+}
+
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
     <Dashboard />

@@ -95,7 +95,7 @@ def send_real_email(
     if not is_gmail_configured():
         return {"sent": False, "mode": "mock_outbox", "reason": "GMAIL_USER / GMAIL_APP_PASSWORD 미설정"}
 
-    actual_to = os.getenv("CANCEL_RECIPIENT_EMAIL", "").strip() or to_addr
+    actual_to = to_addr.strip() or user
 
     if html_body:
         msg = MIMEMultipart("alternative")
@@ -115,7 +115,7 @@ def send_real_email(
     return {"sent": True, "mode": "real_gmail_smtp", "to": actual_to}
 
 
-def send_proactive_alert_email(summary: str, reasoning: str, net_gain_krw: int, booking_url: str) -> dict[str, Any]:
+def send_proactive_alert_email(summary: str, reasoning: str, net_gain_krw: int, booking_url: str, *, recipient: str = "") -> dict[str, Any]:
     """갈아타기 이득(PROPOSE_SWITCH) 포착 시 PC·모바일 모두 읽기 편한 HTML 카드로 알림을 발송합니다."""
     if not is_gmail_configured():
         return {"sent": False, "mode": "mock"}
@@ -129,7 +129,7 @@ def send_proactive_alert_email(summary: str, reasoning: str, net_gain_krw: int, 
         f"■ 판단 근거:\n{reasoning}\n\n"
         f"■ 신규 특가 예약 화면:\n{booking_url}\n\n"
         f"※ 실제 취소 메일 발송은 사용자 승인 전까지 실행되지 않습니다.\n"
-        f"RebookGuard 대시보드(http://localhost:8501)에서 [승인] 또는 [거절]을 선택해 주세요."
+        f"RebookGuard 대시보드(http://127.0.0.1:8765)에서 [승인] 또는 [거절]을 선택해 주세요."
     )
 
     safe_summary = html.escape(summary)
@@ -158,7 +158,7 @@ def send_proactive_alert_email(summary: str, reasoning: str, net_gain_krw: int, 
         <div style="font-size:14px;line-height:1.65;color:#374151;background:#f9fafb;padding:14px;border-radius:8px;border:1px solid #f3f4f6;">{safe_reasoning}</div>
       </div>
       <div style="text-align:center;margin-bottom:20px;">
-        <a href="{safe_url}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 24px;border-radius:8px;">🔗 신규 특가 예약 화면 바로 열기</a>
+        <a href="{safe_url}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 24px;border-radius:8px;">🔗 RebookGuard 로컬 대시보드 열기</a>
       </div>
       <div style="font-size:12px;line-height:1.5;color:#6b7280;border-top:1px solid #e5e7eb;padding-top:14px;">
         ※ <strong>Human-in-the-loop 안전장치</strong>: 실제 취소 메일 발송은 사용자 승인 전까지 실행되지 않습니다.<br>
@@ -168,7 +168,7 @@ def send_proactive_alert_email(summary: str, reasoning: str, net_gain_krw: int, 
   </div>
 </body>
 </html>"""
-    return send_real_email(user, subject, plain_body, html_body=html_body)
+    return send_real_email(recipient or os.getenv("CANCEL_RECIPIENT_EMAIL","").strip() or user, subject, plain_body, html_body=html_body)
 
 
 def fetch_gmail_price_alerts(limit: int = 5) -> list[dict[str, Any]]:

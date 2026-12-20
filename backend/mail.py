@@ -99,7 +99,25 @@ def route_offer(s, booking, data, key, stamp, correction):
         record(s, "SILENCE", "이전 시점의 특가 메일이에요.", booking, eventId=key)
         return
     p = active(s, bid)
+    if p and p.get("alternative") and p["offer"]["title"] != booking["title"]:
+        record(
+            s,
+            "SILENCE",
+            "기존 숙소의 메일이므로 선택한 다른 숙소를 유지했어요.",
+            booking,
+            eventId=key,
+        )
+        return
     same = p and p["offer"]["platform"].strip().casefold() == vendor
+    if correction and p and not same and p["status"] in {"APPROVED", "CONFIRMED"}:
+        record(
+            s,
+            "HOLD",
+            "다른 판매처의 정정 메일입니다. 기존 선택은 유지했어요.",
+            booking,
+            eventId=key,
+        )
+        return
     if correction and (
         (p and not same and not prior)
         or (

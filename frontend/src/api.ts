@@ -35,6 +35,7 @@ export type Proposal = {
   recovery?: { oldFee: number | null; newFee: number | null; draft: string };
   plan: string[];
   draft?: string;
+  mailAttempted?: boolean;
   at: string;
 };
 export type Log = {

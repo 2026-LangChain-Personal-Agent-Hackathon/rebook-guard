@@ -42,6 +42,24 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
     if limited_breakfast(offer) or terms["items"]:
         key += "|partial:" + offer["source"]
     p = active(s, booking_id)
+    if p and p["status"] in {"APPROVED", "PROPOSED"}:
+        selected = p.get("alternative", False)
+        same_product = all(
+            p["offer"][k] == offer[k]
+            for k in ("title", "room", "platform", "start", "end", "guests")
+        )
+        if (selected and not (update and same_product)) or (
+            p["status"] == "APPROVED" and not update
+        ):
+            return record(
+                s,
+                "SILENCE",
+                "선택한 변경안을 유지하고 독립 특가를 보관했어요.",
+                old,
+                offer=offer,
+                proposalId=p["id"],
+                eventId=event_id,
+            )
     if (
         update
         and p
@@ -298,6 +316,10 @@ def act(s, pid, action):
         raise ValueError("이미 처리되었거나 만료된 제안이에요.")
     refresh_clock(s)
     old = p["old"]
+    if p.get("alternative") and action in {"reject", "resolve_new_cancelled"}:
+        from .alternatives import quote_key
+
+        p["key"] = quote_key(old, p["offer"])
     if p["status"] == "ON_HOLD" and action == "resolve_new_cancelled":
         p["status"] = "RECOVERED"
         s["rejected"].append(p["key"])
