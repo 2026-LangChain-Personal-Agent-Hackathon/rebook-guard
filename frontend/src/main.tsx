@@ -232,9 +232,8 @@ function Dashboard() {
     !selectedIds.length || selectedIds.includes(id);
   const tripBookings = s.bookings.filter((b) => inTrip(b.id));
   const current = s.proposals.filter((p) => active(p) && inTrip(p.old.id)),
-    saved = s.proposals
-      .filter((p) => p.status === "COMPLETED")
-      .reduce((sum, p) => sum + p.gain, 0);
+    completedProposals = s.proposals.filter((p) => p.status === "COMPLETED"),
+    saved = completedProposals.reduce((sum, p) => sum + p.gain, 0);
   const trip = tripBookings.find((b) => b.kind === "hotel") ?? tripBookings[0];
   const nights = trip
     ? (Date.parse(trip.end) - Date.parse(trip.start)) / 86400000
@@ -782,6 +781,134 @@ function Dashboard() {
                     </div>
                   </article>
                 )}
+                <article
+                  className="card"
+                  style={{
+                    marginBottom: "18px",
+                    background:
+                      "linear-gradient(135deg, #f0fdf4 0%, #eff6ff 100%)",
+                    border: "1px solid #bbf7d0",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: "12px",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <div>
+                      <span
+                        className="tag green"
+                        style={{ marginBottom: "6px", display: "inline-block" }}
+                      >
+                        누적 절약 현황 · {completedProposals.length}건 완료
+                      </span>
+                      <div
+                        style={{
+                          fontSize: "28px",
+                          fontWeight: 800,
+                          color: "#15803d",
+                          letterSpacing: "-0.02em",
+                          lineHeight: 1.2,
+                        }}
+                      >
+                        총 {won(saved)} 절약
+                      </div>
+                    </div>
+                    {completedProposals.length > 0 && (
+                      <button
+                        type="button"
+                        className="textbtn"
+                        onClick={() => nav(2)}
+                      >
+                        제안 내역 보기 <ChevronRight size={15} />
+                      </button>
+                    )}
+                  </div>
+                  {completedProposals.length === 0 ? (
+                    <p
+                      style={{
+                        margin: "8px 0 0",
+                        fontSize: "13px",
+                        color: "var(--muted)",
+                      }}
+                    >
+                      예약 변경을 완료하면 지금까지 아낀 금액과 상세 절약 내역이
+                      여기에 자동으로 기록돼요.
+                    </p>
+                  ) : (
+                    <div
+                      style={{
+                        marginTop: "14px",
+                        paddingTop: "12px",
+                        borderTop: "1px solid #dcfce7",
+                        display: "grid",
+                        gap: "8px",
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: "12px",
+                          fontWeight: 700,
+                          color: "#166534",
+                        }}
+                      >
+                        절약 내역 ({completedProposals.length}건)
+                      </div>
+                      {completedProposals.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => open("detail", p.id)}
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            gap: "12px",
+                            width: "100%",
+                            textAlign: "left",
+                            padding: "10px 12px",
+                            borderRadius: "10px",
+                            border: "1px solid #dcfce7",
+                            background: "#ffffff",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <div style={{ minWidth: 0 }}>
+                            <b
+                              style={{
+                                display: "block",
+                                fontSize: "14px",
+                                color: "#0f172a",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {p.old.title}
+                            </b>
+                            <small style={{ color: "var(--muted)" }}>
+                              {period(p.old)} · {won(p.old.total)} →{" "}
+                              {won(p.offer.total)}
+                            </small>
+                          </div>
+                          <strong
+                            style={{
+                              color: "#15803d",
+                              fontSize: "14px",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            +{won(p.gain)}
+                          </strong>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </article>
                 <div className="sectionTitle">
                   <h2>
                     예약 변경 기회 <em>{current.length}</em>
