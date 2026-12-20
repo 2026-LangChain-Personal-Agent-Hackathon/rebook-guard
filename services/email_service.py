@@ -317,10 +317,11 @@ def fetch_gmail_booking_confirmations(
         if status != "OK" or not data or not data[0]:
             return []
 
-        msg_ids = data[0].split()[-40:]
+        msg_ids = data[0].split()[-100:]
         keywords = (
             "예약 확정",
             "예약 확인",
+            "예약 완료",
             "예약번호",
             "예약 번호",
             "booking confirmation",
@@ -335,24 +336,29 @@ def fetch_gmail_booking_confirmations(
         for mid in reversed(msg_ids):
             if len(confirmations) >= limit:
                 break
-            st, msg_data = mail.fetch(mid, "(BODY.PEEK[])")
-            if st != "OK" or not msg_data or not isinstance(msg_data[0], tuple):
+            st_h, hdr_data = mail.fetch(
+                mid, "(BODY.PEEK[HEADER.FIELDS (SUBJECT FROM DATE)])"
+            )
+            if st_h != "OK" or not hdr_data or not isinstance(hdr_data[0], tuple):
                 continue
-
-            msg = email.message_from_bytes(msg_data[0][1])
-            subject = _decode_mime_header(msg.get("Subject"))
-            sender = _decode_mime_header(msg.get("From"))
-            date_str = msg.get("Date", "")
-
+            hdr_msg = email.message_from_bytes(hdr_data[0][1])
+            subject = _decode_mime_header(hdr_msg.get("Subject"))
             if (
                 "[RebookGuard]" in subject
                 or "[RebookGuard 알림]" in subject
                 or "[예약 취소 요청]" in subject
             ):
                 continue
-
             if not any(k in subject.lower() for k in keywords):
                 continue
+
+            st, msg_data = mail.fetch(mid, "(BODY.PEEK[])")
+            if st != "OK" or not msg_data or not isinstance(msg_data[0], tuple):
+                continue
+
+            msg = email.message_from_bytes(msg_data[0][1])
+            sender = _decode_mime_header(msg.get("From"))
+            date_str = msg.get("Date", "")
 
             body, extracted_url = _extract_body_and_url(msg)
             confirmations.append(

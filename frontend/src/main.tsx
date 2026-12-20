@@ -324,9 +324,83 @@ function Dashboard() {
       </div>
     </article>
   );
+  const SEED_IDS = new Set(["AGD-2026-88412", "TRP-2026-55190"]);
+  const selectedSet = new Set(selectedIds);
+  const dedupeBookings = (list: Booking[]) => {
+    const byKey = new Map<string, Booking>();
+    for (const b of list) {
+      const k = `${b.kind}|${b.title.trim()}|${b.start}|${b.end}|${b.guests}`;
+      const prev = byKey.get(k);
+      if (!prev) {
+        byKey.set(k, b);
+      } else {
+        const prevScore =
+          (selectedSet.has(prev.id) ? 2 : 0) + (SEED_IDS.has(prev.id) ? 0 : 1);
+        const curScore =
+          (selectedSet.has(b.id) ? 2 : 0) + (SEED_IDS.has(b.id) ? 0 : 1);
+        if (curScore > prevScore) byKey.set(k, b);
+      }
+    }
+    return [...byKey.values()];
+  };
+  const visibleBookings = dedupeBookings(tab === 1 ? s.bookings : tripBookings);
+  const monitorBar = s.monitor && (
+    <section
+      className="card monitorCard"
+      style={{ marginBottom: "12px", padding: "14px 18px" }}
+    >
+      <div>
+        <span className={"tag " + (s.monitor.active ? "green" : "quiet")}>
+          {s.monitor.active ? "감시 중" : "감시 중지"}
+        </span>
+        <b>
+          {" "}
+          {s.monitor.mode === "demo"
+            ? "심사 모의 감시"
+            : s.monitor.mode === "test"
+              ? "Gmail 테스트 라벨 감시"
+              : "Gmail 가격 알림 감시"}
+        </b>
+        <p>
+          예약 {s.monitor.bookingIds.length}건 ·{" "}
+          {s.monitor.mode === "demo"
+            ? "테스트 이벤트 직접 확인"
+            : s.monitor.status === "retry"
+              ? "연결 지연 · 5분 후 재시도"
+              : s.monitor.lastAt
+                ? "최근 확인 " + s.monitor.lastAt.slice(11, 16)
+                : "첫 확인 대기 · 이후 5분 간격"}
+        </p>
+      </div>
+      <div className="actions">
+        {s.monitor.active ? (
+          <>
+            <button
+              className="secondary"
+              onClick={() => send({ action: "monitor_check" }, false)}
+              disabled={mutation.isPending}
+            >
+              지금 확인
+            </button>
+            <button
+              className="textbtn"
+              onClick={() => send({ action: "monitor_stop" }, false)}
+              disabled={mutation.isPending}
+            >
+              감시 중지
+            </button>
+          </>
+        ) : (
+          <button className="primary" onClick={() => open("setup")}>
+            감시 다시 시작
+          </button>
+        )}
+      </div>
+    </section>
+  );
   const bookings = (
     <div className="bookings">
-      {(tab === 1 ? s.bookings : tripBookings).map((b) => (
+      {visibleBookings.map((b) => (
         <button
           className="card booking"
           key={b.id}
@@ -475,57 +549,6 @@ function Dashboard() {
               {!s.monitor?.active && (
                 <button className="textbtn" onClick={() => open("prefs")}>
                   여행 선호만 수정
-                </button>
-              )}
-            </div>
-          </section>
-        )}
-        {tab === 0 && s.monitor && (
-          <section className="card monitorCard">
-            <div>
-              <span className={"tag " + (s.monitor.active ? "green" : "quiet")}>
-                {s.monitor.active ? "감시 중" : "감시 중지"}
-              </span>
-              <b>
-                {" "}
-                {s.monitor.mode === "demo"
-                  ? "심사 모의 감시"
-                  : s.monitor.mode === "test"
-                    ? "Gmail 테스트 라벨 감시"
-                    : "Gmail 가격 알림 감시"}
-              </b>
-              <p>
-                예약 {s.monitor.bookingIds.length}건 ·{" "}
-                {s.monitor.mode === "demo"
-                  ? "테스트 이벤트 직접 확인"
-                  : s.monitor.status === "retry"
-                    ? "연결 지연 · 5분 후 재시도"
-                    : s.monitor.lastAt
-                      ? "최근 확인 " + s.monitor.lastAt.slice(11, 16)
-                      : "첫 확인 대기 · 이후 5분 간격"}
-              </p>
-            </div>
-            <div className="actions">
-              {s.monitor.active ? (
-                <>
-                  <button
-                    className="secondary"
-                    onClick={() => send({ action: "monitor_check" }, false)}
-                    disabled={mutation.isPending}
-                  >
-                    지금 확인
-                  </button>
-                  <button
-                    className="textbtn"
-                    onClick={() => send({ action: "monitor_stop" }, false)}
-                    disabled={mutation.isPending}
-                  >
-                    감시 중지
-                  </button>
-                </>
-              ) : (
-                <button className="primary" onClick={() => open("setup")}>
-                  감시 다시 시작
                 </button>
               )}
             </div>
@@ -818,6 +841,7 @@ function Dashboard() {
                   <h2>내 예약</h2>
                   {seeAll(1)}
                 </div>
+                {monitorBar}
                 {bookings}
                 <HotelOpportunities state={s} open={open} />
               </section>
@@ -863,7 +887,10 @@ function Dashboard() {
               {tab === 2 && <span>모의 절약 확정 {won(saved)}</span>}
             </div>
             {tab === 1 ? (
-              bookings
+              <>
+                {monitorBar}
+                {bookings}
+              </>
             ) : tab === 2 ? (
               <>
                 <h2>기존 예약 가격 변경</h2>
@@ -2197,10 +2224,19 @@ function HotelOpportunities({
 }) {
   const selectedIds =
     state.setup && state.setup.step >= 3 ? state.setup.selected : [];
-  const hotels = state.bookings.filter(
+  const rawHotels = state.bookings.filter(
     (b) =>
       b.kind === "hotel" && (!selectedIds.length || selectedIds.includes(b.id)),
   );
+  const hotelMap = new Map<string, Booking>();
+  for (const b of rawHotels) {
+    const k = `${b.title.trim()}|${b.start}|${b.end}|${b.guests}`;
+    const prev = hotelMap.get(k);
+    if (!prev || (prev.id === "AGD-2026-88412" && b.id !== "AGD-2026-88412")) {
+      hotelMap.set(k, b);
+    }
+  }
+  const hotels = [...hotelMap.values()];
   if (!hotels.length) return null;
   return (
     <section className="hotelOpportunities">
