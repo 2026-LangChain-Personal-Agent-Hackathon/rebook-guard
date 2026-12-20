@@ -32,10 +32,20 @@ type Row = {
   reason: string;
   decision: string;
   gain: number | null;
+  required?: number;
+  deposit?: number;
+  adjustment?: string;
   fees: { charge: { amount: number }; count: number; cost: number }[];
 };
 type Review = Log & {
   ranking: string[];
+  reviewedLimit?: number | null;
+  appliedLimit?: number | null;
+  limitChanges?: {
+    required: number;
+    below: string | null;
+    at: string | null;
+  }[];
   search: Search;
   rows: Row[];
   review?: {
@@ -78,6 +88,11 @@ export function ComparisonResult({ log }: { log: Log }) {
       (r.ranking.indexOf(b.quote.code) + 1 || 99),
   );
   const winner = r.ranking.length ? list[0] : null;
+  const suggested = list.find(
+    (row) => row.quote.code === r.review?.recommendation,
+  );
+  const blocked =
+    suggested && suggested.decision !== "PROPOSE_SWITCH" ? suggested : null;
   const mostSaved = Math.max(
     0,
     ...list
@@ -108,6 +123,12 @@ export function ComparisonResult({ log }: { log: Log }) {
               )}{" "}
               확인 → 신규 확정 → 기존 취소 승인
             </p>
+            {winner.deposit && (
+              <p>
+                반환 예정 보증금 {won(winner.deposit)}까지 합쳐 일시 한도{" "}
+                {won(winner.required)}이 필요합니다.
+              </p>
+            )}
             {winner.gain !== null && mostSaved > winner.gain && (
               <p>
                 최저가보다 {won(mostSaved - winner.gain)} 더 드는 선택입니다.
@@ -124,6 +145,40 @@ export function ComparisonResult({ log }: { log: Log }) {
           </>
         )}
       </div>
+      {blocked && (
+        <section className="correctionNote">
+          <b>
+            모델 추천 {blocked.quote.code} →{" "}
+            {winner ? "최종 추천 " + winner.quote.code : "기존 예약 유지"}
+          </b>
+          <p>
+            {blocked.quote.code} 후보를 추천에서 뺐어요. {blocked.reason}
+          </p>
+          <blockquote>{blocked.quote.policy}</blockquote>
+          {r.engine === "archive" && r.reviewedLimit !== r.appliedLimit && (
+            <small>
+              기록 당시 한도{" "}
+              {r.reviewedLimit ? won(r.reviewedLimit) : "제한 없음"} · 현재 한도{" "}
+              {r.appliedLimit ? won(r.appliedLimit) : "제한 없음"}
+            </small>
+          )}
+        </section>
+      )}
+      {r.limitChanges?.map((change) => (
+        <section key={change.required} className="guardbox">
+          <b>같은 견적에서 카드 한도만 바꾸면</b>
+          <p>
+            {won(change.required - 1)}일 때{" "}
+            {change.below ? change.below + " 추천" : "기존 예약 유지"} →{" "}
+            {won(change.required)}일 때{" "}
+            {change.at ? change.at + " 추천" : "기존 예약 유지"}
+          </p>
+          <small>
+            기존 선호를 유지한 채 보증금 포함 필요 한도의 경계에서 순위를 다시
+            계산했어요.
+          </small>
+        </section>
+      ))}
       {list.map((row) => {
         const q = row.quote,
           rank = r.ranking.indexOf(q.code),
@@ -150,6 +205,13 @@ export function ComparisonResult({ log }: { log: Log }) {
               <ChevronRight size={16} />
             </summary>
             <p>{row.reason}</p>
+            {row.deposit && (
+              <p>
+                반환 예정 보증금 {won(row.deposit)} · 일시 필요 한도{" "}
+                {won(row.required)}
+              </p>
+            )}
+            {row.adjustment && <p>{row.adjustment}</p>}
             {row.fees.map((f, i) => (
               <p key={i}>
                 추가 비용 {won(f.charge.amount)} × {f.count} = {won(f.cost)}
@@ -170,7 +232,7 @@ export function ComparisonResult({ log }: { log: Log }) {
               <dd>{q.bill}</dd>
             </dl>
             <p>
-              <b>근거 대조</b>{" "}
+              <b>모델의 최초 해석</b>{" "}
               {r.review?.assessments.find((a) => a.code === q.code)?.reason}
             </p>
           </details>
@@ -194,16 +256,35 @@ export function ComparisonResult({ log }: { log: Log }) {
   );
 }
 
-export function HotelCompare({ state, send }: { state: State; send: Send }) {
+export function HotelCompare({
+  state,
+  send,
+  bookingId,
+}: {
+  state: State;
+  send: Send;
+  bookingId?: string;
+}) {
   const hotels = state.bookings.filter((b) => b.kind === "hotel");
-  const [id, setId] = useState(hotels[0].id);
+  const [id, setId] = useState(bookingId ?? hotels[0].id);
   const [form, setForm] = useState<Search>();
+  const savedReview = state.hotelRecommendations?.find(
+    (r) => r.bookingId === id,
+  )?.reviewId;
+  const [sample, setSample] = useState(
+    bookingId && savedReview ? "saved" : "base",
+  );
   const [dirty, setDirty] = useState(false);
   const [submitted, setSubmitted] = useState("");
   const { data: example, error } = useQuery<Search>({
-    queryKey: ["hotel-example"],
+    queryKey: ["hotel-example", id, !!state.manualGmail, sample, state.profile],
     queryFn: async () => {
-      const res = await fetch("/api/hotel-example");
+      const res = await fetch(
+        "/api/hotel-example?" +
+          sample +
+          "=true&booking_id=" +
+          encodeURIComponent(id),
+      );
       if (!res.ok) throw Error();
       return res.json();
     },
@@ -274,6 +355,15 @@ export function HotelCompare({ state, send }: { state: State; send: Send }) {
           value={id}
           onChange={(e) => {
             setId(e.target.value);
+            setSample(
+              state.hotelRecommendations?.find(
+                (r) => r.bookingId === e.target.value,
+              )?.reviewId
+                ? "saved"
+                : "base",
+            );
+            setForm(undefined);
+            setDirty(false);
             setSubmitted("");
           }}
         >
@@ -288,132 +378,215 @@ export function HotelCompare({ state, send }: { state: State; send: Send }) {
         {old.start} – {old.end} · {old.guests}명 · 최소{" "}
         {won(state.profile.minimum)} 절약
       </p>
-      <div className="hotelOptions">
-        {Object.entries(priorities).map(([k, v]) => (
-          <button
-            key={k}
-            aria-pressed={data.priority === k}
-            onClick={() => change({ priority: k })}
-          >
-            {v}
-          </button>
-        ))}
-      </div>
-      <div className="hotelInputs">
-        <label>
-          지역
-          <input
-            value={data.area}
-            onChange={(e) => change({ area: e.target.value })}
-          />
-        </label>
-        <label>
-          최소 평점
-          <input
-            type="number"
-            step=".1"
-            min={0}
-            max={10}
-            value={data.min_rating}
-            onChange={(e) => change({ min_rating: +e.target.value })}
-          />
-        </label>
-        <label>
-          최대 도보 (분)
-          <input
-            type="number"
-            value={data.max_walk}
-            onChange={(e) => change({ max_walk: +e.target.value })}
-          />
-        </label>
-      </div>
+      {(id === "AGD-2026-88412" || state.manualGmail) && (
+        <div className="sampleChoice">
+          <label>
+            비교할 예시
+            <select
+              value={sample}
+              onChange={(e) => {
+                if (
+                  dirty &&
+                  !window.confirm("편집한 견적을 새 예시로 교체할까요?")
+                )
+                  return;
+                setSample(e.target.value);
+                setForm(undefined);
+                setDirty(false);
+                setSubmitted("");
+              }}
+            >
+              {savedReview && <option value="saved">최근 검토 견적</option>}
+              <option value="base">관리비와 환불 조건</option>
+              <option value="deposit">환급 보증금과 카드 한도</option>
+              <option value="exception">전액 반환 문구 뒤의 차감 예외</option>
+            </select>
+          </label>
+          {sample !== "base" && (
+            <p>
+              일시 결제 한도{" "}
+              {state.profile.payment_limit
+                ? won(state.profile.payment_limit)
+                : "제한 없음"}{" "}
+              · 예약 시 묶이는 보증금은 한도에만 반영해요. 여행 선호에서 한도를
+              바꿀 수 있어요.
+            </p>
+          )}
+        </div>
+      )}
+      {state.profile.hotel_priority != null ? (
+        <section className="guardbox">
+          <b>저장한 여행 조건</b>
+          <p>
+            {data.area} · {priorities[data.priority]} 우선 · 평점{" "}
+            {data.min_rating} 이상 · 역 도보 {data.max_walk}분 이내
+          </p>
+          <small>조건 변경은 상단 여행 선호에서 할 수 있어요.</small>
+        </section>
+      ) : (
+        <>
+          <div className="hotelOptions">
+            {Object.entries(priorities).map(([k, v]) => (
+              <button
+                key={k}
+                aria-pressed={data.priority === k}
+                onClick={() => change({ priority: k })}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+          <div className="hotelInputs">
+            <label>
+              지역
+              <input
+                value={data.area}
+                onChange={(e) => change({ area: e.target.value })}
+              />
+            </label>
+            <label>
+              최소 평점
+              <input
+                type="number"
+                step=".1"
+                min={0}
+                max={10}
+                value={data.min_rating}
+                onChange={(e) => change({ min_rating: +e.target.value })}
+              />
+            </label>
+            <label>
+              최대 도보 (분)
+              <input
+                type="number"
+                value={data.max_walk}
+                onChange={(e) => change({ max_walk: +e.target.value })}
+              />
+            </label>
+          </div>
+        </>
+      )}
       <details>
-        <summary>비교 견적 {data.quotes.length}개 확인 및 수정</summary>
+        <summary>
+          비교 견적 {data.quotes.length}개{" "}
+          {state.judge ? "확인" : "확인 및 수정"}
+        </summary>
         <p>
-          기본값은 신주쿠 합성 예시입니다. 직접 입력 시 위 예약과 일정·인원·무료
-          취소 기한이 같은 견적을 사용하세요.
+          {state.judge
+            ? "저장된 모델 입력입니다. 평점, 도보 시간과 우선순위는 위에서 바꿀 수 있어요."
+            : "기본값은 신주쿠 합성 예시입니다. 직접 입력 시 위 예약과 일정·인원·무료 취소 기한이 같은 견적을 사용하세요."}
         </p>
         {data.quotes.map((q) => (
           <details key={q.code}>
             <summary>
               {q.code} · {q.title} · {won(q.total)}
             </summary>
-            <div className="hotelInputs">
-              {(Object.keys(numeric) as (keyof typeof numeric)[]).map((k) => (
-                <label key={k}>
-                  {numeric[k]}
-                  <input
-                    type="number"
-                    value={q[k]}
-                    onChange={(e) =>
-                      patchQuote(q.code, { [k]: +e.target.value })
+            {state.judge ? (
+              <dl>
+                <dt>광고</dt>
+                <dd>{q.ad}</dd>
+                <dt>예약 약관</dt>
+                <dd>{q.policy}</dd>
+                <dt>결제 명세</dt>
+                <dd>{q.bill}</dd>
+              </dl>
+            ) : (
+              <>
+                <div className="hotelInputs">
+                  {(Object.keys(numeric) as (keyof typeof numeric)[]).map(
+                    (k) => (
+                      <label key={k}>
+                        {numeric[k]}
+                        <input
+                          type="number"
+                          value={q[k]}
+                          onChange={(e) =>
+                            patchQuote(q.code, { [k]: +e.target.value })
+                          }
+                        />
+                      </label>
+                    ),
+                  )}
+                </div>
+                {(Object.keys(textFields) as (keyof typeof textFields)[]).map(
+                  (k) => (
+                    <label key={k}>
+                      {textFields[k]}
+                      <textarea
+                        rows={k === "policy" ? 3 : 1}
+                        value={q[k]}
+                        onChange={(e) =>
+                          patchQuote(q.code, { [k]: e.target.value })
+                        }
+                      />
+                    </label>
+                  ),
+                )}
+                {(["breakfast", "taxes", "refundable"] as const).map((k, i) => (
+                  <label key={k}>
+                    <input
+                      type="checkbox"
+                      checked={q[k]}
+                      onChange={(e) =>
+                        patchQuote(q.code, { [k]: e.target.checked })
+                      }
+                    />{" "}
+                    {["조식 포함", "세금 포함", "무료 취소"][i]}
+                  </label>
+                ))}
+                {data.quotes.length > 2 && (
+                  <button
+                    className="textbtn"
+                    onClick={() =>
+                      replaceQuotes(
+                        data.quotes.filter((item) => item.code !== q.code),
+                      )
                     }
-                  />
-                </label>
-              ))}
-            </div>
-            {(Object.keys(textFields) as (keyof typeof textFields)[]).map(
-              (k) => (
-                <label key={k}>
-                  {textFields[k]}
-                  <textarea
-                    rows={k === "policy" ? 3 : 1}
-                    value={q[k]}
-                    onChange={(e) =>
-                      patchQuote(q.code, { [k]: e.target.value })
-                    }
-                  />
-                </label>
-              ),
-            )}
-            {(["breakfast", "taxes", "refundable"] as const).map((k, i) => (
-              <label key={k}>
-                <input
-                  type="checkbox"
-                  checked={q[k]}
-                  onChange={(e) =>
-                    patchQuote(q.code, { [k]: e.target.checked })
-                  }
-                />{" "}
-                {["조식 포함", "세금 포함", "무료 취소"][i]}
-              </label>
-            ))}
-            {data.quotes.length > 2 && (
-              <button
-                className="textbtn"
-                onClick={() =>
-                  replaceQuotes(
-                    data.quotes.filter((item) => item.code !== q.code),
-                  )
-                }
-              >
-                이 견적 삭제
-              </button>
+                  >
+                    이 견적 삭제
+                  </button>
+                )}
+              </>
             )}
           </details>
         ))}
-        {data.quotes.length < 6 && (
+        {!state.judge && data.quotes.length < 6 && (
           <button className="secondary" onClick={addQuote}>
             견적 추가
           </button>
         )}
-        <button
-          className="textbtn"
-          onClick={() => {
-            setForm(example);
-            setDirty(false);
-            setSubmitted("");
-          }}
-        >
-          예시로 복원
-        </button>
+        {!state.judge && (
+          <button
+            className="textbtn"
+            onClick={() => {
+              setForm(example);
+              setDirty(false);
+              setSubmitted("");
+            }}
+          >
+            예시로 복원
+          </button>
+        )}
       </details>
-      <p>
-        {dirty ? "수정한 견적" : "합성 숙소 예시"} · 실시간 검토 시 예약과
-        견적을 Gemini에 전송합니다.
-      </p>
+      {state.judge ? (
+        <p>
+          {id === "AGD-2026-88412"
+            ? "합성 견적에 대한 Gemini 기록과 현재 여행 선호를 사용합니다. 외부로 전송하지 않아요."
+            : "저장된 비교는 첫 화면의 도쿄 예약에서만 열 수 있어요. 데모 재생에서 첫 화면을 복원해 주세요."}
+        </p>
+      ) : (
+        <p>
+          {dirty ? "수정한 견적" : "합성 숙소 예시"} · 실시간 검토 시 예약과
+          견적을 Gemini에 전송합니다.
+        </p>
+      )}
       <div className="actions">
-        {id === "AGD-2026-88412" && !dirty && (
+        {sample === "saved" && !dirty && (
+          <button className="secondary" onClick={() => compare("saved")}>
+            저장한 견적 다시 비교
+          </button>
+        )}
+        {id === "AGD-2026-88412" && !dirty && sample !== "saved" && (
           <button className="secondary" onClick={() => compare("archive")}>
             기록으로 비교
           </button>
@@ -423,7 +596,9 @@ export function HotelCompare({ state, send }: { state: State; send: Send }) {
             Gemini로 비교
           </button>
         ) : (
-          <small>실시간 비교는 데모 재생에서 Gemini를 켜세요.</small>
+          !state.judge && (
+            <small>실시간 비교는 데모 재생에서 Gemini를 켜세요.</small>
+          )
         )}
       </div>
       {result && (

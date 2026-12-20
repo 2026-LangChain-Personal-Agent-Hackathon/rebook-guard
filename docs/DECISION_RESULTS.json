@@ -1,0 +1,463 @@
+{
+  "scope": "Synthetic scenarios. Live mode invokes Gemini only when eligible. Each run may retry a transient model failure once.",
+  "local": [
+    {
+      "id": "01",
+      "steps": "deal",
+      "expected": "PROPOSE_SWITCH",
+      "actual": "PROPOSE_SWITCH",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "02",
+      "steps": "flight",
+      "expected": "SILENCE",
+      "actual": "SILENCE",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "03",
+      "steps": "breakfast",
+      "expected": "SILENCE",
+      "actual": "SILENCE",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "04",
+      "steps": "unknown",
+      "expected": "HOLD",
+      "actual": "HOLD",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "05",
+      "steps": "deal duplicate",
+      "expected": "SILENCE",
+      "actual": "SILENCE",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "06",
+      "steps": "deal reject deal",
+      "expected": "SILENCE",
+      "actual": "SILENCE",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "07",
+      "steps": "small lower",
+      "expected": "PROPOSE_SWITCH",
+      "actual": "PROPOSE_SWITCH",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "08",
+      "steps": "deal approve deadline",
+      "expected": "DEADLINE",
+      "actual": "DEADLINE",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "09",
+      "steps": "deal approve expiry",
+      "expected": "WITHDRAW_PROPOSAL",
+      "actual": "WITHDRAW_PROPOSAL",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "10",
+      "steps": "deal increase",
+      "expected": "SILENCE",
+      "actual": "SILENCE",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "11",
+      "steps": "deal approve fail",
+      "expected": "FAILED",
+      "actual": "FAILED",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "12",
+      "steps": "deal approve confirm request cancelled refund",
+      "expected": "COMPLETED",
+      "actual": "COMPLETED",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "13",
+      "steps": "error",
+      "expected": "HOLD",
+      "actual": "HOLD",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": [
+        "TimeoutError"
+      ]
+    },
+    {
+      "id": "14",
+      "steps": "partial",
+      "expected": "HOLD",
+      "actual": "HOLD",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "15",
+      "steps": "limit deal",
+      "expected": "HOLD",
+      "actual": "HOLD",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "16",
+      "steps": "deal approve confirm expiry resolve_new_cancelled",
+      "expected": "RECOVERED",
+      "actual": "RECOVERED",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "17",
+      "steps": "onsite",
+      "expected": "SILENCE",
+      "actual": "SILENCE",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "18",
+      "steps": "conflict",
+      "expected": "HOLD",
+      "actual": "HOLD",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "19",
+      "steps": "unclear",
+      "expected": "HOLD",
+      "actual": "HOLD",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    }
+  ],
+  "liveFirst": [
+    {
+      "id": "01",
+      "steps": "deal",
+      "expected": "PROPOSE_SWITCH",
+      "actual": "PROPOSE_SWITCH",
+      "passed": true,
+      "elapsedSeconds": 11.37,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "02",
+      "steps": "flight",
+      "expected": "SILENCE",
+      "actual": "SILENCE",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "03",
+      "steps": "breakfast",
+      "expected": "SILENCE",
+      "actual": "SILENCE",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "04",
+      "steps": "unknown",
+      "expected": "HOLD",
+      "actual": "HOLD",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "05",
+      "steps": "deal duplicate",
+      "expected": "SILENCE",
+      "actual": "SILENCE",
+      "passed": true,
+      "elapsedSeconds": 4.26,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "06",
+      "steps": "deal reject deal",
+      "expected": "SILENCE",
+      "actual": "SILENCE",
+      "passed": true,
+      "elapsedSeconds": 3.07,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "07",
+      "steps": "small lower",
+      "expected": "PROPOSE_SWITCH",
+      "actual": "PROPOSE_SWITCH",
+      "passed": true,
+      "elapsedSeconds": 5.92,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "08",
+      "steps": "deal approve deadline",
+      "expected": "DEADLINE",
+      "actual": "DEADLINE",
+      "passed": true,
+      "elapsedSeconds": 2.75,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "09",
+      "steps": "deal approve expiry",
+      "expected": "WITHDRAW_PROPOSAL",
+      "actual": "WITHDRAW_PROPOSAL",
+      "passed": true,
+      "elapsedSeconds": 2.85,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "10",
+      "steps": "deal increase",
+      "expected": "SILENCE",
+      "actual": "SILENCE",
+      "passed": true,
+      "elapsedSeconds": 3.01,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "11",
+      "steps": "deal approve fail",
+      "expected": "FAILED",
+      "actual": "FAILED",
+      "passed": true,
+      "elapsedSeconds": 2.92,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "12",
+      "steps": "deal approve confirm request cancelled refund",
+      "expected": "COMPLETED",
+      "actual": "COMPLETED",
+      "passed": true,
+      "elapsedSeconds": 6.8,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "13",
+      "steps": "error",
+      "expected": "HOLD",
+      "actual": "HOLD",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": [
+        "TimeoutError"
+      ]
+    },
+    {
+      "id": "14",
+      "steps": "partial",
+      "expected": "SILENCE",
+      "actual": "SILENCE",
+      "passed": true,
+      "elapsedSeconds": 4.53,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "15",
+      "steps": "limit deal",
+      "expected": "HOLD",
+      "actual": "HOLD",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "16",
+      "steps": "deal approve confirm expiry resolve_new_cancelled",
+      "expected": "RECOVERED",
+      "actual": "HOLD",
+      "passed": false,
+      "elapsedSeconds": 5.83,
+      "runnerError": "ValueError",
+      "historyErrors": [
+        "GoogleAPIError"
+      ]
+    },
+    {
+      "id": "17",
+      "steps": "onsite",
+      "expected": "SILENCE",
+      "actual": "SILENCE",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "18",
+      "steps": "conflict",
+      "expected": "HOLD",
+      "actual": "HOLD",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    },
+    {
+      "id": "19",
+      "steps": "unclear",
+      "expected": "HOLD",
+      "actual": "HOLD",
+      "passed": true,
+      "elapsedSeconds": 0.0,
+      "runnerError": null,
+      "historyErrors": []
+    }
+  ],
+  "liveRerun": [
+    {
+      "id": "16",
+      "steps": "deal approve confirm expiry resolve_new_cancelled",
+      "expected": "RECOVERED",
+      "actual": "RECOVERED",
+      "passed": true,
+      "elapsedSeconds": 7.15,
+      "runnerError": null,
+      "historyErrors": []
+    }
+  ],
+  "hotelFirst": [
+    {
+      "case": "blind1",
+      "model": "gemini-3.5-flash-lite",
+      "captured": "2026-12-20T06:26:04.087878+00:00",
+      "passedQuotes": 4,
+      "quotes": 4,
+      "orderOK": true,
+      "error": null
+    },
+    {
+      "case": "blind2",
+      "model": "gemini-3.5-flash-lite",
+      "captured": "2026-12-20T06:26:19.816201+00:00",
+      "passedQuotes": 4,
+      "quotes": 4,
+      "orderOK": true,
+      "error": null
+    },
+    {
+      "case": "demo",
+      "model": "gemini-3.5-flash-lite",
+      "captured": "2026-12-20T06:25:46.197553+00:00",
+      "passedQuotes": 0,
+      "quotes": 4,
+      "orderOK": false,
+      "error": "GoogleAPIError"
+    },
+    {
+      "case": "fresh",
+      "model": "gemini-3.5-flash-lite",
+      "captured": "2026-12-20T06:26:35.940648+00:00",
+      "passedQuotes": 0,
+      "quotes": 4,
+      "orderOK": false,
+      "error": "GoogleAPIError"
+    }
+  ],
+  "hotelRerun": [
+    {
+      "case": "demo",
+      "model": "gemini-3.5-flash-lite",
+      "captured": "2026-12-20T06:31:35.983629+00:00",
+      "passedQuotes": 4,
+      "quotes": 4,
+      "orderOK": true,
+      "error": null
+    },
+    {
+      "case": "fresh",
+      "model": "gemini-3.5-flash-lite",
+      "captured": "2026-12-20T06:31:45.617642+00:00",
+      "passedQuotes": 4,
+      "quotes": 4,
+      "orderOK": true,
+      "error": null
+    }
+  ]
+}

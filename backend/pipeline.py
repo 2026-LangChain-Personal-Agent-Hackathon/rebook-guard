@@ -37,17 +37,37 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
     if event_id:
         s["processed"].append(event_id)
     offer = Reservation.model_validate(offer).model_dump(mode="json")
-    key = booking_id + fingerprint(offer)
     terms = inspect_terms(offer)
+    if terms.get("deposit"):
+        offer["deposit"] = terms["deposit"]
+    key = booking_id + fingerprint(offer)
+    legacy_key = key
     if limited_breakfast(offer) or terms["items"]:
-        key += "|partial:" + offer["source"]
+        legacy_key += "|partial:" + offer["source"]
+        if terms["items"] and not terms["hold"] and not limited_breakfast(offer):
+            key = booking_id + fingerprint(dict(offer, extra=terms["extra"]))
+        else:
+            key = legacy_key
+    rejected = key in s["rejected"] or legacy_key in s["rejected"]
     p = active(s, booking_id)
+    duplicate = p and p["key"] in {key, legacy_key}
+    same_product = p and all(
+        p["offer"][k] == offer[k]
+        for k in ("title", "room", "platform", "start", "end", "guests")
+    )
+    if (
+        update
+        and same_product
+        and p["status"] in {"CONFIRMED", "REQUESTED"}
+        and not duplicate
+    ):
+        pause_cancellation(
+            s,
+            p,
+            "신규 확정 뒤 견적이 정정됐어요. 기존 예약을 취소하기 전에 두 예약을 확인하세요.",
+        )
     if p and p["status"] in {"APPROVED", "PROPOSED"}:
         selected = p.get("alternative", False)
-        same_product = all(
-            p["offer"][k] == offer[k]
-            for k in ("title", "room", "platform", "start", "end", "guests")
-        )
         if (selected and not (update and same_product)) or (
             p["status"] == "APPROVED" and not update
         ):
@@ -63,8 +83,8 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
     if (
         update
         and p
-        and p["key"] != key
-        and key in s["rejected"]
+        and not duplicate
+        and rejected
         and p["status"] in {"APPROVED", "PROPOSED"}
     ):
         p["status"] = "WITHDRAWN"
@@ -75,9 +95,19 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
             old,
             proposalId=p["id"],
         )
-    if (p and p["key"] == key) or key in s["rejected"]:
+    if duplicate or rejected:
         return record(
-            s, "SILENCE", "이미 제안했거나 거절한 동일 특가예요.", old, offer=offer
+            s,
+            "SILENCE",
+            "이미 제안했거나 거절한 동일 특가예요.",
+            old,
+            offer=offer,
+            eventId=event_id,
+            proposalId=p["id"]
+            if p
+            else next(
+                (q["id"] for q in s["proposals"] if q["key"] in {key, legacy_key}), None
+            ),
         )
     if p and p["status"] in {"CONFIRMED", "REQUESTED", "CANCELLED", "ON_HOLD"}:
         return record(
@@ -161,7 +191,8 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
                 old,
                 proposalId=p["id"],
             )
-    if not error or update:
+    # An unrelated low-value message must not replace the offer the user is reviewing.
+    if (not error or update) and (not p or update or decision == "PROPOSE_SWITCH"):
         s["offers"][booking_id] = raw_offer
     entry = record(
         s,
@@ -178,6 +209,10 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
         error=error,
         **outcome,
     )
+    if decision == "HOLD" and terms["hold"]:
+        from .followup import inquiry_for
+
+        entry["inquiry"] = inquiry_for(old, raw_offer, terms)
     if decision == "PROPOSE_SWITCH":
         s["proposals"].insert(
             0,
@@ -188,7 +223,7 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
                 key=key,
                 status="PROPOSED",
                 reason=reason,
-                ceiling=ceiling(old, outcome["fee"], s["profile"]),
+                ceiling=ceiling(old, outcome["fee"], s["profile"], offer),
                 plan=plan,
                 at=s["now"],
                 **outcome,
@@ -197,9 +232,10 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
     return entry
 
 
-def ceiling(old, fee, prefs):
+def ceiling(old, fee, prefs, offer=None):
     target = old["total"] - fee - max(1, prefs["minimum"])
-    return min(target, prefs.get("payment_limit") or target)
+    limit = prefs.get("payment_limit")
+    return min(target, limit - (offer or {}).get("deposit", 0)) if limit else target
 
 
 def refresh_clock(s):
@@ -220,8 +256,15 @@ def recovery(s, p):
     return {
         "oldFee": cost(p["old"]),
         "newFee": cost(p["offer"]),
-        "draft": f"{p['offer']['title']} {p['offer']['start']} 신규 예약 [확정 번호 입력]의 취소 비용과 환불 가능액을 확인 부탁드립니다. 기존 예약은 유지해 주세요.",
+        "draft": f"{p['offer']['title']} {p['offer']['start']} 신규 예약 {p.get('receipt', {}).get('number', '[확정 번호 입력]')}의 취소 비용과 환불 가능액을 확인 부탁드립니다. 기존 예약은 유지해 주세요.",
     }
+
+
+def pause_cancellation(s, p, reason):
+    p["status"] = "ON_HOLD"
+    p.pop("draft", None)
+    s["offers"].pop(p["old"]["id"], None)
+    record(s, "HOLD", reason, p["old"], proposalId=p["id"])
 
 
 def recheck(s, p):
@@ -232,42 +275,92 @@ def recheck(s, p):
         s["now"],
         alternative=p.get("alternative", False),
     )
+    if p.get("alternative"):
+        quote = p.get("quote")
+        if not quote:
+            review = next(
+                (h for h in s["history"] if h["id"] == p.get("reviewId")), None
+            )
+            if review:
+                quote = next(
+                    (
+                        r["quote"]
+                        for r in review.get("rows", [])
+                        if r.get("offer") == p["offer"]
+                    ),
+                    None,
+                )
+        prefs = s["profile"]
+        if quote and (
+            (prefs.get("hotel_area") and quote["area"] != prefs["hotel_area"])
+            or (
+                prefs.get("hotel_min_rating") is not None
+                and quote["rating"] < prefs["hotel_min_rating"]
+            )
+            or (
+                prefs.get("hotel_max_walk") is not None
+                and quote["walk"] > prefs["hotel_max_walk"]
+            )
+        ):
+            result.update(
+                decision="HOLD",
+                reason="저장한 숙박 지역, 평점 또는 도보 조건에 맞지 않아요.",
+            )
     if result["decision"] != "PROPOSE_SWITCH" or result["gain"] != p["gain"]:
-        p["status"] = "ON_HOLD" if p["status"] == "CONFIRMED" else "WITHDRAWN"
+        if p["status"] in {"CONFIRMED", "REQUESTED"}:
+            pause_cancellation(s, p, "예약 조건이 달라졌어요. " + result["reason"])
+            return False
+        p["status"] = "WITHDRAWN"
         record(
             s,
-            "HOLD" if p["status"] == "ON_HOLD" else "WITHDRAW_PROPOSAL",
+            "WITHDRAW_PROPOSAL",
             "예약 조건이 달라졌어요. " + result["reason"],
             p["old"],
             proposalId=p["id"],
         )
         return False
-    p["ceiling"] = ceiling(p["old"], result["fee"], s["profile"])
+    p["ceiling"] = ceiling(p["old"], result["fee"], s["profile"], p["offer"])
     return True
 
 
 def change_profile(s, profile):
     if s["profile"] == profile:
         return
+    previous = s["profile"]
     s["profile"] = profile
     for b in s["bookings"]:
         p = active(s, b["id"])
-        if p and p["status"] in {"PROPOSED", "APPROVED", "CONFIRMED"}:
+        before = len(s["history"])
+        if p and p["status"] in {"PROPOSED", "APPROVED", "CONFIRMED", "REQUESTED"}:
             recheck(s, p)
         elif not p and b["id"] in s["offers"]:
-            evaluate(s, b["id"], s["offers"][b["id"]])
+            offer = s["offers"][b["id"]]
+            last = next(
+                (
+                    h
+                    for h in s["history"]
+                    if h.get("bookingId") == b["id"]
+                    and h.get("offer", {}).get("id") == offer["id"]
+                ),
+                None,
+            )
+            current = evaluate(s, b["id"], offer)
+            if last:
+                current["previousDecisionId"] = last["id"]
+        if len(s["history"]) > before:
+            s["history"][0]["previousProfile"] = previous
 
 
-def check_deadlines(s, now):
+def check_deadlines(s, now, *, booking_ids=None):
     s["now"] = now.isoformat()
     for b in s["bookings"]:
-        if not b["until"]:
+        if (booking_ids is not None and b["id"] not in booking_ids) or not b["until"]:
             continue
         remaining = datetime.fromisoformat(b["until"]) - now
         p = active(s, b["id"])
         if (
             p
-            and p["status"] in {"PROPOSED", "APPROVED", "CONFIRMED"}
+            and p["status"] in {"PROPOSED", "APPROVED", "CONFIRMED", "REQUESTED"}
             and not recheck(s, p)
         ):
             continue
@@ -348,14 +441,35 @@ def act(s, pid, action):
     _, status, message = STEPS[action]
     if action == "request":
         p["draft"] = (
-            f"안녕하세요. {old['title']} 예약 {old['id']}의 취소를 요청합니다. 취소 수수료 및 환불 금액을 확인해 회신 부탁드립니다."
+            f"안녕하세요. {old['title']} 예약 {old['id']}의 취소를 요청합니다.\n"
+            f"이용 일정은 {old['start']} ~ {old['end']}이며 {old['room']}, {old['guests']}명입니다.\n"
+            f"예상 취소 수수료 {p['fee']:,}원, 예상 환불액 {old['total'] - p['fee']:,}원입니다. "
+            "실제 수수료나 환불액이 다르면 처리 전에 알려 주세요. 해당 예약 번호만 취소하고 처리 결과와 환불 예정일을 회신해 주세요."
         )
     if action == "refund":
-        new = dict(p["offer"], id="NEW-" + pid[:8])
+        new = dict(
+            p["offer"], id=p.get("receipt", {}).get("number") or "NEW-" + pid[:8]
+        )
         s["bookings"] = [new if b["id"] == old["id"] else b for b in s["bookings"]]
+        for tracking, field in (
+            (s.get("setup"), "selected"),
+            (s.get("monitor"), "bookingIds"),
+        ):
+            if tracking and field in tracking:
+                tracking[field] = [
+                    new["id"] if bid == old["id"] else bid for bid in tracking[field]
+                ]
         p["refund"] = old["total"] - p["fee"]
     p["status"] = status
-    record(s, status, message, old, proposalId=pid)
+    entry = record(s, status, message, old, proposalId=pid)
+    if action == "confirm":
+        entry["simulation"] = True
+    if action == "request":
+        entry.update(
+            draft=p["draft"], fee=p["fee"], expectedRefund=old["total"] - p["fee"]
+        )
+    if action == "refund":
+        entry.update(refund=p["refund"], gain=p["gain"], replacementId=new["id"])
 
 
 def replay(s, key):

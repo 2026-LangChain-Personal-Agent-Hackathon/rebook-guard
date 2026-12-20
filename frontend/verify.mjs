@@ -10,6 +10,7 @@ const server = spawn(
   {
     env: {
       ...process.env,
+      REBOOK_JUDGE: "1",
       REBOOK_DB: "local/browser-" + Date.now() + ".sqlite",
     },
     windowsHide: true,
@@ -32,6 +33,10 @@ try {
   }
   assert(server.exitCode === null);
   await page.goto(url);
+  await page
+    .getByText(/심사 재현 · 합성 예약/)
+    .first()
+    .waitFor();
   await page.getByText("조건 비교하기").waitFor();
   await page.evaluate(() => document.fonts.ready);
   fs.mkdirSync("local", { recursive: true });
@@ -154,6 +159,103 @@ try {
   await btn("첫 화면 복원");
   await page.getByText("조건 비교하기").waitFor();
   console.log("profile change, rejection and reset OK");
+  await btn("여행 선호 설정");
+  await page.getByLabel("일시 결제 한도", { exact: true }).fill("700000");
+  await btn("선호 저장");
+  await go("비슷한 숙소 비교");
+  await page.getByLabel("비교할 예시").selectOption("deposit");
+  await btn("기록으로 비교");
+  await page
+    .locator(".hotelSummary")
+    .getByText("165,000원 절약 예상")
+    .waitFor();
+  await page
+    .locator(".hotelRow")
+    .filter({ hasText: "A ·" })
+    .locator("summary")
+    .click();
+  await page
+    .getByText("반환 예정 보증금 180,000원 · 일시 필요 한도 800,000원", {
+      exact: true,
+    })
+    .waitFor();
+  await page.getByLabel("비교할 예시").selectOption("exception");
+  await btn("기록으로 비교");
+  await page
+    .locator(".correctionNote")
+    .getByText("모델 추천 C → 최종 추천 B")
+    .waitFor();
+  await page
+    .locator(".correctionNote blockquote")
+    .filter({ hasText: "일부 차감" })
+    .waitFor();
+  await page.locator(".correctionNote").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "local/override-mobile.png" });
+  await btn("닫기");
+  await btn("여행 선호 설정");
+  await page.getByLabel("일시 결제 한도", { exact: true }).fill("800000");
+  await btn("선호 저장");
+  await go("비슷한 숙소 비교");
+  await page.getByLabel("비교할 예시").selectOption("deposit");
+  await btn("기록으로 비교");
+  await page
+    .locator(".hotelSummary")
+    .getByText("220,000원 절약 예상")
+    .waitFor();
+  await page.locator(".hotelSummary").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "local/deposit-mobile.png" });
+  await btn("닫기");
+  await btn("데모 재생");
+  await btn("첫 화면 복원");
+  console.log("deposit limit changes winner OK");
+  await go("실행 기록 7건 살펴보기");
+  await page.getByText("선호 변경에 따른 재검토").waitFor();
+  await page.screenshot({ path: "local/cases-mobile.png" });
+  await btn("거절 후 재수신");
+  await page
+    .locator(".caseView .soft")
+    .filter({ hasText: "이미 제안했거나 거절한 동일 특가예요." })
+    .waitFor();
+  await btn("확정서 금액 불일치");
+  await page
+    .locator(".caseView .soft")
+    .filter({ hasText: "기존 취소를 중단했어요" })
+    .waitFor();
+  await btn("닫기");
+  await btn("데모 재생");
+  await go("현장 요금 미기재");
+  await btn("판매처 문의문 확인");
+  await page.getByLabel("회신받은 추가 비용 합계 (원)").fill("90000");
+  await page.screenshot({ path: "local/inquiry-mobile.png" });
+  await btn("회신 반영 후 재검토");
+  await btn("여행 선호 설정");
+  await btn("5만 원");
+  await page.getByText("저장 전 예상 변화").waitFor();
+  await btn("선호 저장");
+  await btn("조건 비교하기");
+  await btn("변경 계획 승인");
+  await page.getByText("신규 확정서 직접 대조", { exact: true }).click();
+  await page.getByLabel("신규 확정 번호").fill("TEST-PREVIEW");
+  await page.getByLabel("확정서 최종 결제액 (원)").fill("815000");
+  await page.getByLabel(/숙소·일정·객실·인원과/).check();
+  await btn("확정서 대조 결과 기록");
+  await page
+    .getByRole("button", { name: "신규 취소 확인 · 기존 예약 유지" })
+    .waitFor();
+  assert.equal(
+    await page
+      .getByRole("button", { name: "기존 예약 취소 요청 승인" })
+      .count(),
+    0,
+  );
+  await btn("최초 판단과 승인 이력 보기");
+  await page.getByText("연결된 판단과 승인").waitFor();
+  await btn("닫기");
+  await btn("데모 재생");
+  await btn("첫 화면 복원");
+  console.log(
+    "evidence archive, inquiry, profile preview, mismatched receipt, audit trail OK",
+  );
   await btn("데모 재생");
   await btn("6개 이벤트 자동 재생");
   await page
@@ -193,6 +295,40 @@ try {
     .getByText("새 마감 후 취소 수수료 미확인", { exact: true })
     .waitFor();
   console.log("new booking, custom offer and unknown penalty assessment OK");
+  await btn("닫기");
+  await btn("데모 재생");
+  await btn("첫 화면 복원");
+  await btn("여행 선호만 수정");
+  await page.getByLabel("여행지", { exact: true }).fill("도쿄 가족여행");
+  await btn("기존 예약 일정·인원 불러오기");
+  await page.getByLabel("희망 숙박 지역").fill("신주쿠");
+  await page.getByLabel("우선순위", { exact: true }).selectOption("quality");
+  await page.getByLabel("최소 평점", { exact: true }).fill("9");
+  await btn("선호 저장");
+  await page.locator(".tripPlan").getByText("도쿄 가족여행").waitFor();
+  await page.locator(".hotelCandidate").getByText("요츠바 스테이").waitFor();
+  assert.equal(await page.locator(".hotelCandidate").count(), 1);
+  await go("변경 제안");
+  await page.locator(".hotelCandidate").getByText("요츠바 스테이").waitFor();
+  await btn("비슷한 숙소 비교");
+  await page.getByText("저장한 여행 조건", { exact: true }).waitFor();
+  await btn("기록으로 비교");
+  await page.locator(".hotelSummary").getByText("요츠바 스테이").waitFor();
+  await btn("닫기");
+  await btn("비슷한 숙소 비교");
+  await btn("저장한 견적 다시 비교");
+  await page.locator(".hotelSummary").getByText("요츠바 스테이").waitFor();
+  await btn("닫기");
+  await page.reload();
+  await page.locator(".tripPlan").getByText("도쿄 가족여행").waitFor();
+  assert(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  console.log(
+    "travel plan, persistent preferences and shared hotel suggestions OK",
+  );
 } finally {
   server.kill();
   await browser.close();

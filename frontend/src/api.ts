@@ -1,4 +1,12 @@
 export type Profile = {
+  destination?: string;
+  trip_start?: string | null;
+  trip_end?: string | null;
+  travelers?: number | null;
+  hotel_area?: string;
+  hotel_priority?: "price" | "quality" | "walk" | null;
+  hotel_min_rating?: number | null;
+  hotel_max_walk?: number | null;
   payment_limit?: number | null;
   minimum: number;
   breakfast: boolean;
@@ -21,6 +29,7 @@ export type Booking = {
   until: string | null;
   penalty: number | null;
   extra: number | null;
+  deposit?: number;
   source: string;
 };
 export type Proposal = {
@@ -36,6 +45,8 @@ export type Proposal = {
   plan: string[];
   draft?: string;
   mailAttempted?: boolean;
+  receipt?: { number: string; total: number; at: string };
+  alternative?: boolean;
   at: string;
 };
 export type Log = {
@@ -50,7 +61,21 @@ export type Log = {
   offer?: Booking;
   original?: Booking;
   terms?: { source: string; count?: number; cost?: number }[];
-  trace?: unknown[];
+  trace?: { tool: string; result: unknown; invokedBy?: string }[];
+  profile?: Profile;
+  previousProfile?: Profile;
+  inquiry?: { draft: string; acceptsTotal: boolean };
+  proposalId?: string;
+  replyTo?: string;
+  previousDecisionId?: string;
+  resolvedBy?: string;
+  confirmedExtra?: number;
+  receipt?: Proposal["receipt"];
+  draft?: string;
+  expectedRefund?: number;
+  refund?: number;
+  simulation?: boolean;
+  reviewId?: string;
   evidence?: string[];
   error?: string;
 };
@@ -63,14 +88,48 @@ export type State = {
   proposals: Proposal[];
   engine: string;
   liveAvailable: boolean;
+  gmailAvailable?: boolean;
+  setup?: {
+    step: number;
+    candidates: Booking[];
+    selected: string[];
+    scanned?: number;
+    failed?: number;
+    errors?: string[];
+  };
+  monitor?: {
+    active: boolean;
+    bookingIds: string[];
+    mode: "demo" | "test" | "live";
+    status: string;
+    lastAt?: string;
+    nextAt: number;
+  } | null;
+  judge?: boolean;
+  openInquiry?: string | null;
+  hotelRecommendations?: {
+    bookingId: string;
+    source: string;
+    total: number;
+    reviewId: string | null;
+    rows: {
+      quote: { code: string; title: string; rating: number; walk: number };
+      gain: number;
+      required?: number;
+    }[];
+  }[];
+  manualGmail?: { completed: string[]; counts: Record<string, number> } | null;
 };
 export type Command = {
   mode?: string;
   search?: unknown;
   action: string;
   key?: string;
+  confirmed_fee?: number;
+  receipt?: { number: string; total: number; terms_checked: boolean };
   profile?: Profile;
   booking?: Booking;
+  selected?: string[];
 };
 export type Send = (command: Command, close?: boolean) => void;
 export async function request(
@@ -100,6 +159,9 @@ export const won = (x?: number | null) =>
 export const date = (value: string) => value.slice(5, 10).replace("-", ".");
 export const period = (b: Booking) => date(b.start) + " – " + date(b.end);
 export const labels: Record<string, string> = {
+  MAIL_ATTEMPT: "발송 시도",
+  MAIL_SENT: "발송 접수",
+  MAIL_UNKNOWN: "발송 미확인",
   HOTEL_REVIEW: "숙소 비교",
   EXCLUDE: "조건 제외",
   REGISTERED: "예약 등록",

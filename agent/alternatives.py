@@ -82,7 +82,39 @@ def _investigate(context, quotes, trace):
         """Read payment statements for each rate. Check for duplicate or excluded fees."""
         return log("read_billing", {q["code"] + ".bill": q["bill"] for q in quotes})
 
+    @tool
+    def check_deposits():
+        """Check each refundable deposit and temporary funding requirement against the user's limit."""
+        from backend.terms import refundable_deposit
+
+        estimates = {}
+        limit = context["preferences"].get("payment_limit")
+        for quote in quotes:
+            try:
+                amount = refundable_deposit(
+                    "\n".join(quote[k] for k in ("ad", "policy", "bill"))
+                )
+            except ValueError as exc:
+                estimates[quote["code"]] = {"hold": str(exc)}
+                continue
+            if amount:
+                minimum = quote["total"] + amount
+                estimates[quote["code"]] = {
+                    "deposit": amount,
+                    "minimumRequired": minimum,
+                    "limit": limit,
+                    "overLimit": bool(limit and minimum > limit),
+                }
+        return log("check_deposits", estimates)
+
     tools = [read_trip, read_quotes, read_policies, read_billing]
+    has_deposit = any(
+        any(word in q[field] for word in ["보증금", "가승인", "예치금"])
+        for q in quotes
+        for field in ("ad", "policy", "bill")
+    )
+    if has_deposit:
+        tools.append(check_deposits)
     model = ChatGoogleGenerativeAI(
         model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
         google_api_key=os.environ["GOOGLE_API_KEY"],
@@ -105,12 +137,11 @@ reference는 단가를 명시한 문서 키. 이미 포함된 비용, 선택 사
 각 evidence에는 해당 후보의 두 문서 키(예: A.policy, A.bill)를 모두 기록하세요.
 reason에는 어떤 조항을 대조했는지 명시하세요. recommendation은 선호와 비용 반영 후 가장 적합한 코드 하나 또는 KEEP, rationale과 reason은 한국어로 작성하세요.""",
     )
+    task = "숙소 변경 후보 전체를 검토해 주세요."
+    if has_deposit:
+        task += " check_deposits도 반드시 호출하세요. 반환 보증금은 charges에서 제외하세요. 반환 조건이 불명확하면 HOLD. 한도만 초과하는 후보는 약관이 명확하면 CLEAR이지만 추천에서는 제외하세요. 결과에 반환금과 일시 결제액을 구분하세요."
     result = agent.invoke(
-        {
-            "messages": [
-                {"role": "user", "content": "숙소 변경 후보 전체를 검토해 주세요."}
-            ]
-        },
+        {"messages": [{"role": "user", "content": task}]},
         config={"recursion_limit": 14},
     )
     if not {t.name for t in tools}.issubset({e["tool"] for e in trace}):

@@ -1,18 +1,39 @@
+import asyncio
 import json
+import logging
 import os
 import re
 import sqlite3
-from contextlib import closing
+from contextlib import asynccontextmanager, closing, suppress
 from pathlib import Path
+from threading import Lock
+from time import time
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
-from .alternatives import Search, example, review_hotels, select_hotel
-from .domain import ROOT, Preferences, Reservation, seed
+from .alternatives import (
+    Search,
+    comparison_preview,
+    deposit_example,
+    example,
+    exception_example,
+    review_hotels,
+    saved_search,
+    select_hotel,
+)
+from .domain import ROOT, Preferences, Reservation, record, seed
+from .followup import confirm_receipt, open_inquiry, preview_profile, resolve_fee
+from .onboarding import (
+    confirm_bookings,
+    import_bookings,
+    run_monitor,
+    setup_state,
+    stage_manual,
+)
 from .pipeline import (
     act,
     ceiling,
@@ -24,10 +45,58 @@ from .pipeline import (
     replay,
 )
 
-load_dotenv(ROOT / ".env")
+JUDGE = os.getenv("REBOOK_JUDGE") == "1"
+if not JUDGE:
+    load_dotenv(ROOT / ".env")
 DB = Path(os.getenv("REBOOK_DB", ROOT / "local" / "rebook.sqlite"))
 DIST = ROOT / "frontend" / "dist"
-app = FastAPI(title="RebookGuard", version="2.0")
+monitor_lock = Lock()
+
+
+def scheduled_monitor():
+    if JUDGE or not monitor_lock.acquire(blocking=False):
+        return
+    try:
+        s = read()
+        monitor = s.get("monitor") or {}
+        if (
+            monitor.get("active")
+            and monitor.get("mode") != "demo"
+            and monitor.get("nextAt", 0) <= time()
+        ):
+            session = manual_session()
+            run_monitor(s, session["labels"]["3"] if session else None)
+            try:
+                save(s, s["version"])
+            except HTTPException as exc:
+                if exc.status_code != 409:
+                    raise
+    finally:
+        monitor_lock.release()
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    async def loop():
+        while True:
+            try:
+                await asyncio.to_thread(scheduled_monitor)
+            except Exception as exc:  # noqa: BLE001 - keep serving and retry next tick
+                logging.getLogger(__name__).warning(
+                    "Monitor tick delayed: %s", type(exc).__name__
+                )
+            await asyncio.sleep(5)
+
+    task = asyncio.create_task(loop())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
+
+app = FastAPI(title="RebookGuard", version="2.0", lifespan=lifespan)
 
 
 def connect():
@@ -67,15 +136,87 @@ def save(state, rev):
 
 
 def configured():
+    if JUDGE:
+        return False
     key = os.getenv("GOOGLE_API_KEY", "").strip()
     return bool(key) and not key.lower().startswith("your_")
 
 
+def gmail_ready():
+    from services.email_service import is_gmail_configured
+
+    return configured() and is_gmail_configured()
+
+
+def manual_session():
+    if JUDGE:
+        return None
+    path = ROOT / "local" / "manual-gmail-session.json"
+    if (
+        DB.resolve() != (ROOT / "local" / "manual-gmail.sqlite").resolve()
+        or not path.is_file()
+    ):
+        return None
+    return json.loads(path.read_text(encoding="utf8"))
+
+
+def sync_manual_stage(s, key):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from .mail import sync_mail
+    from .pipeline import check_deadlines
+
+    session = manual_session()
+    if session is None or key not in session["labels"]:
+        raise ValueError("테스트 전용 Gmail 서버에서 실행하세요.")
+    if s["engine"] != "live" or not configured():
+        raise ValueError("Gemini 실시간 모드를 활성화하세요.")
+    completed = s.setdefault("manualStages", [])
+    if key in completed:
+        raise ValueError("이미 처리한 단계예요.")
+    if key == "4" and not any(
+        p["old"]["id"] == session["booking_id"]
+        and p["status"] == "APPROVED"
+        and not p.get("alternative")
+        and p["offer"]["id"].startswith("mail-")
+        for p in s["proposals"]
+    ):
+        raise ValueError(
+            "3단계 특가의 변경 계획을 승인한 뒤 신규 확정 전에 정정을 받으세요."
+        )
+    if key != "1" and str(int(key) - 1) not in completed:
+        raise ValueError("이전 단계부터 실행하세요.")
+    s["clock"] = "real"
+    check_deadlines(s, datetime.now(ZoneInfo("Asia/Seoul")))
+    before = len(s["processed"])
+    try:
+        sync_mail(s, mailbox=session["labels"][key])
+    except Exception as exc:
+        raise HTTPException(
+            502,
+            "Gmail 수신에 실패했어요. 연결 상태와 테스트 라벨을 확인하고 다시 시도하세요.",
+        ) from exc
+    expected = 3 if key == "2" else 1
+    counts = s.setdefault("manualStageCounts", {})
+    counts[key] = counts.get(key, 0) + len(s["processed"]) - before
+    if key == "1":
+        if not any(b["id"] == session["booking_id"] for b in s["bookings"]):
+            raise ValueError(
+                "예약 번호를 확인하지 못했어요. 확인서 수신을 다시 시도하세요."
+            )
+        counts[key] = 1
+    if counts[key] >= expected and key not in completed:
+        completed.append(key)
+
+
 def view(s):
     refresh_clock(s)
+    session = manual_session()
+    inquiry = open_inquiry(s)
     for p in s["proposals"]:
         if p["status"] in {"PROPOSED", "APPROVED", "CONFIRMED"}:
-            p["ceiling"] = ceiling(p["old"], p["fee"], s["profile"])
+            p["ceiling"] = ceiling(p["old"], p["fee"], s["profile"], p["offer"])
         if p["status"] == "ON_HOLD":
             p["recovery"] = recovery(s, p)
     return {
@@ -89,7 +230,28 @@ def view(s):
             "history",
             "engine",
         )
-    } | {"liveAvailable": configured()}
+    } | {
+        "liveAvailable": configured(),
+        "gmailAvailable": not JUDGE and gmail_ready(),
+        "setup": setup_state(s),
+        "monitor": s.get("monitor"),
+        "hotelRecommendations": comparison_preview(s),
+        "judge": JUDGE,
+        "openInquiry": inquiry["id"] if inquiry else None,
+        "manualGmail": (
+            {
+                "completed": s.get("manualStages", [])
+                or (
+                    ["1"]
+                    if any(b["id"] == session["booking_id"] for b in s["bookings"])
+                    else []
+                ),
+                "counts": s.get("manualStageCounts", {}),
+            }
+            if session
+            else None
+        ),
+    }
 
 
 @app.get("/api/dashboard")
@@ -98,11 +260,63 @@ def dashboard():
 
 
 @app.get("/api/hotel-example")
-def hotel_example():
-    return example(seed()["bookings"][0])
+def hotel_example(
+    deposit: bool = False,
+    exception: bool = False,
+    saved: bool = False,
+    booking_id: str = "",
+):
+    state = read()
+    if saved:
+        previous = next(
+            (
+                h
+                for h in state["history"]
+                if h.get("bookingId") == booking_id
+                and h["action"] == "HOTEL_REVIEW"
+                and h.get("review")
+                and not h.get("error")
+            ),
+            None,
+        )
+        if not previous:
+            raise HTTPException(404, "저장된 견적이 없어요.")
+        return saved_search(Search.model_validate(previous["search"]), state["profile"])
+    factory = (
+        exception_example if exception else deposit_example if deposit else example
+    )
+    session = manual_session()
+    if session:
+        old = next(
+            (b for b in read()["bookings"] if b["id"] == session["booking_id"]), None
+        )
+        if old:
+            search = factory(old)
+            for quote in search.quotes[1:]:
+                quote.title = "테스트 " + quote.title
+            return saved_search(search, read()["profile"])
+    return saved_search(factory(seed()["bookings"][0]), read()["profile"])
+
+
+class Receipt(BaseModel):
+    number: str = Field(min_length=1, max_length=80, pattern=r"^[^\r\n]+$")
+    total: int = Field(gt=0, le=1000000000, strict=True)
+    terms_checked: bool
+
+
+@app.post("/api/profile-preview")
+def profile_preview(profile: Preferences):
+    s = read()
+    refresh_clock(s)
+    return {
+        "version": s["version"],
+        "rows": preview_profile(s, profile.model_dump(mode="json")),
+    }
 
 
 class Command(BaseModel):
+    receipt: Receipt | None = None
+    confirmed_fee: int | None = Field(default=None, gt=0, le=100000000, strict=True)
     search: Search | None = None
     mode: str = ""
     version: int
@@ -110,6 +324,7 @@ class Command(BaseModel):
     key: str = ""
     profile: Preferences | None = None
     booking: Reservation | None = None
+    selected: list[str] = Field(default_factory=list, max_length=50)
 
 
 @app.post("/api/commands")
@@ -122,6 +337,85 @@ def command(cmd: Command):
     refresh_clock(s)
     try:
         match cmd.action:
+            case "setup_plan" if cmd.profile:
+                profile = cmd.profile.model_dump(mode="json")
+                if not profile["destination"].strip() or not all(
+                    profile[k] for k in ("trip_start", "trip_end", "travelers")
+                ):
+                    raise ValueError("여행지, 여행 기간과 인원을 입력하세요.")
+                change_profile(s, profile)
+                setup_state(s)["step"] = 2
+            case "setup_back":
+                setup_state(s)["step"] = max(1, setup_state(s)["step"] - 1)
+            case "setup_import":
+                if JUDGE or not gmail_ready():
+                    raise ValueError("실제 Gmail과 Gemini API 설정이 필요해요.")
+                session = manual_session()
+                try:
+                    import_bookings(s, session["labels"]["1"] if session else None)
+                except Exception as exc:
+                    raise ValueError(
+                        "Gmail 수신에 실패했어요. 연결 설정을 확인하고 다시 시도하세요."
+                    ) from exc
+            case "setup_manual" if cmd.booking:
+                stage_manual(s, cmd.booking, cmd.key or None)
+            case "setup_confirm":
+                confirm_bookings(s, cmd.selected)
+            case "monitor_start":
+                setup = setup_state(s)
+                ids = setup["selected"]
+                if (
+                    setup["step"] < 3
+                    or not ids
+                    or not set(ids) <= {b["id"] for b in s["bookings"]}
+                ):
+                    raise ValueError("먼저 확인한 예약을 선택하세요.")
+                if not JUDGE and not gmail_ready():
+                    raise ValueError("Gmail과 Gemini 연결을 확인해 주세요.")
+                if not JUDGE and set(ids) & {b["id"] for b in seed()["bookings"]}:
+                    raise ValueError(
+                        "실제 감시에서는 합성 예시를 제외하고 실제 예약만 선택하세요."
+                    )
+                s["monitor"] = {
+                    "active": True,
+                    "bookingIds": ids,
+                    "mode": "demo" if JUDGE else "test" if manual_session() else "live",
+                    "status": "waiting",
+                    "nextAt": 0,
+                }
+                if not JUDGE:
+                    s.update(engine="live", clock="real")
+                setup["step"] = 4
+            case "monitor_stop":
+                if s.get("monitor"):
+                    s["monitor"]["active"] = False
+                setup_state(s)["step"] = 3
+            case "monitor_check":
+                if not monitor_lock.acquire(blocking=False):
+                    raise ValueError("메일 확인 중이에요. 잠시 후 다시 시도하세요.")
+                try:
+                    session = manual_session()
+                    run_monitor(s, session["labels"]["3"] if session else None)
+                finally:
+                    monitor_lock.release()
+            case "resolve_fee":
+                resolve_fee(s, cmd.key, cmd.confirmed_fee)
+            case "confirm_receipt":
+                confirm_receipt(s, cmd.key, cmd.receipt)
+            case "manual_reset":
+                if manual_session() is None:
+                    raise ValueError("테스트 전용 Gmail 서버에서 실행하세요.")
+                s = seed()
+                s.update(bookings=[], engine="live", clock="real")
+            case "manual_gmail":
+                session = manual_session()
+                if (
+                    session
+                    and not s.get("manualStages")
+                    and any(b["id"] == session["booking_id"] for b in s["bookings"])
+                ):
+                    s["manualStages"] = ["1"]
+                sync_manual_stage(s, cmd.key)
             case "compare_hotels":
                 review_hotels(s, cmd.key, cmd.search, cmd.mode)
             case "select_hotel":
@@ -137,8 +431,14 @@ def command(cmd: Command):
                     )
                 replay(s, cmd.key)
             case "profile" if cmd.profile:
-                change_profile(s, cmd.profile.model_dump())
+                change_profile(s, cmd.profile.model_dump(mode="json"))
             case "engine" if cmd.key in ("local", "live"):
+                if (
+                    cmd.key == "local"
+                    and (s.get("monitor") or {}).get("active")
+                    and not JUDGE
+                ):
+                    raise ValueError("가격 감시를 먼저 중지하세요.")
                 if cmd.key == "live" and not configured():
                     raise ValueError("GOOGLE_API_KEY가 필요해요.")
                 s["engine"] = cmd.key
@@ -156,12 +456,18 @@ def command(cmd: Command):
     return save(s, cmd.version)
 
 
+def require_integration_mode():
+    if JUDGE:
+        raise HTTPException(403, "심사용 장부는 외부 연동을 사용하지 않습니다.")
+
+
 class CloudWatchToggle(BaseModel):
     enabled: bool
 
 
 @app.get("/api/cloud-watch")
 def cloud_watch_status():
+    require_integration_mode()
     from services.github_actions import (
         get_cloud_watch_state,
         is_github_token_configured,
@@ -178,6 +484,7 @@ def cloud_watch_status():
 
 @app.post("/api/cloud-watch")
 def cloud_watch_toggle(body: CloudWatchToggle):
+    require_integration_mode()
     from services.github_actions import (
         is_github_token_configured,
         set_cloud_watch_enabled,
@@ -196,6 +503,30 @@ def cloud_watch_toggle(body: CloudWatchToggle):
         raise HTTPException(502, f"GitHub Actions 변경 실패: {exc}") from exc
 
 
+def log_delivery(proposal, sent):
+    # Never resend SMTP when another dashboard update wins a version race.
+    for _ in range(3):
+        s = read()
+        refresh_clock(s)
+        if not any(p["id"] == proposal["id"] for p in s["proposals"]):
+            return
+        record(
+            s,
+            "MAIL_SENT" if sent else "MAIL_UNKNOWN",
+            "Gmail이 발송 요청을 접수했어요. 판매처의 취소 확인을 기다리세요."
+            if sent
+            else "발송 결과 확인이 필요해요. 보낸편지함을 확인하세요.",
+            proposal["old"],
+            proposalId=proposal["id"],
+        )
+        try:
+            save(s, s["version"])
+            return
+        except HTTPException as exc:
+            if exc.status_code != 409:
+                raise
+
+
 class SendEmailRequest(BaseModel):
     to: str = ""
     subject: str = ""
@@ -208,6 +539,7 @@ class SendEmailRequest(BaseModel):
 
 @app.post("/api/send-email")
 def send_email_endpoint(req: SendEmailRequest):
+    require_integration_mode()
     from services.email_service import (
         is_gmail_configured,
         send_proactive_alert_email,
@@ -250,6 +582,11 @@ def send_email_endpoint(req: SendEmailRequest):
                 or req.kind != "cancel"
             ):
                 raise HTTPException(409, "승인된 취소 초안과 수신 주소를 확인하세요.")
+            if not proposal.get("receipt") or manual_session():
+                raise HTTPException(
+                    409,
+                    "실제 발송은 신규 확정서를 직접 대조한 일반 장부에서만 가능해요.",
+                )
             from .domain import compare
 
             current = compare(
@@ -269,12 +606,24 @@ def send_email_endpoint(req: SendEmailRequest):
                     409, "이미 발송을 시도했어요. Gmail 보낸편지함을 확인해 주세요."
                 )
             proposal["mailAttempted"] = True
-            save(s, s["version"])
-            res = send_real_email(
-                to_addr=target,
-                subject=req.subject or "[RebookGuard] 예약 취소 요청",
-                body=req.body,
+            record(
+                s,
+                "MAIL_ATTEMPT",
+                "승인한 취소 초안의 발송을 시도했어요.",
+                proposal["old"],
+                proposalId=proposal["id"],
             )
+            save(s, s["version"])
+            try:
+                res = send_real_email(
+                    to_addr=target,
+                    subject=req.subject or "[RebookGuard] 예약 취소 요청",
+                    body=req.body,
+                )
+            except Exception:
+                log_delivery(proposal, False)
+                raise
+            log_delivery(proposal, bool(res.get("sent")))
         return {"ok": True, **res}
     except HTTPException:
         raise
@@ -317,6 +666,7 @@ def _upsert_env_file(updates: dict[str, str]) -> None:
 
 @app.get("/api/env-config")
 def get_env_config():
+    require_integration_mode()
     from services.email_service import is_gmail_configured
     from services.github_actions import is_github_token_configured
 
@@ -330,6 +680,7 @@ def get_env_config():
 
 @app.post("/api/env-config")
 def save_env_config(req: EnvConfigRequest):
+    require_integration_mode()
     updates = {
         "GOOGLE_API_KEY": req.google_api_key.strip(),
         "GMAIL_USER": req.gmail_user.strip(),

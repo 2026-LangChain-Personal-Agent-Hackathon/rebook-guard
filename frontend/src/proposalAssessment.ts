@@ -64,6 +64,13 @@ export function assessProposal({ old, offer, gain, fee }: Proposal) {
     });
   }
 
+  if (offer.deposit) {
+    tradeoffs.push({
+      title: "보증금 " + won(offer.deposit) + " 한도 필요",
+      detail:
+        "퇴실 시 전액 반환 예정이며, 해제 전까지 카드 한도가 묶일 수 있어요.",
+    });
+  }
   if (old.title !== offer.title) {
     tradeoffs.push({
       title: "숙소 위치와 객실 변경",

@@ -14,11 +14,25 @@ START = "2027-01-12T17:59:00+09:00"
 
 
 class Preferences(BaseModel):
+    destination: str = Field("", max_length=60)
+    trip_start: date | None = None
+    trip_end: date | None = None
+    travelers: int | None = Field(None, ge=1, le=30)
+    hotel_area: str = Field("", max_length=60)
+    hotel_priority: Literal["price", "quality", "walk"] | None = None
+    hotel_min_rating: float | None = Field(None, ge=0, le=10)
+    hotel_max_walk: int | None = Field(None, ge=0, le=180)
     payment_limit: int | None = Field(None, gt=0, le=100000000)
     minimum: int = Field(100000, ge=0, le=1000000)
     breakfast: bool = True
     refundable: bool = True
     direct: bool = True
+
+    @model_validator(mode="after")
+    def check_trip(self):
+        if self.trip_start and self.trip_end and self.trip_end <= self.trip_start:
+            raise ValueError("여행 종료일은 출발일 이후여야 합니다.")
+        return self
 
 
 class Reservation(BaseModel):
@@ -41,7 +55,7 @@ class Reservation(BaseModel):
 
     @model_validator(mode="after")
     def valid_dates(self):
-        if self.end <= self.start:
+        if self.end < self.start or (self.kind == "hotel" and self.end == self.start):
             raise ValueError("종료일은 시작일 이후여야 합니다.")
         return self
 
@@ -175,7 +189,10 @@ def fingerprint(offer):
         "until",
         "penalty",
     )
-    return json.dumps([offer[k] for k in keys], ensure_ascii=False)
+    values = [offer[k] for k in keys]
+    if offer.get("deposit"):
+        values.append(offer["deposit"])
+    return json.dumps(values, ensure_ascii=False)
 
 
 def compare(old, offer, prefs, now, *, alternative=False):
@@ -194,6 +211,12 @@ def compare(old, offer, prefs, now, *, alternative=False):
     def result(decision, reason):
         return {"decision": decision, "reason": reason, "gain": gain, "fee": fee}
 
+    if old["kind"] == "hotel" and (
+        (prefs.get("trip_start") and old["start"] < prefs["trip_start"])
+        or (prefs.get("trip_end") and old["end"] > prefs["trip_end"])
+        or (prefs.get("travelers") and old["guests"] != prefs["travelers"])
+    ):
+        return result("SILENCE", "저장한 여행 일정 또는 인원과 달라요.")
     fields = ("kind", "start", "end", "guests")
     if not alternative or old["kind"] != "hotel":
         fields += ("title", "room")
@@ -226,7 +249,14 @@ def compare(old, offer, prefs, now, *, alternative=False):
             "직항 조건을 충족하는지 확인이 필요해요.",
         )
     limit = prefs.get("payment_limit")
-    if limit and offer["total"] + offer["extra"] > limit:
+    deposit = offer.get("deposit", 0)
+    required = offer["total"] + offer["extra"] + deposit
+    if limit and required > limit:
+        if deposit:
+            return result(
+                "HOLD",
+                f"반환 예정 보증금 {deposit:,}원 포함 {required:,}원이 필요해 결제 한도를 {required - limit:,}원 초과해요.",
+            )
         return result(
             "HOLD",
             f"추가 비용 포함 예상 결제액이 일시 결제 한도 {limit:,}원을 초과해요.",

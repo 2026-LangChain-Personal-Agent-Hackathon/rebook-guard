@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, model_validator
 from agent.alternatives import investigate
 
 from .domain import ROOT, compare, fingerprint, record, seed
-from .terms import refund_conflict
+from .terms import refund_conflict, refundable_deposit
 
 
 class Quote(BaseModel):
@@ -95,6 +95,34 @@ def example(old):
     )
 
 
+def deposit_example(old):
+    search = example(old)
+    a, b, c, d = search.quotes
+    a.total = 620000
+    a.policy += " 예약당 보증금은 퇴실 시 전액 반환합니다."
+    a.bill = "세금 포함. 표시가 외 보증금 180,000원을 별도 가승인합니다."
+    b.total = 675000
+    b.policy = "조식 전원 제공. 명시된 기한 내 무료 취소."
+    b.bill = "세금 포함. 별도 비용 없음."
+    c.total = 580000
+    c.policy += " 보증금은 객실 점검 후 일부 차감될 수 있습니다."
+    c.bill = "세금 포함. 예약당 보증금 50,000원 별도."
+    d.total = 620000
+    d.policy = (
+        "조식 전원 제공. 기한 내 전액 환불. 객실 관리비는 객실당 매일 청구합니다."
+    )
+    d.bill = "세금 포함. 관리비는 객실 1박당 30,000원 별도입니다."
+    return search
+
+
+def exception_example(old):
+    search = deposit_example(old)
+    c = search.quotes[2]
+    c.policy = "조식 전원 제공. 기한 내 무료 취소. 예약당 보증금은 퇴실 시 전액 반환합니다. 단, 비품 파손 시 일부 차감합니다."
+    c.bill = "세금 포함. 표시가 외 보증금 50,000원 별도 가승인."
+    return search
+
+
 def quote_key(old, offer):
     return old["id"] + fingerprint(dict(offer, platform="비교 견적"))
 
@@ -146,7 +174,7 @@ def verify_unit(q, charge, source):
         raise ValueError("약관과 명세의 부과 단위를 확인해 주세요.")
 
 
-def costs(q, assessment, old):
+def costs(q, assessment, old, deposit=0):
     refs = {q.code + ".policy": q.policy, q.code + ".bill": q.bill}
     if set(assessment["evidence"]) != set(refs):
         raise ValueError("후보 문서 근거 누락")
@@ -163,6 +191,8 @@ def costs(q, assessment, old):
             if not re.search(r"표시가 외|별도|분리 수납|더해|별개|의무|필수", clause):
                 continue
             if re.search(r"선택|희망자|이용자만|신청자만|없음|없습니다", clause):
+                continue
+            if re.search(r"보증금|예치금|가승인", clause):
                 continue
             amounts = re.findall(r"(\d+)\s*원", clause)
             if any(
@@ -193,6 +223,18 @@ def costs(q, assessment, old):
             )
         ):
             raise ValueError("추가 요금 원문 불일치 또는 중복")
+        if (
+            deposit
+            and amount == deposit
+            and charge["unit"] == "stay"
+            and any(
+                re.search(r"보증금|예치금|가승인", clause)
+                and re.search(rf"(?<![0-9]){amount}\s*원", clause)
+                for clause in re.split(r"[.\n;]", source)
+            )
+        ):
+            # The source establishes that this amount is returned. Count it only for liquidity.
+            continue
         verify_unit(q, charge, source)
         count = counts[charge["unit"]]
         fees.append({"charge": charge, "count": count, "cost": amount * count})
@@ -225,7 +267,12 @@ def rank(old, profile, now, search, review, rejected=()):
             row["decision"] = assessment["decision"]
             continue
         try:
-            fees = costs(q, assessment, old)
+            deposit = refundable_deposit(f"{q.ad}\n{q.policy}\n{q.bill}")
+            fees = costs(q, assessment, old, deposit)
+            if len(fees) != len(assessment["charges"]):
+                row["adjustment"] = (
+                    "원문에 전액 반환이 명시돼 모델이 비용으로 분류한 보증금을 일시 결제액에만 반영했어요."
+                )
         except ValueError as exc:
             row["reason"] = str(exc)
             continue
@@ -244,6 +291,10 @@ def rank(old, profile, now, search, review, rejected=()):
             penalty=None,
             source=f"{q.ad}\n{q.policy}\n{q.bill}",
         )
+        offer.pop("deposit", None)
+        if deposit:
+            offer["deposit"] = deposit
+            row.update(deposit=deposit, required=q.total + extra + deposit)
         verdict = compare(old, offer, profile, now, alternative=True)
         row.update(fees=fees, offer=offer, **verdict)
         if (
@@ -288,6 +339,79 @@ def run(old, profile, now, search, rejected=()):
     return report
 
 
+def saved_search(search, profile):
+    return search.model_copy(
+        update={
+            key: profile[field]
+            for key, field in (
+                ("area", "hotel_area"),
+                ("priority", "hotel_priority"),
+                ("min_rating", "hotel_min_rating"),
+                ("max_walk", "hotel_max_walk"),
+            )
+            if profile.get(field) is not None and profile[field] != ""
+        }
+    )
+
+
+def trip_matches(old, profile):
+    return (
+        (not profile.get("trip_start") or old["start"] >= profile["trip_start"])
+        and (not profile.get("trip_end") or old["end"] <= profile["trip_end"])
+        and (not profile.get("travelers") or old["guests"] == profile["travelers"])
+    )
+
+
+def comparison_preview(state):
+    """Read-only shortlist, limited to known documents and saved model results."""
+    profile = state["profile"]
+    result = []
+    for old in state["bookings"]:
+        if old["kind"] != "hotel" or not trip_matches(old, profile):
+            continue
+        latest = next(
+            (
+                h
+                for h in state["history"]
+                if h["action"] == "HOTEL_REVIEW"
+                and h.get("original") == old
+                and h.get("review")
+                and not h.get("error")
+            ),
+            None,
+        )
+        if latest:
+            search = Search.model_validate(latest["search"])
+            report = latest
+            source = "최근 검토 견적 · 현재 선호 적용"
+        elif old == seed()["bookings"][0] and state.get("clock") != "real":
+            search = example(old)
+            report = json.loads(
+                (ROOT / "evaluation/records/demo.json").read_text(encoding="utf8")
+            )
+            source = "합성 예시 · 저장된 Gemini 기록"
+        else:
+            continue
+        search = saved_search(search, profile)
+        ranked = rank(
+            old, profile, state["now"], search, report["review"], state["rejected"]
+        )
+        rows = sorted(
+            (r for r in ranked["rows"] if r["decision"] == "PROPOSE_SWITCH"),
+            key=lambda r: ranked["ranking"].index(r["quote"]["code"]),
+        )
+        result.append(
+            {
+                "bookingId": old["id"],
+                "source": source,
+                "rows": rows,
+                "total": len(ranked["rows"]),
+                "reviewId": latest["id"] if latest else None,
+            }
+        )
+    return result
+
+
 def review_hotels(state, booking_id, search, mode):
     from .pipeline import active
 
@@ -301,18 +425,58 @@ def review_hotels(state, booking_id, search, mode):
     )
     if not old or not search:
         raise ValueError("비교할 숙소와 견적을 선택하세요.")
+    if not trip_matches(old, state["profile"]):
+        raise ValueError("이 예약은 저장한 여행 일정 또는 인원과 달라요.")
+    search = saved_search(search, state["profile"])
     pending = active(state, booking_id)
     if pending and pending["status"] != "PROPOSED":
         raise ValueError("진행 중인 변경을 먼저 확인하세요.")
-    if mode == "archive":
-        if (
-            old != seed()["bookings"][0]
-            or state.get("clock") == "real"
-            or search.quotes != example(old).quotes
-        ):
+    if mode == "saved":
+        saved = next(
+            (
+                h
+                for h in state["history"]
+                if h["action"] == "HOTEL_REVIEW"
+                and h.get("original") == old
+                and h.get("review")
+                and not h.get("error")
+                and h.get("search", {}).get("quotes") == search.model_dump()["quotes"]
+            ),
+            None,
+        )
+        if not saved:
+            raise ValueError("저장된 견적을 찾지 못했어요.")
+        report = dict(saved)
+        report.update(
+            **rank(
+                old,
+                state["profile"],
+                state["now"],
+                search,
+                report["review"],
+                state["rejected"],
+            )
+        )
+    elif mode == "archive":
+        if old != seed()["bookings"][0] or state.get("clock") == "real":
+            raise ValueError("기록 재생은 도쿄 기본 예시로만 진행할 수 있어요.")
+        samples = {
+            "demo.json": example,
+            "deposit.json": deposit_example,
+            "exception.json": exception_example,
+        }
+        filename = next(
+            (
+                name
+                for name, factory in samples.items()
+                if search.quotes == factory(old).quotes
+            ),
+            None,
+        )
+        if not filename:
             raise ValueError("기록 재생은 도쿄 기본 예시로만 진행할 수 있어요.")
         report = json.loads(
-            (ROOT / "evaluation/records/demo.json").read_text(encoding="utf8")
+            (ROOT / "evaluation/records" / filename).read_text(encoding="utf8")
         )
         if report["search"]["quotes"] != search.model_dump()["quotes"]:
             raise ValueError("저장된 견적과 현재 입력이 달라요.")
@@ -345,12 +509,36 @@ def review_hotels(state, booking_id, search, mode):
     if result:
         best = next(r for r in report["rows"] if r["quote"]["code"] == result[0])
         reason = f"{best['quote']['title']} 추천 · 예상 절약 {best['gain']:,}원"
+    boundaries = []
+    for required in sorted(
+        {row["required"] for row in report["rows"] if row.get("required")}
+    ):
+        choices = []
+        for limit in (required - 1, required):
+            ranking = rank(
+                old,
+                dict(state["profile"], payment_limit=limit),
+                state["now"],
+                search,
+                report["review"],
+                state["rejected"],
+            )["ranking"]
+            choices.append(ranking[0] if ranking else None)
+        if choices[0] != choices[1]:
+            boundaries.append(
+                {"required": required, "below": choices[0], "at": choices[1]}
+            )
     entry = record(
         state,
         "HOTEL_REVIEW",
         reason,
         old,
-        engine=mode,
+        engine="archive" if mode == "saved" else mode,
+        limitChanges=boundaries,
+        reviewedLimit=report.get("context", {})
+        .get("preferences", {})
+        .get("payment_limit"),
+        appliedLimit=state["profile"].get("payment_limit"),
         trace=report["trace"],
         error=report.get("error"),
         review=report.get("review"),
@@ -422,8 +610,9 @@ def select_hotel(state, review_id):
             "gain": best["gain"],
             "fee": best["fee"],
             "reason": reason,
-            "ceiling": ceiling(old, best["fee"], state["profile"]),
+            "ceiling": ceiling(old, best["fee"], state["profile"], offer),
             "reviewId": review_id,
+            "quote": best["quote"],
             "plan": [
                 f"{offer['title']}의 위치, 객실과 모든 비용을 확인하세요.",
                 "새 예약 확정서를 받은 뒤 기존 예약의 취소 비용을 다시 확인하세요.",

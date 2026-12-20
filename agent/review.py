@@ -203,4 +203,14 @@ verify_terms 결과보다 완화된 판단을 내리지 마세요. evidence에�
         for quote in citations
     ):
         raise ValueError("원문 근거 불일치")
+    for name, item in sources.items():
+        if not any(
+            ref.strip().startswith(name + ":")
+            and ref.strip() in references
+            or quote in item["source"]
+            and quote
+            not in sources["OFFER" if name == "BOOKING" else "BOOKING"]["source"]
+            for ref, quote in zip(verdict.evidence, citations, strict=True)
+        ):
+            raise ValueError("기존 예약과 신규 특가 양쪽의 근거가 필요합니다.")
     return verdict.model_copy(update={"evidence": citations})

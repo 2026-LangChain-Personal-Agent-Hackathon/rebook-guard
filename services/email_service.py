@@ -38,7 +38,15 @@ def _strip_html(raw_html: str) -> str:
 def _extract_booking_url(text_or_html: str) -> str:
     """메일 본문/HTML에서 실제 OTA(아고다·트립닷컴·스카이스캐너·구글 트래블 등) 예약 링크를 추출합니다."""
     urls = re.findall(r"https?://[^\s\"'<>()]+", text_or_html)
-    priority_domains = ("agoda.com", "trip.com", "skyscanner", "google.com/travel", "booking.com", "expedia", "hotels.com")
+    priority_domains = (
+        "agoda.com",
+        "trip.com",
+        "skyscanner",
+        "google.com/travel",
+        "booking.com",
+        "expedia",
+        "hotels.com",
+    )
     for u in urls:
         if any(d in u.lower() for d in priority_domains):
             return u.rstrip(".,;)")
@@ -56,7 +64,9 @@ def _extract_body_and_url(msg: email.message.Message) -> tuple[str, str]:
             payload = part.get_payload(decode=True)
             if not payload:
                 continue
-            decoded = payload.decode(part.get_content_charset() or "utf-8", errors="replace")
+            decoded = payload.decode(
+                part.get_content_charset() or "utf-8", errors="replace"
+            )
             if ctype == "text/plain" and not plain_text:
                 plain_text = decoded
             elif ctype == "text/html" and not html_text:
@@ -64,7 +74,9 @@ def _extract_body_and_url(msg: email.message.Message) -> tuple[str, str]:
     else:
         payload = msg.get_payload(decode=True)
         if payload:
-            decoded = payload.decode(msg.get_content_charset() or "utf-8", errors="replace")
+            decoded = payload.decode(
+                msg.get_content_charset() or "utf-8", errors="replace"
+            )
             if msg.get_content_type() == "text/html":
                 html_text = decoded
             else:
@@ -93,7 +105,11 @@ def send_real_email(
     user = os.getenv("GMAIL_USER", "").strip()
     pw = os.getenv("GMAIL_APP_PASSWORD", "").strip()
     if not is_gmail_configured():
-        return {"sent": False, "mode": "mock_outbox", "reason": "GMAIL_USER / GMAIL_APP_PASSWORD 미설정"}
+        return {
+            "sent": False,
+            "mode": "mock_outbox",
+            "reason": "GMAIL_USER / GMAIL_APP_PASSWORD 미설정",
+        }
 
     actual_to = to_addr.strip() or user
 
@@ -115,7 +131,14 @@ def send_real_email(
     return {"sent": True, "mode": "real_gmail_smtp", "to": actual_to}
 
 
-def send_proactive_alert_email(summary: str, reasoning: str, net_gain_krw: int, booking_url: str, *, recipient: str = "") -> dict[str, Any]:
+def send_proactive_alert_email(
+    summary: str,
+    reasoning: str,
+    net_gain_krw: int,
+    booking_url: str,
+    *,
+    recipient: str = "",
+) -> dict[str, Any]:
     """갈아타기 이득(PROPOSE_SWITCH) 포착 시 PC·모바일 모두 읽기 편한 HTML 카드로 알림을 발송합니다."""
     if not is_gmail_configured():
         return {"sent": False, "mode": "mock"}
@@ -168,10 +191,17 @@ def send_proactive_alert_email(summary: str, reasoning: str, net_gain_krw: int, 
   </div>
 </body>
 </html>"""
-    return send_real_email(recipient or os.getenv("CANCEL_RECIPIENT_EMAIL","").strip() or user, subject, plain_body, html_body=html_body)
+    return send_real_email(
+        recipient or os.getenv("CANCEL_RECIPIENT_EMAIL", "").strip() or user,
+        subject,
+        plain_body,
+        html_body=html_body,
+    )
 
 
-def fetch_gmail_price_alerts(limit: int = 5) -> list[dict[str, Any]]:
+def fetch_gmail_price_alerts(
+    limit: int = 5, *, mailbox: str | None = None
+) -> list[dict[str, Any]]:
     """Gmail 받은편지함(IMAP)에서 최근 가격 알림/여행 특가 메일(HTML 포함)을 가져와 이벤트 형식으로 변환합니다."""
     if not is_gmail_configured():
         raise ValueError("GMAIL_USER와 GMAIL_APP_PASSWORD를 .env에 먼저 설정해 주세요.")
@@ -182,7 +212,9 @@ def fetch_gmail_price_alerts(limit: int = 5) -> list[dict[str, Any]]:
     alerts: list[dict[str, Any]] = []
     with imaplib.IMAP4_SSL("imap.gmail.com", timeout=25) as mail:
         mail.login(user, pw)
-        status, _ = mail.select(os.getenv("GMAIL_MAILBOX", "INBOX"), readonly=True)
+        status, _ = mail.select(
+            mailbox or os.getenv("GMAIL_MAILBOX", "INBOX"), readonly=True
+        )
         if status != "OK":
             raise RuntimeError("Gmail IMAP mailbox selection failed")
 
@@ -191,7 +223,19 @@ def fetch_gmail_price_alerts(limit: int = 5) -> list[dict[str, Any]]:
             return []
 
         msg_ids = data[0].split()[-30:]
-        keywords = ("agoda", "아고다", "trip.com", "트립닷컴", "skyscanner", "스카이스캐너", "google flights", "가격", "특가", "할인", "rebookguard")
+        keywords = (
+            "agoda",
+            "아고다",
+            "trip.com",
+            "트립닷컴",
+            "skyscanner",
+            "스카이스캐너",
+            "google flights",
+            "가격",
+            "특가",
+            "할인",
+            "rebookguard",
+        )
 
         for mid in reversed(msg_ids):
             if len(alerts) >= limit:
@@ -207,7 +251,19 @@ def fetch_gmail_price_alerts(limit: int = 5) -> list[dict[str, Any]]:
 
             if "[RebookGuard 알림]" in subject or "[예약 취소 요청]" in subject:
                 continue
-            if any(k in subject.lower() for k in ("예약 확정", "예약 확인", "booking confirmation", "e-ticket")):
+            if any(
+                k in subject.lower()
+                for k in (
+                    "예약 확정",
+                    "예약 확인",
+                    "booking confirmation",
+                    "e-ticket",
+                    "itinerary",
+                    "전자항공권",
+                    "항공권 발권",
+                    "바우처",
+                )
+            ):
                 continue
 
             combined_check = f"{subject} {sender}".lower()
@@ -239,7 +295,9 @@ def fetch_gmail_price_alerts(limit: int = 5) -> list[dict[str, Any]]:
     return alerts
 
 
-def fetch_gmail_booking_confirmations(limit: int = 5) -> list[dict[str, Any]]:
+def fetch_gmail_booking_confirmations(
+    limit: int = 5, *, mailbox: str | None = None
+) -> list[dict[str, Any]]:
     """Gmail 받은편지함(IMAP)에서 예약 확인서/확정서 메일을 가져옵니다."""
     if not is_gmail_configured():
         raise ValueError("GMAIL_USER와 GMAIL_APP_PASSWORD를 .env에 먼저 설정해 주세요.")
@@ -250,7 +308,9 @@ def fetch_gmail_booking_confirmations(limit: int = 5) -> list[dict[str, Any]]:
     confirmations: list[dict[str, Any]] = []
     with imaplib.IMAP4_SSL("imap.gmail.com", timeout=25) as mail:
         mail.login(user, pw)
-        status, _ = mail.select(os.getenv("GMAIL_MAILBOX", "INBOX"), readonly=True)
+        status, _ = mail.select(
+            mailbox or os.getenv("GMAIL_MAILBOX", "INBOX"), readonly=True
+        )
         if status != "OK":
             raise RuntimeError("Gmail IMAP mailbox selection failed")
 
@@ -259,7 +319,19 @@ def fetch_gmail_booking_confirmations(limit: int = 5) -> list[dict[str, Any]]:
             return []
 
         msg_ids = data[0].split()[-40:]
-        keywords = ("예약 확정", "예약 확인", "예약번호", "예약 번호", "booking confirmation", "itinerary", "e-ticket", "바우처")
+        keywords = (
+            "예약 확정",
+            "예약 확인",
+            "예약번호",
+            "예약 번호",
+            "booking confirmation",
+            "itinerary",
+            "e-ticket",
+            "바우처",
+            "전자항공권",
+            "항공권 발권",
+            "ticket confirmation",
+        )
 
         for mid in reversed(msg_ids):
             if len(confirmations) >= limit:

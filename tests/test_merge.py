@@ -133,9 +133,23 @@ def test_cancel_draft_is_approved_once(tmp_path, monkeypatch):
     payload["body"] = p["draft"]
     assert send(body="wrong") == 409
     assert send(to="a@example.org,b@example.org") == 422
+    assert send() == 409
     smtp.assert_not_called()
+    s = pipeline.initial()
+    p = s["proposals"][0]
+    pipeline.act(s, p["id"], "approve")
+    main.confirm_receipt(
+        s, p["id"], main.Receipt(number="TEST-NEW", total=660000, terms_checked=True)
+    )
+    pipeline.act(s, p["id"], "request")
+    main.save(s, main.read()["version"])
+    payload.update(proposal_id=p["id"], body=p["draft"])
     assert send() == 200
     assert send() == 409
+    assert [h["action"] for h in main.read()["history"][:2]] == [
+        "MAIL_SENT",
+        "MAIL_ATTEMPT",
+    ]
     smtp.sendmail.assert_called_once()
     assert smtp.sendmail.call_args.args[1] == [payload["to"]]
 

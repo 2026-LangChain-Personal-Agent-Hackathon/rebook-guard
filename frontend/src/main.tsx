@@ -50,6 +50,13 @@ import "@fontsource-variable/inter";
 import "pretendard/dist/web/variable/pretendardvariable.css";
 import "./style.css";
 import { HotelCompare, ComparisonResult } from "./HotelCompare";
+import {
+  CheckReceipt,
+  DecisionEvidence,
+  DecisionTrail,
+  Inquiry,
+  ProfileEffect,
+} from "./DecisionTools";
 import { assessProposal } from "./proposalAssessment";
 
 const client = new QueryClient();
@@ -68,7 +75,16 @@ const status = (a: string) => (
   <span className={"tag " + getMood(a)}>{labels[a] || a}</span>
 );
 type Panel = {
-  type: "compare" | "demo" | "prefs" | "add" | "log" | "detail" | "booking";
+  type:
+    | "cases"
+    | "setup"
+    | "compare"
+    | "demo"
+    | "prefs"
+    | "add"
+    | "log"
+    | "detail"
+    | "booking";
   id?: string;
   version?: number;
 };
@@ -144,6 +160,7 @@ function Dashboard() {
     );
   const open = (type: Panel["type"], id?: string) => {
     setQueue([]);
+    tell("");
     showIssue("");
     set({ type, id, version: s.version });
   };
@@ -151,22 +168,38 @@ function Dashboard() {
     if (mutation.isPending) return;
     showIssue("");
     mutation.mutate(
-      { ...cmd, version: panel?.version ?? s.version },
+      {
+        ...cmd,
+        version:
+          panel?.type === "setup" ? s.version : (panel?.version ?? s.version),
+      },
       {
         onSuccess: (data) => {
           const last = data.history[0];
           const msg =
-            cmd.action === "profile"
-              ? "여행 선호를 저장했어요."
-              : cmd.action === "add"
-                ? "예약을 등록했어요."
-                : cmd.action === "reset" || cmd.action === "clear"
-                  ? "데모를 초기화했어요."
-                  : cmd.action === "engine"
-                    ? "판단 모드를 변경했어요."
-                    : last?.id !== s.history[0]?.id
-                      ? last?.reason
-                      : "이벤트가 반영됐어요.";
+            cmd.action === "manual_gmail" &&
+            cmd.key &&
+            !data.manualGmail?.completed.includes(cmd.key)
+              ? "일부 메일 처리가 지연됐어요. 같은 단계에서 다시 시도하세요."
+              : cmd.action === "manual_reset"
+                ? "테스트 장부를 비웠어요. 예약 확인서부터 수신하세요."
+                : cmd.action === "profile"
+                  ? "여행 선호를 저장했어요."
+                  : cmd.action === "setup_plan"
+                    ? "여행 계획을 저장했어요."
+                    : cmd.action === "setup_import"
+                      ? "예약 확인서 검토를 마쳤어요."
+                      : cmd.action === "monitor_start"
+                        ? "선택한 예약의 가격 감시를 시작했어요."
+                        : cmd.action === "add"
+                          ? "예약을 등록했어요."
+                          : cmd.action === "reset" || cmd.action === "clear"
+                            ? "데모를 초기화했어요."
+                            : cmd.action === "engine"
+                              ? "판단 모드를 변경했어요."
+                              : last?.id !== s.history[0]?.id
+                                ? last?.reason
+                                : "이벤트가 반영됐어요.";
           tell(msg || "완료했어요.");
           if (close) set(null);
           else set((p) => (p ? { ...p, version: data.version } : null));
@@ -174,10 +207,25 @@ function Dashboard() {
       },
     );
   };
-  const current = s.proposals.filter(active),
+  const selectedIds = s.setup && s.setup.step >= 3 ? s.setup.selected : [];
+  const inTrip = (id: string) =>
+    !selectedIds.length || selectedIds.includes(id);
+  const tripBookings = s.bookings.filter((b) => inTrip(b.id));
+  const current = s.proposals.filter((p) => active(p) && inTrip(p.old.id)),
     saved = s.proposals
       .filter((p) => p.status === "COMPLETED")
       .reduce((sum, p) => sum + p.gain, 0);
+  const trip = tripBookings.find((b) => b.kind === "hotel") ?? tripBookings[0];
+  const nights = trip
+    ? (Date.parse(trip.end) - Date.parse(trip.start)) / 86400000
+    : 0;
+  const inquiry = s.history.find((h) => h.id === s.openInquiry);
+  const canCorrect = current.some(
+    (p) =>
+      p.status === "APPROVED" &&
+      !p.alternative &&
+      p.offer.id.startsWith("mail-"),
+  );
   const selected = s.proposals.find((p) => p.id === panel?.id);
   const booking = s.bookings.find((b) => b.id === panel?.id);
   const log = s.history.find((l) => l.id === panel?.id);
@@ -215,8 +263,14 @@ function Dashboard() {
         </div>
         <ArrowRight size={19} />
         <div>
-          <small>새 예약</small>
-          <strong>{won(p.offer.total)}</strong>
+          <small>추가비 포함</small>
+          <strong>
+            {won(
+              p.offer.total == null
+                ? null
+                : p.offer.total + (p.offer.extra ?? 0),
+            )}
+          </strong>
         </div>
         <div className="saving">
           <small>예상 절약액</small>
@@ -252,7 +306,7 @@ function Dashboard() {
   );
   const bookings = (
     <div className="bookings">
-      {s.bookings.map((b) => (
+      {(tab === 1 ? s.bookings : tripBookings).map((b) => (
         <button
           className="card booking"
           key={b.id}
@@ -347,49 +401,265 @@ function Dashboard() {
         </div>
       </header>
       <main className="wrap">
+        {tab === 0 && (
+          <section className="tripPlan card">
+            <div>
+              <span className="tripEyebrow">
+                <CalendarDays size={15} /> 내 여행 계획
+              </span>
+              <h2>{s.profile.destination || "어떤 여행을 계획하고 있나요?"}</h2>
+              <p>
+                {s.profile.trip_start && s.profile.trip_end
+                  ? period({
+                      ...trip,
+                      start: s.profile.trip_start,
+                      end: s.profile.trip_end,
+                    } as Booking)
+                  : trip
+                    ? period(trip)
+                    : "여행 일정 설정"}{" "}
+                · {s.profile.travelers ?? trip?.guests ?? "미설정"}명
+                {s.profile.hotel_area ? " · " + s.profile.hotel_area : ""}
+              </p>
+              <div className="tripChips">
+                <span>{won(s.profile.minimum)} 이상 절약</span>
+                {s.profile.payment_limit && (
+                  <span>결제 한도 {won(s.profile.payment_limit)}</span>
+                )}
+                {s.profile.breakfast && <span>조식 필수</span>}
+                {s.profile.refundable && <span>무료 취소</span>}
+                <span>
+                  {s.profile.hotel_priority === "quality"
+                    ? "높은 평점 우선"
+                    : s.profile.hotel_priority === "walk"
+                      ? "역 접근성 우선"
+                      : "절약액 우선"}
+                </span>
+              </div>
+            </div>
+            <div className="tripActions">
+              <button
+                className="primary"
+                onClick={() => open(s.monitor?.active ? "prefs" : "setup")}
+              >
+                <SlidersHorizontal size={16} />{" "}
+                {s.monitor?.active ? "여행 계획 수정" : "여행 시작 설정"}
+              </button>
+              {!s.monitor?.active && (
+                <button className="textbtn" onClick={() => open("prefs")}>
+                  여행 선호만 수정
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+        {tab === 0 && s.monitor && (
+          <section className="card monitorCard">
+            <div>
+              <span className={"tag " + (s.monitor.active ? "green" : "quiet")}>
+                {s.monitor.active ? "감시 중" : "감시 중지"}
+              </span>
+              <b>
+                {" "}
+                {s.monitor.mode === "demo"
+                  ? "심사 모의 감시"
+                  : s.monitor.mode === "test"
+                    ? "Gmail 테스트 라벨 감시"
+                    : "Gmail 가격 알림 감시"}
+              </b>
+              <p>
+                예약 {s.monitor.bookingIds.length}건 ·{" "}
+                {s.monitor.mode === "demo"
+                  ? "테스트 이벤트 직접 확인"
+                  : s.monitor.status === "retry"
+                    ? "연결 지연 · 5분 후 재시도"
+                    : s.monitor.lastAt
+                      ? "최근 확인 " + s.monitor.lastAt.slice(11, 16)
+                      : "첫 확인 대기 · 이후 5분 간격"}
+              </p>
+            </div>
+            <div className="actions">
+              {s.monitor.active ? (
+                <>
+                  <button
+                    className="secondary"
+                    onClick={() => send({ action: "monitor_check" }, false)}
+                    disabled={mutation.isPending}
+                  >
+                    지금 확인
+                  </button>
+                  <button
+                    className="textbtn"
+                    onClick={() => send({ action: "monitor_stop" }, false)}
+                    disabled={mutation.isPending}
+                  >
+                    감시 중지
+                  </button>
+                </>
+              ) : (
+                <button className="primary" onClick={() => open("setup")}>
+                  감시 다시 시작
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+        {s.manualGmail && (
+          <section className="card manualGmail">
+            <div className="sectionTitle">
+              <h2>실제 Gmail · 단계별 테스트</h2>
+              <span className="tag blue">
+                {s.engine === "live" ? "Gemini 실시간" : "연동 대기"}
+              </span>
+            </div>
+            <p>
+              각 버튼은 준비된 Gmail 라벨을 읽고 분석 결과를 현재 장부에
+              반영합니다.
+            </p>
+            <div className="manualSteps">
+              {[
+                ["1", "예약 확인서 수신", "840,000원 예약 등록"],
+                ["2", "복합 약관 분석", "숨겨진 비용 · 환불 충돌 · 금액 미정"],
+                ["3", "정상 특가 수신", "660,000원 특가 및 변경 제안"],
+                ["4", "가격 정정 수신", "먼저 3단계 제안을 승인하세요."],
+              ].map(([key, title, description], i) => {
+                const done = s.manualGmail!.completed.includes(key);
+                const ready =
+                  (i === 0 || s.manualGmail!.completed.includes(String(i))) &&
+                  (key !== "4" || canCorrect);
+                return (
+                  <button
+                    key={key}
+                    className={done ? "manualStep done" : "manualStep"}
+                    disabled={mutation.isPending || !ready || done}
+                    onClick={() => send({ action: "manual_gmail", key })}
+                  >
+                    <span>{done ? "✓ 완료" : `단계 ${key}`}</span>
+                    <b>{title}</b>
+                    <small>{description}</small>
+                  </button>
+                );
+              })}
+            </div>
+            {s.manualGmail.completed.includes("3") &&
+              !s.manualGmail.completed.includes("4") &&
+              (canCorrect ? (
+                <p>
+                  변경 계획이 승인됐어요. 지금 가격 정정 메일을 받으면 승인
+                  철회를 확인할 수 있어요.
+                </p>
+              ) : (
+                <p>
+                  정정 테스트는 3단계의 변경 계획을 승인하고 창을 닫은 뒤
+                  진행해요. 다른 숙소를 선택하거나 신규 확정까지 진행했다면
+                  처음부터 다시 테스트하세요.
+                </p>
+              ))}
+            {mutation.isPending &&
+              mutation.variables?.action === "manual_gmail" && (
+                <p role="status">
+                  Gmail 수신 및 Gemini 분석 중입니다. 잠시 기다려 주세요.
+                </p>
+              )}
+            {issue && (
+              <p role="alert" className="error">
+                {issue}
+              </p>
+            )}
+            <div
+              style={{
+                display: "flex",
+                gap: 16,
+                flexWrap: "wrap",
+                marginTop: 12,
+              }}
+            >
+              <button className="textbtn" onClick={() => nav(3)}>
+                판단 기록 확인 <ChevronRight size={15} />
+              </button>
+              <button
+                className="textbtn"
+                disabled={mutation.isPending}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "테스트 장부를 비우고 1단계부터 다시 시작할까요?",
+                    )
+                  )
+                    send({ action: "manual_reset" });
+                }}
+              >
+                처음부터 다시 테스트
+              </button>
+            </div>
+          </section>
+        )}
         {tab === 0 ? (
           <>
-            <section className="hero">
+            <section
+              className={
+                "hero " +
+                (s.profile.destination &&
+                !/도쿄|신주쿠|Tokyo/i.test(s.profile.destination)
+                  ? "hero-neutral"
+                  : "")
+              }
+            >
               <div className="intro">
                 <div className="heroLabel">
                   <span className="dot" />{" "}
-                  {s.engine === "live" ? "Deep Agents" : "로컬 데모"}
+                  {s.judge
+                    ? "심사 재현 · 합성 예약"
+                    : s.engine === "live"
+                      ? "Deep Agents"
+                      : "로컬 데모"}
                   <span className="sep" />{" "}
                   {s.now.slice(5, 10).replace("-", ".")} {s.now.slice(11, 16)}{" "}
                   기준
                 </div>
-                <h1>도쿄, 일본</h1>
-                <div className="dates">
-                  <CalendarDays />
-                  2027. 1. 15 – 1. 18
-                  <span />
-                  3박 4일 <UsersRound />
-                  2명
-                </div>
+                <h1>
+                  {s.profile.destination ||
+                    (trip
+                      ? /도쿄|신주쿠/.test(trip.title)
+                        ? "도쿄, 일본"
+                        : trip.title
+                      : "여행 예약 대기 중")}
+                </h1>
+                {trip && (
+                  <div className="dates">
+                    <CalendarDays />
+                    {trip.start} – {trip.end}
+                    <span />
+                    {nights}박 {nights + 1}일 <UsersRound />
+                    {trip.guests}명
+                  </div>
+                )}
               </div>
               <div className="summary">
                 <div>
                   <small>관리 중인 예약</small>
-                  <strong>{s.bookings.length}건</strong>
+                  <strong>{tripBookings.length}건</strong>
                 </div>
                 <div>
                   <small>예상 절약액</small>
                   <strong>
-                    {won(current.reduce((x, p) => x + p.gain, 0))}
+                    {won(
+                      current.reduce(
+                        (x, p) => x + (p.status === "ON_HOLD" ? 0 : p.gain),
+                        0,
+                      ),
+                    )}
                   </strong>
                 </div>
               </div>
             </section>
-            {s.bookings.some((b) => b.kind === "hotel") && (
-              <button className="hotelLaunch" onClick={() => open("compare")}>
-                <Hotel size={22} />
-                <span>
-                  <b>비슷한 숙소 비교</b>
-                  <small>추가 요금과 환불 약관까지 확인해요</small>
-                </span>
-                <ChevronRight />
-              </button>
-            )}
+            <HotelOpportunities state={s} open={open} />
+            <button className="caseLink" onClick={() => open("cases")}>
+              <Activity size={18} />
+              <span>실행 기록 7건 살펴보기</span>
+              <small>약관 확인부터 정정·거절·환불까지</small>
+              <ChevronRight size={16} />
+            </button>
             <div className="columns">
               <section>
                 <div className="sectionTitle">
@@ -398,9 +668,22 @@ function Dashboard() {
                   </h2>
                   {seeAll(2)}
                 </div>
+                {inquiry && (
+                  <article className="card inquiryCard">
+                    <span className="tag amber">확인 필요</span>
+                    <h3>{inquiry.title}</h3>
+                    <p>{inquiry.reason}</p>
+                    <button
+                      className="primary"
+                      onClick={() => open("log", inquiry.id)}
+                    >
+                      판매처 문의문 확인 <ChevronRight size={16} />
+                    </button>
+                  </article>
+                )}
                 {current.length ? (
                   current.map(offerCard)
-                ) : (
+                ) : inquiry ? null : (
                   <div className="card empty">
                     <ShieldCheck />
                     지금 확인할 변경 제안이 없어요.
@@ -454,10 +737,20 @@ function Dashboard() {
               bookings
             ) : tab === 2 ? (
               <>
-                {current.map(offerCard)}
-                {!current.length && (
-                  <p className="card empty">진행 중인 변경이 없어요.</p>
+                <h2>기존 예약 가격 변경</h2>
+                {current.filter((p) => !p.alternative).map(offerCard)}
+                {!current.some((p) => !p.alternative) && (
+                  <p className="card empty">
+                    진행 중인 가격 변경 제안이 없어요.
+                  </p>
                 )}
+                {current.some((p) => p.alternative) && (
+                  <>
+                    <h2 className="next">대안 숙소 변경 진행</h2>
+                    {current.filter((p) => p.alternative).map(offerCard)}
+                  </>
+                )}
+                <HotelOpportunities state={s} open={open} />
                 <h2 className="next">지난 제안</h2>
                 {s.proposals.filter((p) => !active(p)).map(offerCard)}
               </>
@@ -490,7 +783,9 @@ function Dashboard() {
           </section>
         )}
         <footer>
-          RebookGuard · 모의 예약 환경 · 실제 메일 발송은 별도 확인
+          {s.judge
+            ? "심사용 임시 장부 · 서버 종료 시 초기화"
+            : "RebookGuard · 모의 예약 환경 · 실제 메일 발송은 별도 확인"}
         </footer>
       </main>
       <Dialog.Root
@@ -515,6 +810,8 @@ function Dashboard() {
               <Dialog.Title>
                 {panel &&
                   {
+                    cases: "저장된 실행 기록",
+                    setup: "여행 시작 설정",
                     compare: "숙소 변경 전략",
                     prefs: "여행 선호 설정",
                     demo: "데모 이벤트",
@@ -529,14 +826,38 @@ function Dashboard() {
               </Dialog.Close>
             </div>
             <fieldset disabled={mutation.isPending}>
+              {panel?.type === "setup" && (
+                <Onboarding
+                  state={s}
+                  send={send}
+                  trip={trip}
+                  refresh={() => refetch()}
+                />
+              )}
+              {panel?.type === "cases" && <DecisionCases />}
               {panel?.type === "compare" && (
-                <HotelCompare state={s} send={send} />
+                <HotelCompare state={s} send={send} bookingId={panel.id} />
               )}
               {panel?.type === "detail" && selected && (
-                <Detail p={selected} send={send} />
+                <>
+                  <Detail
+                    key={selected.id}
+                    p={selected}
+                    send={send}
+                    testSession={!!s.manualGmail || !!s.judge}
+                  />
+                  {s.history.find((h) => h.id === selected.id) && (
+                    <button
+                      className="textbtn"
+                      onClick={() => open("log", selected.id)}
+                    >
+                      최초 판단과 승인 이력 보기 <ChevronRight size={14} />
+                    </button>
+                  )}
+                </>
               )}
               {panel?.type === "prefs" && (
-                <Settings profile={s.profile} send={send} />
+                <Settings profile={s.profile} send={send} trip={trip} />
               )}
               {panel?.type === "demo" && (
                 <Demo
@@ -572,7 +893,22 @@ function Dashboard() {
               {panel?.type === "booking" && booking && (
                 <BookingInfo b={booking} send={send} />
               )}
-              {panel?.type === "log" && log && <LogInfo log={log} />}
+              {panel?.type === "log" && log && (
+                <div key={log.id}>
+                  <LogInfo
+                    log={log}
+                    send={s.openInquiry === log.id ? send : undefined}
+                  />
+                  <DecisionTrail
+                    history={s.history}
+                    log={log}
+                    select={(id) => {
+                      open("log", id);
+                      document.querySelector(".modal")?.scrollTo(0, 0);
+                    }}
+                  />
+                </div>
+              )}
             </fieldset>
             {mutation.isPending && (
               <p role="status" className="busy">
@@ -587,7 +923,7 @@ function Dashboard() {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-      {notice && (
+      {notice && !panel && (
         <div role="status" className="toast">
           <CheckCircle2 size={18} />
           {notice}
@@ -669,7 +1005,15 @@ function ProposalHighlights({
   );
 }
 
-function Detail({ p, send }: { p: Proposal; send: Send }) {
+function Detail({
+  p,
+  send,
+  testSession,
+}: {
+  p: Proposal;
+  send: Send;
+  testSession: boolean;
+}) {
   const a = p.old,
     b = p.offer;
   const [copied, setCopied] = useState(false);
@@ -741,6 +1085,21 @@ function Detail({ p, send }: { p: Proposal; send: Send }) {
           기존 취소 수수료 {won(p.fee)} · 추가 비용 {won(b.extra)}
         </p>
       </div>
+      {!!b.deposit && (
+        <div className="guardbox">
+          <b>반환 보증금 {won(b.deposit)}</b>
+          <p>
+            숙박비와 별도로 승인돼요. 일시 필요 한도는{" "}
+            {won((b.total ?? 0) + (b.extra ?? 0) + b.deposit)}이에요.
+          </p>
+        </div>
+      )}
+      {stage === 1 && <CheckReceipt proposal={p} send={send} />}
+      {p.receipt && (
+        <p>
+          신규 확정서 · {p.receipt.number} · {won(p.receipt.total)}
+        </p>
+      )}
       <ProposalHighlights proposal={p} />
       <h3 className="comparison-heading">예약 조건 상세 비교</h3>
       <table>
@@ -812,10 +1171,10 @@ function Detail({ p, send }: { p: Proposal; send: Send }) {
           </b>
         </>
       )}
-      {p.draft && (
+      {p.draft && p.status !== "ON_HOLD" && (
         <details>
           <summary>취소 요청 초안</summary>
-          <p>{p.draft}</p>
+          <p className="letter">{p.draft}</p>
           <button
             className="textbtn"
             onClick={async () => {
@@ -826,11 +1185,24 @@ function Detail({ p, send }: { p: Proposal; send: Send }) {
             <Copy size={14} />
             {copied ? "복사했어요" : "초안 복사"}
           </button>
-          {p.mailAttempted && <small>발송을 시도했어요. Gmail 보낸편지함에서 결과를 확인하세요.</small>}
-          {p.status==="REQUESTED" && !p.mailAttempted && <SendDraftEmailButton proposalId={p.id}
-            subject={`[예약 취소 요청] ${p.old.title} (${p.old.id})`}
-            body={p.draft!}
-          />}
+          {p.mailAttempted && (
+            <small>
+              발송을 시도했어요. Gmail 보낸편지함에서 결과를 확인하세요.
+            </small>
+          )}
+          {p.status === "REQUESTED" && (!p.receipt || testSession) && (
+            <small>모의 확정 및 테스트 장부에서는 초안 복사만 지원해요.</small>
+          )}
+          {p.status === "REQUESTED" &&
+            !!p.receipt &&
+            !testSession &&
+            !p.mailAttempted && (
+              <SendDraftEmailButton
+                proposalId={p.id}
+                subject={`[예약 취소 요청] ${p.old.title} (${p.old.id})`}
+                body={p.draft!}
+              />
+            )}
         </details>
       )}
       {active(p) && stage >= 0 && (
@@ -902,10 +1274,556 @@ function Detail({ p, send }: { p: Proposal; send: Send }) {
   );
 }
 
-function Settings({ profile, send }: { profile: Profile; send: Send }) {
+function Onboarding({
+  state,
+  send,
+  trip,
+  refresh,
+}: {
+  state: State;
+  send: Send;
+  trip?: Booking;
+  refresh: () => void;
+}) {
+  const setup = state.setup ?? {
+    step: 1,
+    candidates: [],
+    selected: [],
+    errors: [],
+  };
+  const [chosen, setChosen] = useState<string[]>(setup.selected);
+  const [manual, setManual] = useState(false);
+  const [editing, setEditing] = useState<Booking>();
+  const [connectError, setConnectError] = useState("");
+  const [connecting, setConnecting] = useState(false);
+  const candidateSignature = JSON.stringify(setup.candidates);
+  useEffect(() => {
+    setManual(false);
+    setEditing(undefined);
+  }, [candidateSignature]);
+  const currentStep = Math.min(4, setup.step);
+  const selected = state.bookings.filter((b) => setup.selected.includes(b.id));
+  const isSample = (b: Booking) =>
+    ["AGD-2026-88412", "TRP-2026-55190"].includes(b.id);
+  const rows = [...state.bookings, ...setup.candidates].filter(
+    (b) => state.judge || !isSample(b),
+  );
+  const toggle = (id: string) =>
+    setChosen((previous) =>
+      previous.includes(id)
+        ? previous.filter((x) => x !== id)
+        : [...previous, id],
+    );
+  return (
+    <section className="onboarding">
+      <ol className="setupSteps">
+        {["여행 계획", "예약 가져오기", "감시 설정", "완료"].map((name, i) => (
+          <li
+            key={name}
+            className={
+              currentStep === i + 1
+                ? "current"
+                : currentStep > i + 1
+                  ? "done"
+                  : ""
+            }
+          >
+            <span>{currentStep > i + 1 ? "✓" : i + 1}</span>
+            {name}
+          </li>
+        ))}
+      </ol>
+      {currentStep === 1 && (
+        <Settings profile={state.profile} trip={trip} send={send} onboarding />
+      )}
+      {currentStep === 2 && (
+        <>
+          <h2>이미 예매한 예약을 가져오세요</h2>
+          <p>
+            Gmail에서 최근 예약 확인서를 읽고 Gemini가 숙소명, 일정, 인원,
+            금액과 취소 조건을 추출합니다. 확인한 예약만 장부에 등록돼요.
+          </p>
+          <div className="setupOptions">
+            <button
+              className="primary"
+              disabled={state.judge || !state.gmailAvailable}
+              onClick={() => {
+                setManual(false);
+                send({ action: "setup_import" }, false);
+              }}
+            >
+              <Copy size={17} /> Gmail 예약 가져오기
+            </button>
+            <button
+              className="secondary"
+              onClick={() => {
+                setEditing(undefined);
+                setManual(!manual);
+              }}
+            >
+              <Plus size={17} /> 직접 등록
+            </button>
+          </div>
+          {state.judge ? (
+            <p className="soft">
+              심사 모드에서는 외부 Gmail을 호출하지 않아요. 준비된 예시 예약을
+              선택하거나 직접 입력하세요.
+            </p>
+          ) : (
+            !state.gmailAvailable && (
+              <details className="guardbox">
+                <summary>Gmail · Gemini 연결 설정</summary>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setConnecting(true);
+                    setConnectError("");
+                    const fd = new FormData(e.currentTarget);
+                    try {
+                      const response = await fetch("/api/env-config", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(Object.fromEntries(fd)),
+                      });
+                      if (!response.ok) throw Error();
+                      refresh();
+                    } catch {
+                      setConnectError("연결 정보를 저장하지 못했어요.");
+                    } finally {
+                      setConnecting(false);
+                    }
+                  }}
+                >
+                  <label>
+                    Gmail 주소
+                    <input name="gmail_user" type="email" autoComplete="off" />
+                  </label>
+                  <label>
+                    Gmail 앱 비밀번호
+                    <input
+                      name="gmail_app_password"
+                      type="password"
+                      autoComplete="off"
+                    />
+                  </label>
+                  <label>
+                    Gemini API 키
+                    <input
+                      name="google_api_key"
+                      type="password"
+                      autoComplete="off"
+                    />
+                  </label>
+                  <button className="secondary" disabled={connecting}>
+                    연결 정보 저장
+                  </button>
+                  {connectError && <p role="alert">{connectError}</p>}
+                </form>
+              </details>
+            )
+          )}
+          {setup.scanned !== undefined && (
+            <p role="status">
+              최근 확인서 {setup.scanned}통 확인 · {setup.candidates.length}건
+              확인 대기
+              {setup.failed
+                ? " · " + setup.failed + "통 정보 부족 또는 분석 지연"
+                : ""}
+            </p>
+          )}
+          {manual && (
+            <div className="guardbox">
+              <Add
+                key={editing?.id ?? "new"}
+                send={(cmd) => {
+                  send(cmd, false);
+                }}
+                profile={state.profile}
+                initial={editing}
+                staged
+              />
+            </div>
+          )}
+          {setup.errors?.includes("GoogleRateLimitError") && (
+            <p role="alert">
+              Gemini 호출 한도에 도달했어요. 잠시 후 다시 가져오거나 직접 등록할
+              수 있어요.
+            </p>
+          )}
+          <h3>등록할 예약 확인</h3>
+          {!rows.length && (
+            <p className="empty">
+              가져온 예약이 없습니다. Gmail에서 불러오거나 직접 등록하세요.
+            </p>
+          )}
+          {rows.map((b) => {
+            const pending = setup.candidates.some((q) => q.id === b.id);
+            return (
+              <article className="setupBooking" key={b.id}>
+                <label className="setupCheck">
+                  <input
+                    type="checkbox"
+                    aria-label={b.title + " 선택"}
+                    checked={chosen.includes(b.id)}
+                    onChange={() => toggle(b.id)}
+                  />
+                  <span>
+                    {b.kind === "hotel" ? (
+                      <Hotel size={18} />
+                    ) : (
+                      <Plane size={18} />
+                    )}
+                  </span>
+                  <div>
+                    <b>{b.title}</b>
+                    <small>
+                      {b.platform} · {b.id} · {period(b)} · {b.guests}명
+                    </small>
+                    <small>
+                      {isSample(b)
+                        ? "합성 예시"
+                        : pending
+                          ? "확인 대기"
+                          : "기존 등록"}
+                    </small>
+                  </div>
+                  <strong>{won(b.total)}</strong>
+                </label>
+                <details>
+                  <summary>예약 조건과 원문 확인</summary>
+                  <p>
+                    {b.room} · 세금{" "}
+                    {b.taxes === true
+                      ? "포함"
+                      : b.taxes === false
+                        ? "미포함"
+                        : "미확인"}{" "}
+                    · 추가 비용 {won(b.extra)}
+                  </p>
+                  <p>
+                    무료 취소 기한 {b.until ?? "미확인"} · 이후 수수료{" "}
+                    {won(b.penalty)}
+                  </p>
+                  <p className="letter">{b.source}</p>
+                </details>
+                {pending && (
+                  <button
+                    className="textbtn"
+                    onClick={() => {
+                      setEditing(b);
+                      setManual(true);
+                    }}
+                  >
+                    추출 정보 수정
+                  </button>
+                )}
+              </article>
+            );
+          })}
+          <div className="actions">
+            <button
+              className="secondary"
+              onClick={() => send({ action: "setup_back" }, false)}
+            >
+              이전
+            </button>
+            <button
+              className="primary"
+              disabled={!chosen.some((id) => rows.some((b) => b.id === id))}
+              onClick={() =>
+                send(
+                  {
+                    action: "setup_confirm",
+                    selected: chosen.filter((id) =>
+                      rows.some((b) => b.id === id),
+                    ),
+                  },
+                  false,
+                )
+              }
+            >
+              선택한 예약 확인 · 다음
+            </button>
+          </div>
+        </>
+      )}
+      {currentStep === 3 && (
+        <>
+          <h2>가격 감시를 시작하세요</h2>
+          <p>
+            {state.judge
+              ? "심사용 모의 모드에서 예시 가격 변동을 재현합니다."
+              : state.manualGmail
+                ? "테스트 전용 Gmail 라벨에서 가격 알림을 읽고 Gemini로 확인합니다."
+                : "서버가 실행되는 동안 5분마다 Gmail 가격 알림을 읽고, 선택한 예약에 적용 가능한 특가인지 검토합니다."}
+          </p>
+          {selected.map((b) => (
+            <div className="setupBooking pair" key={b.id}>
+              <b>{b.title}</b>
+              <span>{won(b.total)}</span>
+            </div>
+          ))}
+          <div className="guardbox">
+            <b>감시 조건</b>
+            <p>
+              최소 {won(state.profile.minimum)} 절약 ·{" "}
+              {state.profile.breakfast ? "조식 필수" : "조식 자유"} ·{" "}
+              {state.profile.payment_limit
+                ? won(state.profile.payment_limit) + " 결제 한도"
+                : "결제 한도 미설정"}
+            </p>
+            <small>
+              기존 무료 취소 조건을 확인하고 사용자 승인 이후에만 변경 절차를
+              진행합니다. OTA 실시간 가격 검색은 제공하지 않아요.
+            </small>
+          </div>
+          {!state.judge && !state.gmailAvailable && (
+            <p role="alert">
+              Gmail과 Gemini 연결을 완료하려면 이전 단계에서 연결 정보를
+              저장하세요.
+            </p>
+          )}
+          <div className="actions">
+            <button
+              className="secondary"
+              onClick={() => send({ action: "setup_back" }, false)}
+            >
+              이전
+            </button>
+            <button
+              className="primary"
+              disabled={
+                !selected.length || (!state.judge && !state.gmailAvailable)
+              }
+              onClick={() => send({ action: "monitor_start" }, false)}
+            >
+              <Activity size={17} />{" "}
+              {state.judge ? "모의 감시 시작" : "가격 감시 시작"}
+            </button>
+          </div>
+        </>
+      )}
+      {currentStep === 4 && (
+        <div className="setupComplete">
+          <CheckCircle2 size={44} />
+          <h2>여행 예약 감시 준비 완료</h2>
+          <p>
+            {selected.length}건의 예약을{" "}
+            {state.monitor?.mode === "demo" ? "모의 감시" : "실제 Gmail 감시"}
+            합니다.
+          </p>
+          <button
+            className="secondary"
+            onClick={() => send({ action: "monitor_check" }, false)}
+          >
+            지금 가격 확인
+          </button>
+          <Dialog.Close className="primary">대시보드로 이동</Dialog.Close>
+        </div>
+      )}
+    </section>
+  );
+}
+function HotelOpportunities({
+  state,
+  open,
+}: {
+  state: State;
+  open: (type: Panel["type"], id?: string) => void;
+}) {
+  const selectedIds =
+    state.setup && state.setup.step >= 3 ? state.setup.selected : [];
+  const hotels = state.bookings.filter(
+    (b) =>
+      b.kind === "hotel" && (!selectedIds.length || selectedIds.includes(b.id)),
+  );
+  if (!hotels.length) return null;
+  return (
+    <section className="hotelOpportunities">
+      <div className="sectionTitle">
+        <h2>비슷한 숙소 추천</h2>
+        <span className="tag blue">저장한 여행 조건 적용</span>
+      </div>
+      {hotels.map((booking) => {
+        const comparison = state.hotelRecommendations?.find(
+          (item) => item.bookingId === booking.id,
+        );
+        const suggestions =
+          comparison?.rows.filter((row) => row.quote.title !== booking.title) ??
+          [];
+        return (
+          <article className="card hotelOpportunity" key={booking.id}>
+            <div className="pair">
+              <b>{booking.title}</b>
+              <small>
+                {comparison?.source || "실제 견적을 추가하면 비교할 수 있어요"}
+              </small>
+            </div>
+            {suggestions.slice(0, 3).map((row, i) => (
+              <div className="hotelCandidate" key={row.quote.code}>
+                <span className="candidateIcon">
+                  <Hotel size={23} />
+                </span>
+                <div>
+                  <small>
+                    {i === 0 ? "우선 추천" : "대안 " + (i + 1)} · 평점{" "}
+                    {row.quote.rating} · 역 도보 {row.quote.walk}분
+                  </small>
+                  <b>{row.quote.title}</b>
+                </div>
+                <strong>{won(row.gain)} 절약</strong>
+              </div>
+            ))}
+            {comparison && !suggestions.length && (
+              <p>현재 여행 조건에 맞는 대안이 없어요.</p>
+            )}
+            <button
+              className="secondary"
+              onClick={() => open("compare", booking.id)}
+            >
+              비슷한 숙소 비교 <ChevronRight size={16} />
+            </button>
+          </article>
+        );
+      })}
+    </section>
+  );
+}
+function Settings({
+  profile,
+  send,
+  trip,
+  onboarding = false,
+}: {
+  profile: Profile;
+  send: Send;
+  trip?: Booking;
+  onboarding?: boolean;
+}) {
   const [p, update] = useState(profile);
   return (
     <>
+      <section className="tripInputs guardbox">
+        <h3>여행 기본 정보</h3>
+        <p>등록한 여행에 맞는 예약과 숙소를 검토할 때 계속 사용해요.</p>
+        <label>
+          여행지
+          <input
+            value={p.destination ?? ""}
+            placeholder="예: 일본 도쿄"
+            onChange={(e) => update({ ...p, destination: e.target.value })}
+          />
+        </label>
+        {trip && !p.trip_start && !p.trip_end && (
+          <button
+            id="tripDateHint"
+            type="button"
+            className="textbtn"
+            onClick={() =>
+              update({
+                ...p,
+                trip_start: trip.start,
+                trip_end: trip.end,
+                travelers: trip.guests,
+              })
+            }
+          >
+            기존 예약 일정·인원 불러오기
+          </button>
+        )}
+        <div className="tripGrid">
+          <label>
+            출발일
+            <input
+              type="date"
+              value={p.trip_start ?? ""}
+              aria-describedby="tripDateHint"
+              onChange={(e) =>
+                update({ ...p, trip_start: e.target.value || null })
+              }
+            />
+          </label>
+          <label>
+            종료일
+            <input
+              type="date"
+              value={p.trip_end ?? ""}
+              onChange={(e) =>
+                update({ ...p, trip_end: e.target.value || null })
+              }
+            />
+          </label>
+        </div>
+        <label>
+          여행 인원
+          <input
+            type="number"
+            min={1}
+            max={30}
+            value={p.travelers ?? ""}
+            placeholder={String(trip?.guests ?? 2)}
+            onChange={(e) =>
+              update({
+                ...p,
+                travelers: e.target.value ? Number(e.target.value) : null,
+              })
+            }
+          />
+        </label>
+        <h3>숙소 선택 조건</h3>
+        <label>
+          희망 숙박 지역
+          <input
+            value={p.hotel_area ?? ""}
+            placeholder="예: 신주쿠"
+            onChange={(e) => update({ ...p, hotel_area: e.target.value })}
+          />
+        </label>
+        <label>
+          우선순위
+          <select
+            aria-label="우선순위"
+            value={p.hotel_priority ?? "price"}
+            onChange={(e) =>
+              update({
+                ...p,
+                hotel_priority: e.target.value as Profile["hotel_priority"],
+              })
+            }
+          >
+            <option value="price">절약 금액</option>
+            <option value="quality">높은 평점</option>
+            <option value="walk">역 접근성</option>
+          </select>
+        </label>
+        <div className="tripGrid">
+          <label>
+            최소 평점
+            <input
+              type="number"
+              step=".1"
+              min={0}
+              max={10}
+              value={p.hotel_min_rating ?? 8}
+              onChange={(e) =>
+                update({ ...p, hotel_min_rating: Number(e.target.value) })
+              }
+            />
+          </label>
+          <label>
+            역 최대 도보(분)
+            <input
+              type="number"
+              min={0}
+              max={180}
+              value={p.hotel_max_walk ?? 12}
+              onChange={(e) =>
+                update({ ...p, hotel_max_walk: Number(e.target.value) })
+              }
+            />
+          </label>
+        </div>
+      </section>
       <div className="pair">
         <b>최소 절약 금액</b>
         <strong>{won(p.minimum)}</strong>
@@ -969,10 +1887,11 @@ function Settings({ profile, send }: { profile: Profile; send: Send }) {
           />
         </label>
         <small>
-          기존 예약이 환불되기 전 새로 쓸 수 있는 금액이에요. 추가 비용 포함
-          한도를 넘으면 보류합니다.
+          기존 예약이 환불되기 전 새로 쓸 수 있는 금액이에요. 추가 비용과 반환
+          보증금 포함 한도를 넘으면 보류합니다.
         </small>
       </section>
+      <ProfileEffect profile={p} original={profile} />
       <p>
         동일한 숙소와 객실을 비교해요. 저장하면 최근 특가와 진행 중인 제안을
         다시 확인합니다.
@@ -980,9 +1899,22 @@ function Settings({ profile, send }: { profile: Profile; send: Send }) {
       <div className="actions">
         <button
           className="primary"
-          onClick={() => send({ action: "profile", profile: p })}
+          onClick={() =>
+            send(
+              {
+                action: onboarding ? "setup_plan" : "profile",
+                profile: {
+                  ...p,
+                  hotel_priority: p.hotel_priority ?? "price",
+                  hotel_min_rating: p.hotel_min_rating ?? 8,
+                  hotel_max_walk: p.hotel_max_walk ?? 12,
+                },
+              },
+              !onboarding,
+            )
+          }
         >
-          선호 저장
+          {onboarding ? "다음 · 예약 가져오기" : "선호 저장"}
         </button>
       </div>
     </>
@@ -1104,52 +2036,65 @@ function Demo({ s, send, start }: { s: State; send: Send; start: () => void }) {
         기록에서 확인하세요.
       </p>
       <Archive />
-      <button className="primary w-full mb-4" onClick={start}>
-        <Play size={15} /> 6개 이벤트 자동 재생
-      </button>
-      <div className="demoGrid">
-        {scenarios.map(([key, title, sub]) => (
-          <button key={key} onClick={() => send({ action: "replay", key })}>
-            <b>{title}</b>
-            <p>{sub}</p>
+      {s.manualGmail ? (
+        <p>
+          이 장부는 Gmail 테스트 전용입니다. 단계별 수신은 대시보드에서
+          진행하세요.
+        </p>
+      ) : (
+        <>
+          <button className="primary w-full mb-4" onClick={start}>
+            <Play size={15} /> 6개 이벤트 자동 재생
           </button>
-        ))}
-      </div>
-      <button
-        className="textbtn"
-        disabled={!s.liveAvailable}
-        onClick={() =>
-          send(
-            { action: "engine", key: s.engine === "live" ? "local" : "live" },
-            false,
-          )
-        }
-      >
-        {s.liveAvailable
-          ? s.engine === "live"
-            ? "로컬 규칙으로 전환"
-            : "Gemini 검토 활성화 (이후 입력 전송)"
-          : "Gemini 연결에 GOOGLE_API_KEY가 필요해요"}
-      </button>
-      <CloudWatchButton />
-      <div className="actions">
-        {[
-          ["clear", "빈 이력으로 시작"],
-          ["reset", "첫 화면 복원"],
-        ].map(([action, text]) => (
-          <button
-            className="secondary"
-            key={action}
-            onClick={() => {
-              if (confirm("등록한 예약과 진행 상태를 초기화할까요?"))
-                send({ action });
-            }}
-          >
-            <RotateCcw size={15} />
-            {text}
-          </button>
-        ))}
-      </div>
+          <div className="demoGrid">
+            {scenarios.map(([key, title, sub]) => (
+              <button key={key} onClick={() => send({ action: "replay", key })}>
+                <b>{title}</b>
+                <p>{sub}</p>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {!s.judge && (
+        <button
+          className="textbtn"
+          disabled={!s.liveAvailable}
+          onClick={() =>
+            send(
+              { action: "engine", key: s.engine === "live" ? "local" : "live" },
+              false,
+            )
+          }
+        >
+          {s.liveAvailable
+            ? s.engine === "live"
+              ? "로컬 규칙으로 전환"
+              : "Gemini 검토 활성화 (이후 입력 전송)"
+            : "Gemini 연결에 GOOGLE_API_KEY가 필요해요"}
+        </button>
+      )}
+      {!s.judge && <CloudWatchButton />}
+      {!s.manualGmail && (
+        <div className="actions">
+          {[
+            ["clear", "빈 이력으로 시작"],
+            ["reset", "첫 화면 복원"],
+          ].map(([action, text]) => (
+            <button
+              className="secondary"
+              key={action}
+              onClick={() => {
+                if (confirm("등록한 예약과 진행 상태를 초기화할까요?"))
+                  send({ action });
+              }}
+            >
+              <RotateCcw size={15} />
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
     </>
   );
 }
@@ -1256,7 +2201,7 @@ function OfferForm({ b, send }: { b: Booking; send: Send }) {
     </details>
   );
 }
-function LogInfo({ log: l }: { log: Log }) {
+function LogInfo({ log: l, send }: { log: Log; send?: Send }) {
   return (
     <>
       {status(l.action)}
@@ -1272,6 +2217,8 @@ function LogInfo({ log: l }: { log: Log }) {
               : "상태 처리"}
       </p>
       <div className="soft">{l.reason}</div>
+      <Inquiry log={l} send={send} />
+      <DecisionEvidence log={l} />
       {l.terms?.map((item, i) => (
         <div key={i} className="guardbox">
           <b>약관 확인 근거</b>
@@ -1317,92 +2264,298 @@ function LogInfo({ log: l }: { log: Log }) {
   );
 }
 
-function Add({ send }: { send: Send }) {
+function DecisionCases() {
+  type Bundle = {
+    model: string;
+    capturedAt: string;
+    cases: { name: string; timeline: Log[] }[];
+  };
+  const { data, error } = useQuery<Bundle>({
+    queryKey: ["decisions"],
+    queryFn: async () => {
+      const response = await fetch("/decisions.json");
+      if (!response.ok) throw Error();
+      return response.json();
+    },
+  });
+  const [index, choose] = useState(1);
+  const [step, jump] = useState<number | null>(null);
+  if (!data)
+    return (
+      <p>{error ? "실행 기록을 읽지 못했어요." : "실행 기록을 불러오는 중…"}</p>
+    );
+  const run = data.cases[index];
+  const pos = step ?? run.timeline.length - 1;
+  const item = run.timeline[pos];
+  return (
+    <div className="caseView">
+      <p>
+        합성 예약으로 실행한 {data.model}와 서버의 판단 기록입니다. 앞의 여섯
+        경로는 같은 견적에서 시작해요. 결제와 환불은 모의 처리했어요.
+      </p>
+      <div className="caseList">
+        {data.cases.map((scenario, i) => (
+          <button
+            key={scenario.name}
+            aria-pressed={index === i}
+            onClick={() => {
+              choose(i);
+              jump(null);
+            }}
+          >
+            {scenario.name}
+          </button>
+        ))}
+      </div>
+      <div className="casePath" aria-label="사례 처리 순서">
+        {run.timeline.map((event, i) => (
+          <button
+            key={event.id}
+            aria-pressed={pos === i}
+            onClick={() => jump(i)}
+          >
+            <span>{i + 1}</span>
+            {labels[event.action] ?? event.action}
+          </button>
+        ))}
+      </div>
+      <LogInfo key={item.id} log={item} />
+      <a
+        className="textbtn"
+        download="rebook-decisions.json"
+        href="/decisions.json"
+      >
+        전체 실행 기록 내려받기
+      </a>
+    </div>
+  );
+}
+
+function Add({
+  send,
+  profile,
+  initial,
+  staged = false,
+}: {
+  send: Send;
+  profile?: Profile;
+  initial?: Booking;
+  staged?: boolean;
+}) {
+  const [kind, setKind] = useState<Booking["kind"]>(initial?.kind ?? "hotel");
+  const fallbackStart = staged ? (profile?.trip_start ?? "") : "2027-01-15";
+  const fallbackEnd = staged ? (profile?.trip_end ?? "") : "2027-01-18";
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
         const get = (k: string) => String(data.get(k) || "").trim();
-        send({
-          action: "add",
-          booking: {
-            id: get("id"),
-            title: get("title"),
-            kind: "hotel",
-            platform: get("platform"),
-            room: get("room"),
-            start: get("start"),
-            end: get("end"),
-            guests: +get("guests"),
-            total: +get("total"),
-            until: get("until") + ":00+09:00",
-            penalty: +get("fee"),
-            taxes: true,
-            breakfast: data.has("meal"),
-            direct: null,
-            extra: 0,
-            source:
-              "직접 입력 · " +
-              get("title") +
-              " · " +
-              get("room") +
-              " · " +
-              get("total") +
-              "원",
+        const amount = (k: string) => (get(k) === "" ? null : Number(get(k)));
+        const flag = (k: string) => (get(k) === "" ? null : get(k) === "yes");
+        send(
+          {
+            action: staged ? "setup_manual" : "add",
+            key: initial?.id,
+            booking: {
+              id: get("id"),
+              kind,
+              title: get("title"),
+              platform: get("platform"),
+              room: get("room"),
+              start: get("start"),
+              end: get("end"),
+              guests: Number(get("guests")),
+              total: Number(get("total")),
+              until: get("until") ? get("until") + ":00+09:00" : null,
+              penalty: amount("fee"),
+              taxes: staged ? flag("taxes") : true,
+              breakfast:
+                kind === "hotel"
+                  ? staged
+                    ? flag("breakfast")
+                    : data.has("meal")
+                  : null,
+              direct: kind === "flight" ? flag("direct") : null,
+              extra: staged ? amount("extra") : 0,
+              source: initial?.source
+                ? initial.source + "\\n사용자가 예약 정보를 직접 검토했습니다."
+                : "직접 입력 · " +
+                  get("title") +
+                  " · " +
+                  get("room") +
+                  " · " +
+                  get("total") +
+                  "원",
+            },
           },
-        });
+          !staged,
+        );
       }}
     >
-      <p>도쿄 여행에 추가할 숙소를 입력하세요. 데모 초기화 시 삭제돼요.</p>
+      <p>
+        예약 확인서나 항공권에 적힌 정보를 입력하세요. 금액은 전체 인원
+        기준입니다.
+      </p>
+      <label>
+        예약 유형
+        <select
+          aria-label="예약 유형"
+          value={kind}
+          onChange={(e) => setKind(e.target.value as Booking["kind"])}
+        >
+          <option value="hotel">숙소</option>
+          <option value="flight">항공권</option>
+        </select>
+      </label>
       <div className="fields">
         {[
-          ["title", "숙소명"],
-          ["id", "예약 번호"],
-          ["platform", "예약처"],
-          ["room", "객실명"],
-          ["start", "체크인", "date", "2027-01-15"],
-          ["end", "체크아웃", "date", "2027-01-18"],
-          ["guests", "인원", "number", "2"],
-          ["total", "세금 포함 총액 (원)", "number"],
+          [
+            "title",
+            kind === "hotel" ? "숙소명" : "출발지 ↔ 도착지",
+            "text",
+            initial?.title,
+          ],
+          ["id", "예약 번호", "text", initial?.id],
+          ["platform", "예약처", "text", initial?.platform],
+          [
+            "room",
+            kind === "hotel" ? "객실명" : "좌석 등급 · 편도/왕복",
+            "text",
+            initial?.room,
+          ],
+          [
+            "start",
+            kind === "hotel" ? "체크인" : "출발일",
+            "date",
+            initial?.start ?? fallbackStart,
+          ],
+          [
+            "end",
+            kind === "hotel" ? "체크아웃" : "귀국일 또는 편도 출발일",
+            "date",
+            initial?.end ?? fallbackEnd,
+          ],
+          [
+            "guests",
+            "인원",
+            "number",
+            initial?.guests ?? profile?.travelers ?? 2,
+          ],
+          ["total", "예약 총액 (원)", "number", initial?.total ?? ""],
           [
             "until",
-            "무료 취소 종료 (도쿄)",
+            "무료 취소 종료 (한국 시간)",
             "datetime-local",
-            "2027-01-12T23:59",
+            (initial?.until
+              ? new Date(Date.parse(initial.until) + 9 * 3600000)
+                  .toISOString()
+                  .slice(0, 16)
+              : undefined) ?? (staged ? "" : "2027-01-12T23:59"),
           ],
-          ["fee", "종료 후 취소 수수료 (원)", "number", "0"],
-        ].map(([k, l, t, d]) => (
-          <label key={k}>
-            {l}
+          [
+            "fee",
+            "종료 후 취소 수수료 (원)",
+            "number",
+            initial?.penalty ?? (staged ? "" : 0),
+          ],
+        ].map(([key, label, type, value]) => (
+          <label key={key}>
+            {label}
             <input
-              name={k}
-              type={t || "text"}
-              defaultValue={d}
-              required
-              min={t === "number" ? (k === "fee" ? 0 : 1) : undefined}
+              name={String(key)}
+              type={String(type)}
+              defaultValue={value ?? ""}
+              required={!["until", "fee"].includes(String(key))}
+              min={type === "number" ? (key === "fee" ? 0 : 1) : undefined}
             />
           </label>
         ))}
+        {staged && (
+          <>
+            <label>
+              세금 포함 여부
+              <select
+                name="taxes"
+                defaultValue={
+                  initial?.taxes == null ? "" : initial.taxes ? "yes" : "no"
+                }
+              >
+                <option value="">미확인</option>
+                <option value="yes">포함</option>
+                <option value="no">미포함</option>
+              </select>
+            </label>
+            <label>
+              필수 추가 비용 (원)
+              <input
+                name="extra"
+                type="number"
+                min={0}
+                defaultValue={initial?.extra ?? ""}
+              />
+            </label>
+          </>
+        )}
+        {kind === "hotel" ? (
+          staged ? (
+            <label>
+              조식 포함
+              <select
+                name="breakfast"
+                defaultValue={
+                  initial?.breakfast == null
+                    ? ""
+                    : initial.breakfast
+                      ? "yes"
+                      : "no"
+                }
+              >
+                <option value="">미확인</option>
+                <option value="yes">포함</option>
+                <option value="no">미포함</option>
+              </select>
+            </label>
+          ) : (
+            <label>
+              <input name="meal" type="checkbox" /> 조식 포함
+            </label>
+          )
+        ) : (
+          <label>
+            직항 여부
+            <select
+              name="direct"
+              defaultValue={
+                initial?.direct == null ? "" : initial.direct ? "yes" : "no"
+              }
+            >
+              <option value="">미확인</option>
+              <option value="yes">직항</option>
+              <option value="no">경유</option>
+            </select>
+          </label>
+        )}
       </div>
-      <label>
-        <input name="meal" type="checkbox" /> 조식 포함
-      </label>
       <div className="actions">
-        <button className="primary">예약 등록</button>
+        <button className="primary">
+          {staged ? "예약 확인 목록에 추가" : "예약 등록"}
+        </button>
       </div>
     </form>
   );
 }
 function CloudWatchButton() {
   const [cloudError, setCloudError] = useState(false);
-  const [cw, setCw] = useState<{ configured: boolean; active: boolean } | null>(null);
+  const [cw, setCw] = useState<{ configured: boolean; active: boolean } | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     fetch("/api/cloud-watch")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d ? setCw(d) : setCloudError(true))
+      .then((d) => (d ? setCw(d) : setCloudError(true)))
       .catch(() => setCloudError(true));
   }, []);
 
@@ -1432,22 +2585,29 @@ function CloudWatchButton() {
         disabled={cloudError || !cw?.configured || busy}
         onClick={toggle}
       >
-        {cloudError ? "클라우드 상태 확인 실패 · 새로고침 후 다시 시도" : !cw
-          ? "☁️ 24시간 클라우드 감시 상태 확인 중..."
-          : !cw.configured
-            ? "☁️ 24시간 클라우드 감시 (GITHUB_TOKEN 필요)"
-            : cw.active
-              ? "☁️ 24시간 클라우드 감시: 켜짐 (클릭하여 끄기)"
-              : "☁️ 24시간 클라우드 감시: 꺼짐 (클릭하여 켜기)"}
+        {cloudError
+          ? "클라우드 상태 확인 실패 · 새로고침 후 다시 시도"
+          : !cw
+            ? "☁️ 24시간 클라우드 감시 상태 확인 중..."
+            : !cw.configured
+              ? "☁️ 24시간 클라우드 감시 (GITHUB_TOKEN 필요)"
+              : cw.active
+                ? "☁️ 24시간 클라우드 감시: 켜짐 (클릭하여 끄기)"
+                : "☁️ 24시간 클라우드 감시: 꺼짐 (클릭하여 켜기)"}
       </button>
-      <small>매시간 실행 · 원격 저장소에 인증 정보와 REBOOK_STATE_KEY가 필요합니다. 로컬 장부와 별도로 동작합니다.</small>
+      <small>
+        매시간 실행 · 원격 저장소에 인증 정보와 REBOOK_STATE_KEY가 필요합니다.
+        로컬 장부와 별도로 동작합니다.
+      </small>
       <EmailRegisterPanel />
     </>
   );
 }
 
 function EmailRegisterPanel() {
-  const [addr, setAddr] = useState(() => localStorage.getItem("rg_notify_email") || "");
+  const [addr, setAddr] = useState(
+    () => localStorage.getItem("rg_notify_email") || "",
+  );
   const [status, setStatus] = useState("");
   const [sending, setSending] = useState(false);
 
@@ -1473,7 +2633,11 @@ function EmailRegisterPanel() {
         }),
       });
       const data = await res.json();
-      setStatus(res.ok ? `✅ 발송 완료 (${data.to || addr})` : `❌ ${data.detail || "발송 실패"}`);
+      setStatus(
+        res.ok
+          ? `✅ 발송 완료 (${data.to || addr})`
+          : `❌ ${data.detail || "발송 실패"}`,
+      );
     } catch {
       setStatus("❌ 메일 발송 요청 실패");
     } finally {
@@ -1516,10 +2680,31 @@ function EmailRegisterPanel() {
   };
 
   return (
-    <div style={{ marginTop: 10, padding: 10, border: "1px solid #e5e7eb", borderRadius: 10 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-        <span style={{ fontSize: 12, fontWeight: 600 }}>✉️ 테스트 알림 수신 주소</span>
-        <button className="textbtn" type="button" style={{ fontSize: 12 }} onClick={() => setShowKeys(!showKeys)}>
+    <div
+      style={{
+        marginTop: 10,
+        padding: 10,
+        border: "1px solid #e5e7eb",
+        borderRadius: 10,
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: 6,
+        }}
+      >
+        <span style={{ fontSize: 12, fontWeight: 600 }}>
+          ✉️ 테스트 알림 수신 주소
+        </span>
+        <button
+          className="textbtn"
+          type="button"
+          style={{ fontSize: 12 }}
+          onClick={() => setShowKeys(!showKeys)}
+        >
           🔑 {showKeys ? "키 설정 닫기" : "API · Gmail · GitHub 키 설정"}
         </button>
       </div>
@@ -1529,43 +2714,87 @@ function EmailRegisterPanel() {
           value={addr}
           onChange={(e) => saveAddr(e.target.value)}
           placeholder="your@gmail.com"
-          style={{ flex: 1, padding: "6px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 13 }}
+          style={{
+            flex: 1,
+            padding: "6px 8px",
+            borderRadius: 6,
+            border: "1px solid #d1d5db",
+            fontSize: 13,
+          }}
         />
-        <button className="secondary" type="button" disabled={sending} onClick={sendTest}>
+        <button
+          className="secondary"
+          type="button"
+          disabled={sending}
+          onClick={sendTest}
+        >
           {sending ? "발송 중..." : "테스트 발송"}
         </button>
       </div>
       {showKeys && (
-        <div style={{ marginTop: 10, display: "grid", gap: 6, paddingTop: 8, borderTop: "1px dashed #e5e7eb" }}>
+        <div
+          style={{
+            marginTop: 10,
+            display: "grid",
+            gap: 6,
+            paddingTop: 8,
+            borderTop: "1px dashed #e5e7eb",
+          }}
+        >
           <input
             type="password"
             value={gKey}
             onChange={(e) => setGKey(e.target.value)}
             placeholder="GOOGLE_API_KEY (Gemini API 키)"
-            style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 12 }}
+            style={{
+              padding: "6px 8px",
+              borderRadius: 6,
+              border: "1px solid #d1d5db",
+              fontSize: 12,
+            }}
           />
           <input
             type="email"
             value={gMail}
             onChange={(e) => setGMail(e.target.value)}
             placeholder="GMAIL_USER (비워두면 기존 계정 유지)"
-            style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 12 }}
+            style={{
+              padding: "6px 8px",
+              borderRadius: 6,
+              border: "1px solid #d1d5db",
+              fontSize: 12,
+            }}
           />
           <input
             type="password"
             value={gPass}
             onChange={(e) => setGPass(e.target.value)}
             placeholder="GMAIL_APP_PASSWORD (구글 16자리 앱 비밀번호)"
-            style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 12 }}
+            style={{
+              padding: "6px 8px",
+              borderRadius: 6,
+              border: "1px solid #d1d5db",
+              fontSize: 12,
+            }}
           />
           <input
             type="password"
             value={ghTok}
             onChange={(e) => setGhTok(e.target.value)}
             placeholder="GITHUB_TOKEN (24시간 클라우드 감시 제어용)"
-            style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 12 }}
+            style={{
+              padding: "6px 8px",
+              borderRadius: 6,
+              border: "1px solid #d1d5db",
+              fontSize: 12,
+            }}
           />
-          <button className="primary" type="button" disabled={savingKeys} onClick={saveKeys}>
+          <button
+            className="primary"
+            type="button"
+            disabled={savingKeys}
+            onClick={saveKeys}
+          >
             {savingKeys ? "저장 중..." : "💾 .env에 키 저장 및 즉시 적용"}
           </button>
         </div>
@@ -1575,7 +2804,15 @@ function EmailRegisterPanel() {
   );
 }
 
-function SendDraftEmailButton({ proposalId, subject, body }: { proposalId:string;subject: string; body: string }) {
+function SendDraftEmailButton({
+  proposalId,
+  subject,
+  body,
+}: {
+  proposalId: string;
+  subject: string;
+  body: string;
+}) {
   const [msg, setMsg] = useState("");
   const [sending, setSending] = useState(false);
 
@@ -1583,25 +2820,42 @@ function SendDraftEmailButton({ proposalId, subject, body }: { proposalId:string
     setSending(true);
     setMsg("");
     try {
-      const to = window.prompt("취소 요청을 보낼 실제 수신 주소를 입력하세요.")?.trim();
-      if(!to || !window.confirm(to+" 주소로 취소 요청 메일을 실제 발송할까요?"))return;
+      const to = window
+        .prompt("취소 요청을 보낼 실제 수신 주소를 입력하세요.")
+        ?.trim();
+      if (
+        !to ||
+        !window.confirm(to + " 주소로 취소 요청 메일을 실제 발송할까요?")
+      )
+        return;
       const res = await fetch("/api/send-email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ to, subject, body, kind: "cancel",proposal_id:proposalId }),
+        body: JSON.stringify({
+          to,
+          subject,
+          body,
+          kind: "cancel",
+          proposal_id: proposalId,
+        }),
       });
       const data = await res.json();
       setMsg(res.ok ? `발송 완료 (${data.to})` : data.detail || "발송 실패");
     } catch {
       setMsg("발송 오류");
     } finally {
-      void client.invalidateQueries({queryKey:["state"]});
+      void client.invalidateQueries({ queryKey: ["state"] });
       setSending(false);
     }
   };
 
   return (
-    <button className="textbtn" type="button" disabled={sending} onClick={sendMail}>
+    <button
+      className="textbtn"
+      type="button"
+      disabled={sending}
+      onClick={sendMail}
+    >
       ✉️ {sending ? "발송 중..." : msg || "실제 메일 발송"}
     </button>
   );
