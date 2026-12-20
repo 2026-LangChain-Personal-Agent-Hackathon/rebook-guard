@@ -193,7 +193,7 @@ def dispatch_demo_emails_async(booking, offer, entry, proposal=None):
                     summary=f"{title} 예약 가격이 내려갔어요",
                     reasoning=alert_reason,
                     net_gain_krw=alert_gain,
-                    booking_url="http://127.0.0.1:8765",
+                    booking_url=os.getenv("REBOOK_APP_URL", "http://127.0.0.1:8501"),
                 )
         except Exception:  # noqa: BLE001 - background demo mail must never crash request flow
             pass
@@ -286,7 +286,7 @@ def trigger_live_gmail_demo(s):
                 summary=f"{booking['title']} 예약 가격이 내려갔어요",
                 reasoning=p.get("reason", "조건과 숨은 현장비를 확인한 결과 갈아타기가 유리합니다."),
                 net_gain_krw=int(p.get("gain") or 0),
-                booking_url="http://127.0.0.1:8765",
+                booking_url=os.getenv("REBOOK_APP_URL", "http://127.0.0.1:8501"),
             )
             alert_sent = True
             break
