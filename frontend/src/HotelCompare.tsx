@@ -317,18 +317,30 @@ export function ComparisonResult({
         );
       })}
       <details>
-        <summary>Deep Agents 검토 기록</summary>
+        <summary>AI 검토 요약 ({log.trace?.length ?? 0}단계 확인)</summary>
         <p>
-          모델의 최초 추천 {r.review?.recommendation} · 최종 순위는 선택한
-          기준과 비용을 적용합니다.
+          최초 추천 {r.review?.recommendation} · 선택한 우선순위와 실제 추가
+          비용·약관을 반영해 최종 순위를 계산했어요.
         </p>
-        <p>{r.review?.rationale}</p>
-        {log.trace?.map((entry, i) => (
-          <details key={i}>
-            <summary>{(entry as { tool: string }).tool}</summary>
-            <pre>{JSON.stringify(entry, null, 2)}</pre>
-          </details>
-        ))}
+        {r.review?.rationale && <p>{r.review.rationale}</p>}
+        {!!log.trace?.length && (
+          <ul>
+            {log.trace.map((entry, i) => {
+              const name = (entry as { tool: string }).tool;
+              const toolLabels: Record<string, string> = {
+                read_trip: "여행 일정·인원·선호 조건 확인",
+                read_quotes: "후보 숙소 표시가·평점·위치 확인",
+                read_policies: "예약 약관 및 환불 규정 대조",
+                read_billing: "결제 명세 및 별도 현장 비용 확인",
+                check_deposits: "반환 보증금 및 카드 일시 한도 검증",
+                retry: "일시적 응답 지연으로 재시도",
+              };
+              return (
+                <li key={i}>{toolLabels[name] ?? `${name} 확인 완료`}</li>
+              );
+            })}
+          </ul>
+        )}
       </details>
     </section>
   );

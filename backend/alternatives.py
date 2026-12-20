@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from agent.alternatives import investigate
+from agent.alternatives import investigate, pop_last_meta
 
 from .domain import ROOT, compare, fingerprint, record, seed
 from .terms import refund_conflict, refundable_deposit
@@ -331,6 +331,9 @@ def run(old, profile, now, search, rejected=()):
     report = {"context": context, "search": search.model_dump(), "trace": trace}
     try:
         review = investigate(context, [q.model_dump() for q in search.quotes], trace)
+        meta_out = pop_last_meta()
+        if meta_out.get("usage"):
+            report["usage"] = meta_out["usage"]
         report.update(
             review=review, **rank(old, profile, now, search, review, rejected)
         )
@@ -546,6 +549,7 @@ def review_hotels(state, booking_id, search, mode):
         search=search.model_dump(),
         ranking=result,
         original=old,
+        usage=report.get("usage"),
     )
     state["comparison"] = entry["id"]
 

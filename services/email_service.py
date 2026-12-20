@@ -144,49 +144,44 @@ def send_proactive_alert_email(
         return {"sent": False, "mode": "mock"}
 
     user = os.getenv("GMAIL_USER", "").strip()
-    subject = f"[RebookGuard 알림] +{net_gain_krw:,}원 갈아타기 기회 포착! (승인 대기)"
+    clean_summary = summary.strip() or f"예약 변경 시 {net_gain_krw:,}원 절약 가능"
+    subject = f"[RebookGuard] {clean_summary}"
     plain_body = (
-        f"RebookGuard가 새로운 가격 역전 기회를 포착했습니다.\n\n"
-        f"■ 요약: {summary}\n"
-        f"■ 예상 순이익 (취소 수수료 반영): +{net_gain_krw:,}원\n"
-        f"■ 판단 근거:\n{reasoning}\n\n"
-        f"■ 신규 특가 예약 화면:\n{booking_url}\n\n"
-        f"※ 실제 취소 메일 발송은 사용자 승인 전까지 실행되지 않습니다.\n"
-        f"RebookGuard 대시보드(http://127.0.0.1:8765)에서 [승인] 또는 [거절]을 선택해 주세요."
+        f"안녕하세요.\n\n"
+        f"{clean_summary}\n"
+        f"예상 절약 금액: {net_gain_krw:,}원 (취소 수수료 반영)\n\n"
+        f"{reasoning}\n\n"
+        f"상세 확인: {booking_url}\n\n"
+        f"기존 예약의 변경이나 취소는 직접 확인 후 승인하기 전까지 진행되지 않습니다."
     )
 
-    safe_summary = html.escape(summary)
+    safe_summary = html.escape(clean_summary)
     safe_reasoning = html.escape(reasoning).replace("\n", "<br>")
     safe_url = html.escape(booking_url)
 
     html_body = f"""<!DOCTYPE html>
 <html lang="ko">
-<body style="margin:0;padding:24px 12px;background-color:#f4f6f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Noto Sans KR',sans-serif;color:#1f2937;">
-  <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:14px;border:1px solid #e5e7eb;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
-    <div style="background:#111827;padding:20px 24px;color:#ffffff;">
-      <div style="font-size:13px;color:#9ca3af;margin-bottom:4px;">🛡️ RebookGuard 퍼스널 에이전트</div>
-      <div style="font-size:20px;font-weight:700;">새로운 갈아타기 기회 포착</div>
+<body style="margin:0;padding:32px 16px;background-color:#f7f7f8;font-family:'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',-apple-system,BlinkMacSystemFont,sans-serif;color:#191f28;-webkit-font-smoothing:antialiased;">
+  <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e5e8eb;border-radius:8px;padding:32px 28px;">
+    <div style="font-size:13px;font-weight:600;color:#6b7684;letter-spacing:-0.01em;margin-bottom:16px;">RebookGuard</div>
+    <h1 style="margin:0 0 20px 0;font-size:20px;font-weight:700;line-height:1.4;color:#191f28;letter-spacing:-0.02em;">{safe_summary}</h1>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e5e8eb;border-bottom:1px solid #e5e8eb;margin-bottom:20px;">
+      <tr>
+        <td style="padding:14px 0;font-size:14px;color:#4e5968;">예상 절약 금액</td>
+        <td align="right" style="padding:14px 0;font-size:18px;font-weight:700;color:#191f28;font-variant-numeric:tabular-nums;">{net_gain_krw:,}원</td>
+      </tr>
+      <tr>
+        <td style="padding:0 0 14px 0;font-size:13px;color:#8b95a1;">기준</td>
+        <td align="right" style="padding:0 0 14px 0;font-size:13px;color:#4e5968;">기존 취소 수수료 및 확인된 추가 비용 반영</td>
+      </tr>
+    </table>
+    <p style="margin:0 0 24px 0;font-size:14px;line-height:1.7;color:#333d4b;">{safe_reasoning}</p>
+    <div style="margin-bottom:28px;">
+      <a href="{safe_url}" style="display:inline-block;background:#191f28;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 20px;border-radius:6px;">예약 상세 확인하기</a>
     </div>
-    <div style="padding:24px;">
-      <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:16px;text-align:center;margin-bottom:20px;">
-        <div style="font-size:13px;color:#065f46;margin-bottom:4px;">예상 순이익 (취소 수수료 반영)</div>
-        <div style="font-size:28px;font-weight:800;color:#047857;">+{net_gain_krw:,}원</div>
-      </div>
-      <div style="margin-bottom:16px;">
-        <div style="font-size:12px;font-weight:700;color:#6b7280;text-transform:uppercase;margin-bottom:6px;">요약</div>
-        <div style="font-size:15px;font-weight:600;line-height:1.5;color:#111827;">{safe_summary}</div>
-      </div>
-      <div style="margin-bottom:22px;">
-        <div style="font-size:12px;font-weight:700;color:#6b7280;text-transform:uppercase;margin-bottom:6px;">판단 근거</div>
-        <div style="font-size:14px;line-height:1.65;color:#374151;background:#f9fafb;padding:14px;border-radius:8px;border:1px solid #f3f4f6;">{safe_reasoning}</div>
-      </div>
-      <div style="text-align:center;margin-bottom:20px;">
-        <a href="{safe_url}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 24px;border-radius:8px;">🔗 RebookGuard 로컬 대시보드 열기</a>
-      </div>
-      <div style="font-size:12px;line-height:1.5;color:#6b7280;border-top:1px solid #e5e7eb;padding-top:14px;">
-        ※ <strong>Human-in-the-loop 안전장치</strong>: 실제 취소 메일 발송은 사용자 승인 전까지 실행되지 않습니다.<br>
-        RebookGuard 대시보드에서 <strong>[승인]</strong> 또는 <strong>[거절]</strong>을 선택해 주세요.
-      </div>
+    <div style="border-top:1px solid #f2f4f6;padding-top:16px;font-size:12px;line-height:1.6;color:#8b95a1;">
+      설정한 예약 가격 알림에 따라 발송된 안내 메일입니다.<br>
+      기존 예약의 변경이나 취소는 직접 확인하고 승인하기 전까지 진행되지 않습니다.
     </div>
   </div>
 </body>
@@ -249,7 +244,11 @@ def fetch_gmail_price_alerts(
             sender = _decode_mime_header(msg.get("From"))
             date_str = msg.get("Date", "")
 
-            if "[RebookGuard 알림]" in subject or "[예약 취소 요청]" in subject:
+            if (
+                "[RebookGuard]" in subject
+                or "[RebookGuard 알림]" in subject
+                or "[예약 취소 요청]" in subject
+            ):
                 continue
             if any(
                 k in subject.lower()
@@ -345,7 +344,11 @@ def fetch_gmail_booking_confirmations(
             sender = _decode_mime_header(msg.get("From"))
             date_str = msg.get("Date", "")
 
-            if "[RebookGuard 알림]" in subject or "[예약 취소 요청]" in subject:
+            if (
+                "[RebookGuard]" in subject
+                or "[RebookGuard 알림]" in subject
+                or "[예약 취소 요청]" in subject
+            ):
                 continue
 
             if not any(k in subject.lower() for k in keywords):

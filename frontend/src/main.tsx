@@ -36,6 +36,7 @@ import {
   won,
   period,
   date,
+  featuredScenarios,
   labels,
   active,
   scenarios,
@@ -51,6 +52,11 @@ import "@fontsource-variable/inter";
 import "pretendard/dist/web/variable/pretendardvariable.css";
 import "./style.css";
 import { HotelCompare, ComparisonResult } from "./HotelCompare";
+import {
+  AgentMemoryAndCostCard,
+  HitlCancelPanel,
+  LogTelemetry,
+} from "./AgentInsights";
 import {
   CheckReceipt,
   DecisionEvidence,
@@ -324,6 +330,13 @@ function Dashboard() {
             <p>
               {period(b)} · {b.guests}명
             </p>
+            {b.kind === "flight" && (b.depart_time || b.return_time) && (
+              <small style={{ display: "block", marginTop: "3px", color: "var(--muted)" }}>
+                {b.depart_time ? `출국 ${b.depart_time}` : ""}
+                {b.depart_time && b.return_time ? " · " : ""}
+                {b.return_time ? `귀국 ${b.return_time}` : ""}
+              </small>
+            )}
           </div>
           <ChevronRight size={18} />
         </button>
@@ -655,13 +668,6 @@ function Dashboard() {
                 </div>
               </div>
             </section>
-            <HotelOpportunities state={s} open={open} />
-            <button className="caseLink" onClick={() => open("cases")}>
-              <Activity size={18} />
-              <span>실행 기록 7건 살펴보기</span>
-              <small>약관 확인부터 정정·거절·환불까지</small>
-              <ChevronRight size={16} />
-            </button>
             <div className="columns">
               <section>
                 {inbox.length > 0 && (
@@ -745,6 +751,52 @@ function Dashboard() {
                   <div className="card empty">
                     <ShieldCheck />
                     지금 확인할 변경 제안이 없어요.
+                    <div
+                      style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        gap: "8px",
+                        justifyContent: "center",
+                        marginTop: "6px",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={mutation.isPending}
+                        onClick={() =>
+                          send({ action: "replay", key: "deal" }, false)
+                        }
+                      >
+                        호텔 특가 받기
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={mutation.isPending}
+                        onClick={() =>
+                          send({ action: "replay", key: "flight_deal" }, false)
+                        }
+                      >
+                        항공권 특가 받기
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() =>
+                          setInbox([
+                            "flight_deal",
+                            "flight_layover",
+                            "deal",
+                            "breakfast",
+                            "increase",
+                            "better",
+                          ])
+                        }
+                      >
+                        이벤트 목록 생성
+                      </button>
+                    </div>
                     <button className="textbtn" onClick={() => open("demo")}>
                       새 이벤트 재생
                     </button>
@@ -776,8 +828,16 @@ function Dashboard() {
                   </div>
                   <ChevronRight size={17} />
                 </button>
+                <AgentMemoryAndCostCard state={s} />
               </section>
             </div>
+            <HotelOpportunities state={s} open={open} />
+            <button className="caseLink" onClick={() => open("cases")}>
+              <Activity size={18} />
+              <span>실행 기록 7건 살펴보기</span>
+              <small>약관 확인부터 정정·거절·환불까지</small>
+              <ChevronRight size={16} />
+            </button>
           </>
         ) : (
           <section className="sub">
@@ -931,6 +991,7 @@ function Dashboard() {
                 <Demo
                   s={s}
                   send={send}
+                  pending={mutation.isPending}
                   stageEvents={() => {
                     setInbox([
                       "flight_deal",
@@ -1143,6 +1204,7 @@ function Detail({
   const a = p.old,
     b = p.offer;
   const [copied, setCopied] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
   const [rechecking, setRechecking] = useState(false);
   const [recheckInfo, setRecheckInfo] = useState<{
     message: string;
@@ -1179,6 +1241,22 @@ function Detail({
     ["숙소·상품", (v) => v.title],
     ["예약처", (v) => v.platform],
     ["일정", period],
+    ...(a.kind === "flight"
+      ? ([
+          [
+            "운항 시간",
+            (v: Booking) =>
+              v.depart_time || v.return_time
+                ? [
+                    v.depart_time ? `출국 ${v.depart_time}` : "",
+                    v.return_time ? `귀국 ${v.return_time}` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" / ")
+                : "미확인",
+          ],
+        ] as [string, (v: Booking) => string][])
+      : []),
     ["인원", (v) => v.guests + "명"],
     ["상품", (v) => v.room],
     a.kind === "hotel"
@@ -1224,7 +1302,13 @@ function Detail({
   ];
   function go(action: string) {
     send(
-      { action, key: p.id },
+      {
+        action,
+        key: p.id,
+        ...(action === "reject" && rejectReason.trim()
+          ? { reason: rejectReason.trim() }
+          : {}),
+      },
       ["reject", "refund", "fail", "resolve_new_cancelled"].includes(action),
     );
   }
@@ -1433,6 +1517,47 @@ function Detail({
               />
             )}
         </details>
+      )}
+      {(stage === 2 || stage === 3) && (
+        <HitlCancelPanel proposal={p} send={send} />
+      )}
+      {active(p) && stage >= 0 && stage < 2 && (
+        <div style={{ display: "grid", gap: "6px", marginTop: "8px" }}>
+          <label style={{ display: "grid", gap: "4px" }}>
+            <small style={{ color: "var(--muted)" }}>
+              거절 사유 (선택 · 입력 시 Deep Agents가 AGENTS.md에 자동 학습)
+            </small>
+            <input
+              type="text"
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="예: 3층 이하 저층이나 엘리베이터 인접 객실은 소음 때문에 17만 원 싸도 거절"
+              style={{
+                width: "100%",
+                boxSizing: "border-box",
+                border: "1px solid #d5dde8",
+                borderRadius: "10px",
+                padding: "10px 12px",
+                background: "#f8fafc",
+                fontSize: "13px",
+              }}
+            />
+          </label>
+          {!rejectReason && (
+            <button
+              type="button"
+              className="textbtn"
+              style={{ justifySelf: "start", fontSize: "12px", padding: "2px 0" }}
+              onClick={() =>
+                setRejectReason(
+                  "3층 이하 저층이나 엘리베이터 인접 객실은 소음 때문에 17만 원 싸도 거절",
+                )
+              }
+            >
+              + 예시 사유 자동 입력 (저층 · 엘리베이터 인접 거절)
+            </button>
+          )}
+        </div>
       )}
       {active(p) && stage >= 0 && (
         <div className="actions">
@@ -1966,11 +2091,10 @@ function HotelOpportunityCard({
         <b>{booking.title}</b>
         <small>
           {customActive && snapshot
-            ? `미리보기 조건 적용 · ${snapshot.snapshotAt} (영구 저장은 여행 선호 설정)`
-            : comparison?.source ||
-              (snapshot
-                ? `자동 가격 탐색 스냅샷 · ${snapshot.snapshotAt}`
-                : "숙소 후보를 불러오는 중…")}
+            ? `선택 조건 반영 · ${snapshot.snapshotAt.slice(5, 10).replace("-", ".")} ${snapshot.snapshotAt.slice(11, 16)} 기준`
+            : snapshot
+              ? `저장한 여행 조건 기준 · ${snapshot.snapshotAt.slice(5, 10).replace("-", ".")} ${snapshot.snapshotAt.slice(11, 16)}`
+              : comparison?.source || "숙소 후보를 불러오는 중…"}
         </small>
       </div>
       {displayRows.length
@@ -2442,13 +2566,16 @@ function Archive() {
           </select>
           <p>{run.offer?.source}</p>
           {run.trace.slice(0, step).map((t, i) => (
-            <details key={i}>
-              <summary>
+            <div key={i} className="soft" style={{ marginBottom: "8px" }}>
+              <b>
                 {i + 1} · {toolNames[t.tool] ?? t.tool}
-              </summary>
-              <code>{t.tool}</code>
-              <pre>{JSON.stringify(t.result, null, 2)}</pre>
-            </details>
+              </b>
+              <p style={{ margin: "4px 0 0", fontSize: "13px" }}>
+                {t.tool === "price_breakfast"
+                  ? "조식 미포함 인원과 숙박일수를 곱해 실제 추가 비용을 검증했어요."
+                  : "예약 조건과 약관 정보를 확인했어요."}
+              </p>
+            </div>
           ))}
           {step > run.trace.length ? (
             <>
@@ -2488,12 +2615,16 @@ function Demo({
   send,
   start,
   stageEvents,
+  pending,
 }: {
   s: State;
   send: Send;
   start: () => void;
   stageEvents: () => void;
+  pending: boolean;
 }) {
+  const featuredKeys = new Set(featuredScenarios.map(([k]) => k));
+  const extraScenarios = scenarios.filter(([k]) => !featuredKeys.has(k));
   return (
     <>
       <div className="pair">
@@ -2502,11 +2633,51 @@ function Demo({
           {s.engine === "live" ? "Deep Agents" : "로컬 규칙"}
         </span>
       </div>
-      <p>
-        합성 예약을 사용하며 실제 결제나 메일 발송은 없어요. 재생 결과는 판단
-        기록에서 확인하세요.
-      </p>
-      <Archive />
+      {!s.judge && (
+        <div
+          className="guardbox"
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "10px",
+            marginTop: "6px",
+          }}
+        >
+          <div style={{ fontSize: "13px" }}>
+            <b>{s.engine === "live" ? "Deep Agents (Gemini) 켜짐" : "로컬 규칙 모드"}</b>
+            <div style={{ color: "var(--muted)", fontSize: "12px" }}>
+              {s.engine === "live"
+                ? "영문·외화 환산, AGENTS.md 학습, 토큰 계측 활성화"
+                : "영문·외화/라이브 시연은 Gemini를 켜세요"}
+            </div>
+          </div>
+          <button
+            type="button"
+            className={s.engine === "live" ? "secondary" : "primary"}
+            disabled={!s.liveAvailable || pending}
+            onClick={() =>
+              send(
+                { action: "engine", key: s.engine === "live" ? "local" : "live" },
+                false,
+              )
+            }
+          >
+            {s.liveAvailable
+              ? s.engine === "live"
+                ? "로컬로 전환"
+                : "Gemini 켜기"
+              : "API 키 필요"}
+          </button>
+        </div>
+      )}
+      {pending && (
+        <div className="soft" style={{ fontSize: "13px", fontWeight: 600 }}>
+          {s.engine === "live"
+            ? "Deep Agents(Gemini)가 원문과 메모리를 분석 중입니다…"
+            : "이벤트를 처리하고 있습니다…"}
+        </div>
+      )}
       {s.manualGmail ? (
         <p>
           이 장부는 Gmail 테스트 전용입니다. 단계별 수신은 대시보드에서
@@ -2514,42 +2685,49 @@ function Demo({
         </p>
       ) : (
         <>
-          <div style={{ display: "grid", gap: "8px", marginBottom: "14px" }}>
-            <button className="primary w-full" onClick={stageEvents}>
-              <Play size={15} /> 이벤트 목록 생성 (직접 눌러 실행)
-            </button>
-            <button className="secondary w-full" onClick={start}>
-              <Play size={15} /> 6개 이벤트 자동 재생
-            </button>
-          </div>
+          <b style={{ fontSize: "13px", display: "block", marginTop: "6px" }}>
+            핵심 시연 시나리오 (순서대로 클릭)
+          </b>
           <div className="demoGrid">
-            {scenarios.map(([key, title, sub]) => (
-              <button key={key} onClick={() => send({ action: "replay", key })}>
+            {featuredScenarios.map(([key, title, sub]) => (
+              <button
+                key={key}
+                disabled={pending}
+                onClick={() => send({ action: "replay", key })}
+              >
                 <b>{title}</b>
                 <p>{sub}</p>
               </button>
             ))}
           </div>
+          <details style={{ marginTop: "10px" }}>
+            <summary style={{ cursor: "pointer", fontSize: "13px", fontWeight: 600 }}>
+              추가 테스트 시나리오 ({extraScenarios.length}개) · 자동 재생
+            </summary>
+            <div style={{ display: "grid", gap: "8px", margin: "10px 0 12px" }}>
+              <button className="secondary w-full" onClick={stageEvents}>
+                <Play size={15} /> 이벤트 목록 생성 (직접 눌러 실행)
+              </button>
+              <button className="secondary w-full" onClick={start}>
+                <Play size={15} /> 6개 이벤트 자동 재생
+              </button>
+            </div>
+            <div className="demoGrid">
+              {extraScenarios.map(([key, title, sub]) => (
+                <button
+                  key={key}
+                  disabled={pending}
+                  onClick={() => send({ action: "replay", key })}
+                >
+                  <b>{title}</b>
+                  <p>{sub}</p>
+                </button>
+              ))}
+            </div>
+          </details>
         </>
       )}
-      {!s.judge && (
-        <button
-          className="textbtn"
-          disabled={!s.liveAvailable}
-          onClick={() =>
-            send(
-              { action: "engine", key: s.engine === "live" ? "local" : "live" },
-              false,
-            )
-          }
-        >
-          {s.liveAvailable
-            ? s.engine === "live"
-              ? "로컬 규칙으로 전환"
-              : "Gemini 검토 활성화 (이후 입력 전송)"
-            : "Gemini 연결에 GOOGLE_API_KEY가 필요해요"}
-        </button>
-      )}
+      <Archive />
       {!s.judge && <CloudWatchButton />}
       {!s.manualGmail && (
         <div className="actions">
@@ -2693,6 +2871,7 @@ function LogInfo({ log: l, send }: { log: Log; send?: Send }) {
               : "상태 처리"}
       </p>
       <div className="soft">{l.reason}</div>
+      <LogTelemetry log={l} />
       <Inquiry log={l} send={send} />
       <DecisionEvidence log={l} />
       {l.terms?.map((item, i) => (
@@ -2722,20 +2901,6 @@ function LogInfo({ log: l, send }: { log: Log; send?: Send }) {
           </p>
         </>
       )}
-      <details>
-        <summary>실행 기록 보기</summary>
-        <a
-          className="text-blue-700 underline"
-          download={"rebook-" + l.id + ".json"}
-          href={
-            "data:application/json;charset=utf-8," +
-            encodeURIComponent(JSON.stringify(l, null, 2))
-          }
-        >
-          JSON 내려받기
-        </a>
-        <pre>{JSON.stringify(l, null, 2)}</pre>
-      </details>
     </>
   );
 }
@@ -3102,8 +3267,8 @@ function EmailRegisterPanel() {
         body: JSON.stringify({
           to: addr.trim(),
           kind: "alert",
-          subject: "도쿄 신주쿠 호텔 갈아타기 테스트 알림",
-          body: "등록하신 이메일로 RebookGuard 갈아타기 알림이 정상 발송됩니다.",
+          subject: "호텔 그레이서리 신주쿠 예약 가격이 내려갔어요",
+          body: "등록하신 이메일로 예약 가격 변동 알림이 정상적으로 도착하는지 확인하는 테스트 메일입니다.",
           net_gain_krw: 180000,
           booking_url: "http://127.0.0.1:8765",
         }),

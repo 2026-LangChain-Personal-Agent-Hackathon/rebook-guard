@@ -1,4 +1,10 @@
-# RebookGuard 로컬 해커톤 버전
+# RebookGuard — LangChain Deep Agents 퍼스널 여행 재예약 비서
+
+무료취소 숙소·항공권의 가격 하락과 비정형 한·영·외화(JPY/USD) 약관 함정을 **LangChain Deep Agents(`FilesystemBackend` · `/memory/AGENTS.md` · `/skills/ota-terms-audit/SKILL.md` · 네이티브 `interrupt_on`)**로 교차 검증하고, 거절 사유에서 개인 금기 사항을 스스로 학습해 불필요한 알림은 침묵(`SILENCE`)하는 퍼스널 AI 에이전트입니다.
+
+- **핵심 Deep Agents 코드:** `agent/review.py` (비정형 약관·외화 환산·메모리 판단), `agent/executor.py` (`AGENTS.md` 거절 학습 · `interrupt_on` HITL 실행/재개), `agent/workspace.py`, `agent/skills/ota-terms-audit/SKILL.md`, `agent/usage.py` (토큰/비용 계측)
+- **실측 토큰/비용 (`gemini-3.5-flash-lite`):** 3대 라이브 시나리오 7단계 합계 **75,260 tokens / 약 11.31원 (단계당 평균 1.62원)** · 중복/기거절은 0토큰 프리게이트 즉시 침묵 ([실측 기록](evaluation/records/deepagents_native_live.json))
+- **작품 설명서 & 100점 기준 매핑:** [docs/SUBMISSION_GUIDE.md](docs/SUBMISSION_GUIDE.md)
 
 ## 여행 시작 설정
 
@@ -85,11 +91,12 @@ node frontend/verify.mjs
 
 ## 코드
 
-- backend/domain.py에서 예약 입력과 개인화, 시간, 비용을 검사합니다.
-- agent/review.py에서 Deep Agents가 예약, 특가, 선호, 이력, 비용 검증 도구를 조회합니다. 원문 인용과 도구 호출 누락은 보류합니다.
-- backend/pipeline.py에서 중복과 정정, 거절, 승인 순서, 취소 초안과 모의 환불을 처리합니다.
-- backend/main.py는 GET /api/dashboard와 POST /api/commands를 제공합니다. 단일 로컬 사용자 기준으로 상태 전체를 SQLite에 저장하고 버전이 다른 변경은 409로 거절합니다.
-- 기존 data/events 파일에서 여행 일자와 원문 일부를 재사용합니다. 새 입력은 예상 정답을 제외해 구성합니다. 이전 Streamlit 설명과 제출 초안은 원본 버전을 기록한 자료입니다.
+- `agent/review.py`에서 Deep Agents(`FilesystemBackend` + `/memory/AGENTS.md` + `/skills/ota-terms-audit/SKILL.md`)가 예약·특가·선호·이력·환율(`convert_currency`)·조식 계산 도구를 조회하고 토큰/비용(`agent/usage.py`)과 워크스페이스 브리핑(`/briefings/*.md`)을 기록합니다.
+- `agent/executor.py`에서 사용자 자연어 거절 사유를 `/memory/AGENTS.md`에 자율 학습(`learn_from_rejection`)하고, `interrupt_on={"send_cancellation_email": True}`로 외부 취소 메일 발송 직전 LangGraph 네이티브 일시정지·승인/거절 재개를 수행합니다.
+- `agent/alternatives.py`에서 복수 숙소 후보의 광고·약관·결제 명세를 교차 검토합니다.
+- `backend/pipeline.py`와 `backend/terms.py`는 0원 중복/기거절 프리게이트, 모델 오판 방지 안전 하네스, 승인 순서·확정서 금액 대조·모의 환불을 처리합니다.
+- `backend/main.py`는 `/api/dashboard`, `/api/commands`, `/api/memory`를 제공하며 SQLite 상태와 버전 충돌(409)을 관리합니다.
+- `agent/core.py`는 초기 단일 이벤트 프로토타입 참고용이며, 현재 서비스의 핵심 Deep Agents 진입점은 `agent/review.py`, `agent/executor.py`, `agent/alternatives.py`입니다.
 
 사진은 Unsplash 예시 이미지입니다. 실제 예약 객실 사진은 아닙니다.
 [도쿄](https://images.unsplash.com/photo-1540959733332-eab4deabeeaf) · [숙소](https://images.unsplash.com/photo-1611892440504-42a792e24d32) · [항공](https://images.unsplash.com/photo-1436491865332-7a61a109cc05)

@@ -1,0 +1,174 @@
+{
+  "capturedAt": "2026-12-20T19:15:05",
+  "model": "gemini-3.5-flash-lite",
+  "scenarios": [
+    {
+      "id": "1_english_jpy_terms",
+      "title": "영문·엔화(JPY) 현장 필수비 교차 독해 & 환산",
+      "action": "PROPOSE_SWITCH",
+      "gain": 176990,
+      "reason": "외화·영문 현장비 53,010원 환산 반영 · 기존 예약(840,000원) 대비 Booking.com 특가(선결제 610,000원 + 현장 필수 숙박세 및 시설 이용료 JPY 5,700 = 환산 약 53,010원, 총 663,010원)로 변경 시 약 176,990원의 순절약액이 발생하며, 무료 취소 기한 및 조식 포함 조건 등이 모두 충족되므로 갈아타기를 제안합니다.",
+      "error": null,
+      "tools": [
+        "retry",
+        "read_booking",
+        "read_offer",
+        "read_profile",
+        "read_history",
+        "verify_terms",
+        "convert_currency",
+        "convert_currency"
+      ],
+      "usage": {
+        "model": "gemini-3.5-flash-lite",
+        "llmCalls": 3,
+        "inputTokens": 18073,
+        "outputTokens": 358,
+        "totalTokens": 18431,
+        "estimatedUsd": 0.001951,
+        "estimatedKrw": 2.73
+      },
+      "briefingPath": "/briefings/df738271801d4e78807a9862c787fd60.md",
+      "elapsedSec": 17.36,
+      "passed": true
+    },
+    {
+      "id": "2_memory_learning_and_silence",
+      "title": "거절 사유 AGENTS.md 자연어 학습 → 다음 특가 자율 침묵",
+      "beforeAction": "PROPOSE_SWITCH",
+      "beforeUsage": {
+        "model": "gemini-3.5-flash-lite",
+        "llmCalls": 3,
+        "inputTokens": 18200,
+        "outputTokens": 384,
+        "totalTokens": 18584,
+        "estimatedUsd": 0.001974,
+        "estimatedKrw": 2.76
+      },
+      "learnedRule": "3층 이하 저층이나 엘리베이터 인접 객실은 소음 때문에 17만 원 싸도 안 감",
+      "learnUsage": null,
+      "afterAction": "SILENCE",
+      "afterReason": "제안된 특가 상품의 객실이 '2층 저층 배정 · 엘리베이터 인접 객실'로 확인되어, 소음을 우려하여 3층 이하 저층이나 엘리베이터 인접 객실을 금지하는 사용자의 개인 메모리 규칙에 명백히 위배됩니다. 따라서 가격이 저렴하더라도 예약을 제안하지 않고 침묵(SILENCE)합니다.",
+      "afterMemoryRuleTriggered": "[2026-12-20 19:19 · Deep Agents 거절 학습 · 호텔 그레이서리 신주쿠] 3층 이하 저층이나 엘리베이터 인접 객실은 소음 때문에 가격이 아무리 저렴해도 예약하지 않는다.",
+      "afterUsage": {
+        "model": "gemini-3.5-flash-lite",
+        "llmCalls": 2,
+        "inputTokens": 12139,
+        "outputTokens": 317,
+        "totalTokens": 12456,
+        "estimatedUsd": 0.001341,
+        "estimatedKrw": 1.88
+      },
+      "learnedRulesSnapshot": [
+        "[2026-12-20 19:19 · Deep Agents 거절 학습 · 호텔 그레이서리 신주쿠] 3층 이하 저층이나 엘리베이터 인접 객실은 소음 때문에 가격이 아무리 저렴해도 예약하지 않는다.",
+        "[2026-12-20 19:20 · 거절 학습(API 지연 폴백) · 호텔 그레이서리 신주쿠] 3층 이하 저층이나 엘리베이터 인접 객실은 소음 때문에 17만 원 싸도 안 감"
+      ],
+      "memorySnapshot": "# RebookGuard Personal Travel Memory\n\n> 이 파일은 Deep Agents(`MemoryMiddleware`)가 매 판단 시 자동으로 읽고,\n> 사용자가 제안을 거절하며 남긴 자연어 사유를 스스로 학습해 업데이트하는 장기 메모리입니다.\n\n## 기본 여행 성향\n- 무료 취소 기간과 최종 결제 총액(세금·현장 필수비 포함)이 명확할 때만 갈아타기를 제안한다.\n- 불필요한 중복 알림이나 조건 미달 특가는 조용히 침묵(`SILENCE`)한다.\n\n## 거절 이력에서 학습한 개인 금기 사항\n- [2026-12-20 19:19 · Deep Agents 거절 학습 · 호텔 그레이서리 신주쿠] 3층 이하 저층이나 엘리베이터 인접 객실은 소음 때문에 가격이 아무리 저렴해도 예약하지 않는다.\n- [2026-12-20 19:20 · 거절 학습(API 지연 폴백) · 호텔 그레이서리 신주쿠] 3층 이하 저층이나 엘리베이터 인접 객실은 소음 때문에 17만 원 싸도 안 감\n",
+      "elapsedSec": 30.95,
+      "passed": true
+    },
+    {
+      "id": "3_native_hitl_interrupt_on",
+      "title": "네이티브 interrupt_on 일시정지 → 거절/승인 그래프 재개",
+      "rejectPath": {
+        "paused": {
+          "threadId": "hitl-908b54c17b644573b731f2a63940fc7b-8da312",
+          "proposalId": "908b54c17b644573b731f2a63940fc7b",
+          "status": "INTERRUPTED",
+          "tool": "send_cancellation_email",
+          "recipient": "support@agoda-demo.example",
+          "subject": "[취소 요청] 호텔 그레이서리 신주쿠 (AGD-2026-88412)",
+          "draft": "안녕하세요. 호텔 그레이서리 신주쿠 예약 AGD-2026-88412의 취소를 요청합니다.\n일정: 2027-01-15 ~ 2027-01-18 (스탠다드 더블룸, 2명)\n예상 취소 수수료 0원 기준 환불 처리 후 회신 부탁드립니다.",
+          "interruptCount": 1,
+          "mode": "live_deep_agent",
+          "usage": {
+            "model": "gemini-3.5-flash-lite",
+            "llmCalls": 1,
+            "inputTokens": 4099,
+            "outputTokens": 155,
+            "totalTokens": 4254,
+            "estimatedUsd": 0.000472,
+            "estimatedKrw": 0.66
+          }
+        },
+        "resumed": {
+          "threadId": "hitl-908b54c17b644573b731f2a63940fc7b-8da312",
+          "proposalId": "908b54c17b644573b731f2a63940fc7b",
+          "decision": "reject",
+          "status": "RESUMED_REJECTED",
+          "executed": false,
+          "dispatch": null,
+          "reply": "사용자가 취소 요청 메일 발송을 거절하였습니다. (사유: 직접 고객센터로 취소하겠습니다.)\n\n지침에 따라 재시도하지 않고 안전 중단을 보고합니다.",
+          "mode": "live_deep_agent",
+          "usage": {
+            "model": "gemini-3.5-flash-lite",
+            "llmCalls": 2,
+            "inputTokens": 8394,
+            "outputTokens": 197,
+            "totalTokens": 8591,
+            "estimatedUsd": 0.000918,
+            "estimatedKrw": 1.29
+          }
+        }
+      },
+      "approvePath": {
+        "paused": {
+          "threadId": "hitl-908b54c17b644573b731f2a63940fc7b-31c6ab",
+          "proposalId": "908b54c17b644573b731f2a63940fc7b",
+          "status": "INTERRUPTED",
+          "tool": "send_cancellation_email",
+          "recipient": "support@agoda-demo.example",
+          "subject": "[취소 요청] 호텔 그레이서리 신주쿠 (AGD-2026-88412)",
+          "draft": "안녕하세요. 호텔 그레이서리 신주쿠 예약 AGD-2026-88412의 취소를 요청합니다.\n일정: 2027-01-15 ~ 2027-01-18 (스탠다드 더블룸, 2명)\n예상 취소 수수료 0원 기준 환불 처리 후 회신 부탁드립니다.",
+          "interruptCount": 1,
+          "mode": "live_deep_agent",
+          "usage": {
+            "model": "gemini-3.5-flash-lite",
+            "llmCalls": 1,
+            "inputTokens": 4099,
+            "outputTokens": 155,
+            "totalTokens": 4254,
+            "estimatedUsd": 0.000472,
+            "estimatedKrw": 0.66
+          }
+        },
+        "resumed": {
+          "threadId": "hitl-908b54c17b644573b731f2a63940fc7b-31c6ab",
+          "proposalId": "908b54c17b644573b731f2a63940fc7b",
+          "decision": "approve",
+          "status": "RESUMED_APPROVED",
+          "executed": true,
+          "dispatch": {
+            "recipient": "support@agoda-demo.example",
+            "subject": "[취소 요청] 호텔 그레이서리 신주쿠 (AGD-2026-88412)",
+            "mode": "simulated_outbox",
+            "savedPath": "/drafts/cancel_908b54c17b644573b731f2a63940fc7b.txt"
+          },
+          "reply": "사용자가 취소 메일 발송을 승인하여 `send_cancellation_email` 도구가 성공적으로 실행되었습니다. 결과는 다음과 같습니다:\n\n- **수신자**: support@agoda-demo.example\n- **제목**: [취소 요청] 호텔 그레이서리 신주쿠 (AGD-2026-88412)\n- **상태**: 메일 발송(취소 요청)이 정상적으로 접수 및 전송되었습니다.",
+          "mode": "live_deep_agent",
+          "usage": {
+            "model": "gemini-3.5-flash-lite",
+            "llmCalls": 2,
+            "inputTokens": 8430,
+            "outputTokens": 260,
+            "totalTokens": 8690,
+            "estimatedUsd": 0.000947,
+            "estimatedKrw": 1.33
+          }
+        }
+      },
+      "elapsedSec": 24.19,
+      "passed": true
+    }
+  ],
+  "tokenSummary": {
+    "measuredSteps": 7,
+    "totalInputTokens": 73434,
+    "totalOutputTokens": 1826,
+    "totalTokens": 75260,
+    "totalEstimatedKrw": 11.31,
+    "avgTokensPerStep": 10751,
+    "avgKrwPerStep": 1.62
+  },
+  "allPassed": true
+}

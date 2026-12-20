@@ -30,7 +30,42 @@ export type Booking = {
   penalty: number | null;
   extra: number | null;
   deposit?: number;
+  depart_time?: string | null;
+  return_time?: string | null;
   source: string;
+};
+export type TokenUsage = {
+  model: string;
+  llmCalls: number;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  estimatedUsd: number;
+  estimatedKrw: number;
+};
+export type TokenSummary = {
+  liveRuns: number;
+  zeroTokenFiltered: number;
+  llmCalls: number;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  estimatedUsd: number;
+  estimatedKrw: number;
+  avgTokensPerRun: number;
+  avgKrwPerRun: number;
+  models: string[];
+};
+export type HitlState = {
+  threadId: string;
+  proposalId: string;
+  status: string;
+  recipient: string;
+  subject: string;
+  draft?: string;
+  mode: string;
+  executed?: boolean;
+  reply?: string;
 };
 export type Proposal = {
   id: string;
@@ -47,6 +82,7 @@ export type Proposal = {
   mailAttempted?: boolean;
   receipt?: { number: string; total: number; at: string };
   alternative?: boolean;
+  hitl?: HitlState;
   at: string;
 };
 export type Log = {
@@ -78,6 +114,11 @@ export type Log = {
   reviewId?: string;
   evidence?: string[];
   error?: string;
+  usage?: TokenUsage | null;
+  briefingPath?: string | null;
+  memoryRuleTriggered?: string | null;
+  learnedRule?: string | null;
+  rejectionReason?: string | null;
 };
 export type State = {
   version: number;
@@ -119,12 +160,19 @@ export type State = {
     }[];
   }[];
   manualGmail?: { completed: string[]; counts: Record<string, number> } | null;
+  agentMemory?: string;
+  learnedRules?: string[];
+  tokenSummary?: TokenSummary;
+  hitlPending?: HitlState[];
 };
 export type Command = {
   mode?: string;
   search?: unknown;
   action: string;
   key?: string;
+  reason?: string;
+  recipient?: string;
+  decision?: string;
   confirmed_fee?: number;
   receipt?: { number: string; total: number; terms_checked: boolean };
   profile?: Profile;
@@ -182,6 +230,9 @@ export const labels: Record<string, string> = {
   WITHDRAWN: "제안 철회",
   RECOVERED: "기존 예약 유지",
   ON_HOLD: "변경 보류",
+  HITL_INTERRUPT: "HITL 승인 대기",
+  HITL_APPROVED: "HITL 승인 실행",
+  HITL_REJECTED: "HITL 거절 중단",
 };
 export const active = (p: Proposal) =>
   [
@@ -192,7 +243,14 @@ export const active = (p: Proposal) =>
     "REQUESTED",
     "CANCELLED",
   ].includes(p.status);
+export const featuredScenarios = [
+  ["en_jpy_tax", "1. 영문·엔화(JPY) 현장비 특가", "61만 + 숙박세·시설비 JPY 5,700 자동 환산"],
+  ["memory_deal", "2. 개인 메모리 테스트 (67만)", "2층 저층 · 엘리베이터 인접 (거절 학습용)"],
+  ["memory_deal_retry", "3. 유사 특가 재도착 (66만)", "학습 후 원클릭 자율 침묵(SILENCE) 확인"],
+  ["deal", "4. 호텔 특가 도착 (66만)", "승인 → 확정 → HITL(interrupt_on) 테스트"],
+];
 export const scenarios = [
+  ...featuredScenarios,
   ["onsite", "현장 필수 결제", "2인 3박 · 시설 이용료 별도"],
   ["conflict", "환불 조건 충돌", "무료 취소와 즉시 환불 불가"],
   ["unclear", "현장 요금 미기재", "필수 비용의 단가 누락"],
