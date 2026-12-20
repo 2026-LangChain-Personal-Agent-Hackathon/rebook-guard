@@ -784,9 +784,10 @@ function Dashboard() {
                 <article
                   className="card"
                   style={{
-                    marginBottom: "18px",
+                    padding: "20px 22px",
+                    marginBottom: "20px",
                     background:
-                      "linear-gradient(135deg, #f0fdf4 0%, #eff6ff 100%)",
+                      "linear-gradient(135deg, #f0fdf4 0%, #f8fafc 100%)",
                     border: "1px solid #bbf7d0",
                   }}
                 >
@@ -799,20 +800,19 @@ function Dashboard() {
                       flexWrap: "wrap",
                     }}
                   >
-                    <div>
-                      <span
-                        className="tag green"
-                        style={{ marginBottom: "6px", display: "inline-block" }}
-                      >
-                        누적 절약 현황 · {completedProposals.length}건 완료
-                      </span>
+                    <div style={{ display: "grid", gap: "6px" }}>
+                      <div>
+                        <span className="tag green">
+                          누적 절약 현황 · {completedProposals.length}건 완료
+                        </span>
+                      </div>
                       <div
                         style={{
-                          fontSize: "28px",
+                          fontSize: "24px",
                           fontWeight: 800,
                           color: "#15803d",
                           letterSpacing: "-0.02em",
-                          lineHeight: 1.2,
+                          lineHeight: 1.25,
                         }}
                       >
                         총 {won(saved)} 절약
@@ -831,8 +831,9 @@ function Dashboard() {
                   {completedProposals.length === 0 ? (
                     <p
                       style={{
-                        margin: "8px 0 0",
+                        margin: "10px 0 0",
                         fontSize: "13px",
+                        lineHeight: 1.5,
                         color: "var(--muted)",
                       }}
                     >
