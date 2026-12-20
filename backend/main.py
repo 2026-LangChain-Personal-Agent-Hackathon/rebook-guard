@@ -96,9 +96,11 @@ def scheduled_monitor():
                 if exc.status_code != 409:
                     raise
 
-        # Gemini 검토가 활성화되어 있고 Gmail이 설정된 경우 60초마다 자동 메일 확인 + 알림 발송
+        # 가격 감시가 활성화된 상태에서 Gemini 검토와 Gmail이 설정된 경우 60초마다 자동 메일 확인 + 알림 발송
         if (
             not os.getenv("PYTEST_CURRENT_TEST")
+            and monitor.get("active")
+            and monitor.get("mode") != "demo"
             and s.get("engine") == "live"
             and time() - _last_gmail_sync >= 60
         ):
