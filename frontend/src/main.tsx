@@ -211,6 +211,14 @@ function Dashboard() {
           tell(msg || "완료했어요.");
           if (close) set(null);
           else set((p) => (p ? { ...p, version: data.version } : null));
+          if (cmd.action === "reject" && last?.learnedRule) {
+            nav(0);
+            window.dispatchEvent(
+              new CustomEvent("rebook:memory-learned", {
+                detail: last.learnedRule,
+              }),
+            );
+          }
         },
       },
     );
@@ -807,6 +815,7 @@ function Dashboard() {
                   {seeAll(1)}
                 </div>
                 {bookings}
+                <HotelOpportunities state={s} open={open} />
               </section>
               <section>
                 <div className="sectionTitle">
@@ -831,7 +840,6 @@ function Dashboard() {
                 <AgentMemoryAndCostCard state={s} />
               </section>
             </div>
-            <HotelOpportunities state={s} open={open} />
             <button className="caseLink" onClick={() => open("cases")}>
               <Activity size={18} />
               <span>실행 기록 7건 살펴보기</span>
@@ -1205,6 +1213,7 @@ function Detail({
     b = p.offer;
   const [copied, setCopied] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
+  const [showRejectBox, setShowRejectBox] = useState(false);
   const [rechecking, setRechecking] = useState(false);
   const [recheckInfo, setRecheckInfo] = useState<{
     message: string;
@@ -1521,28 +1530,35 @@ function Detail({
       {(stage === 2 || stage === 3) && (
         <HitlCancelPanel proposal={p} send={send} />
       )}
-      {active(p) && stage >= 0 && stage < 2 && (
-        <div style={{ display: "grid", gap: "6px", marginTop: "8px" }}>
-          <label style={{ display: "grid", gap: "4px" }}>
-            <small style={{ color: "var(--muted)" }}>
-              거절 사유 (선택 · 입력 시 Deep Agents가 AGENTS.md에 자동 학습)
-            </small>
-            <input
-              type="text"
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="예: 3층 이하 저층이나 엘리베이터 인접 객실은 소음 때문에 17만 원 싸도 거절"
-              style={{
-                width: "100%",
-                boxSizing: "border-box",
-                border: "1px solid #d5dde8",
-                borderRadius: "10px",
-                padding: "10px 12px",
-                background: "#f8fafc",
-                fontSize: "13px",
-              }}
-            />
-          </label>
+      {active(p) && stage >= 0 && stage < 2 && showRejectBox && (
+        <section
+          className="guardbox"
+          style={{ display: "grid", gap: "8px", marginTop: "10px", background: "#f8fafc" }}
+        >
+          <div className="pair" style={{ alignItems: "center" }}>
+            <b style={{ fontSize: "14px" }}>Deep Agents 장기 메모리 학습 (거절 사유)</b>
+            <span className="tag blue">AGENTS.md 저장</span>
+          </div>
+          <small style={{ color: "var(--muted)", lineHeight: 1.45 }}>
+            왜 거절하는지 한 줄만 남기면 Deep Agents가 <code>/memory/AGENTS.md</code>에 기록하고,
+            다음 유사 특가에서 스스로 침묵(SILENCE)합니다.
+          </small>
+          <input
+            type="text"
+            autoFocus
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            placeholder="예: 3층 이하 저층이나 엘리베이터 인접 객실은 소음 때문에 17만 원 싸도 거절"
+            style={{
+              width: "100%",
+              boxSizing: "border-box",
+              border: "1px solid #cbd5e1",
+              borderRadius: "10px",
+              padding: "10px 12px",
+              background: "#ffffff",
+              fontSize: "13px",
+            }}
+          />
           {!rejectReason && (
             <button
               type="button"
@@ -1557,13 +1573,36 @@ function Detail({
               + 예시 사유 자동 입력 (저층 · 엘리베이터 인접 거절)
             </button>
           )}
-        </div>
+          <div className="actions">
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setRejectReason("");
+                send({ action: "reject", key: p.id }, true);
+              }}
+            >
+              사유 없이 거절
+            </button>
+            <button
+              type="button"
+              className="primary"
+              disabled={!rejectReason.trim()}
+              onClick={() => go("reject")}
+            >
+              규칙 학습하고 거절
+            </button>
+          </div>
+        </section>
       )}
       {active(p) && stage >= 0 && (
         <div className="actions">
-          {stage < 2 && (
-            <button className="secondary" onClick={() => go("reject")}>
-              {stage === 0 ? "기존 예약 유지" : "변경 중단"}
+          {stage < 2 && !showRejectBox && (
+            <button
+              className="secondary"
+              onClick={() => setShowRejectBox(true)}
+            >
+              {stage === 0 ? "기존 예약 유지 (거절 · 학습)" : "변경 중단"}
             </button>
           )}
           {stage === 1 && (
@@ -2020,59 +2059,34 @@ function HotelOpportunityCard({
 }) {
   const suggestions =
     comparison?.rows.filter((row) => row.quote.title !== booking.title) ?? [];
-  const [priority, setPriority] = useState<"price" | "quality" | "walk">(
-    profile.hotel_priority ?? "price",
-  );
-  const [minRating, setMinRating] = useState<number>(
-    profile.hotel_min_rating ?? 8.0,
-  );
-  const [maxWalk, setMaxWalk] = useState<number>(
-    profile.hotel_max_walk ?? 12,
-  );
   const [snapshot, setSnapshot] = useState<SnapshotDiscoverResponse | null>(
     null,
   );
-  const [customActive, setCustomActive] = useState(false);
-  const [loading, setLoading] = useState(false);
-
-  const fetchSnapshot = async (
-    opts?: {
-      priority?: "price" | "quality" | "walk";
-      minRating?: number;
-      maxWalk?: number;
-    },
-    markCustom = false,
-  ) => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/hotels/discover", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          booking_id: booking.id,
-          priority: opts?.priority ?? priority,
-          min_rating: opts?.minRating ?? minRating,
-          max_walk: opts?.maxWalk ?? maxWalk,
-        }),
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as SnapshotDiscoverResponse;
-      setSnapshot(data);
-      if (markCustom) setCustomActive(true);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   useEffect(() => {
-    void fetchSnapshot(
-      {
-        priority: profile.hotel_priority ?? "price",
-        minRating: profile.hotel_min_rating ?? 8.0,
-        maxWalk: profile.hotel_max_walk ?? 12,
-      },
-      false,
-    );
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch("/api/hotels/discover", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            booking_id: booking.id,
+            priority: profile.hotel_priority ?? "price",
+            min_rating: profile.hotel_min_rating ?? 8.0,
+            max_walk: profile.hotel_max_walk ?? 12,
+          }),
+        });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as SnapshotDiscoverResponse;
+        if (!cancelled) setSnapshot(data);
+      } catch {
+        // Keep existing comparison preview fallback
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [
     booking.id,
     profile.hotel_priority,
@@ -2090,11 +2104,9 @@ function HotelOpportunityCard({
       <div className="pair">
         <b>{booking.title}</b>
         <small>
-          {customActive && snapshot
-            ? `선택 조건 반영 · ${snapshot.snapshotAt.slice(5, 10).replace("-", ".")} ${snapshot.snapshotAt.slice(11, 16)} 기준`
-            : snapshot
-              ? `저장한 여행 조건 기준 · ${snapshot.snapshotAt.slice(5, 10).replace("-", ".")} ${snapshot.snapshotAt.slice(11, 16)}`
-              : comparison?.source || "숙소 후보를 불러오는 중…"}
+          {snapshot
+            ? `저장한 여행 조건 기준 · ${snapshot.snapshotAt.slice(5, 10).replace("-", ".")} ${snapshot.snapshotAt.slice(11, 16)}`
+            : comparison?.source || "숙소 후보를 불러오는 중…"}
         </small>
       </div>
       {displayRows.length
@@ -2163,78 +2175,11 @@ function HotelOpportunityCard({
       {comparison && !suggestions.length && !displayRows.length && (
         <p>현재 여행 조건에 맞는 대안이 없어요.</p>
       )}
-      <div
-        className="snapshotFilterBar"
-        style={{
-          display: "grid",
-          gap: "8px",
-          marginTop: "8px",
-          padding: "10px 12px",
-          borderRadius: "12px",
-          background: "#f4f6fa",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "8px",
-            alignItems: "center",
-          }}
-        >
-          <label style={{ fontSize: "12px" }}>
-            추천 우선순위{" "}
-            <select
-              value={priority}
-              onChange={(e) =>
-                setPriority(e.target.value as "price" | "quality" | "walk")
-              }
-            >
-              <option value="price">순절약액</option>
-              <option value="quality">높은 평점</option>
-              <option value="walk">짧은 도보</option>
-            </select>
-          </label>
-          <label style={{ fontSize: "12px" }}>
-            추천 최소 평점{" "}
-            <input
-              type="number"
-              step="0.1"
-              min={0}
-              max={10}
-              style={{ width: "60px" }}
-              value={minRating}
-              onChange={(e) => setMinRating(+e.target.value)}
-            />
-          </label>
-          <label style={{ fontSize: "12px" }}>
-            추천 최대 도보(분){" "}
-            <input
-              type="number"
-              min={0}
-              max={180}
-              style={{ width: "60px" }}
-              value={maxWalk}
-              onChange={(e) => setMaxWalk(+e.target.value)}
-            />
-          </label>
-          <button
-            type="button"
-            className="secondary"
-            disabled={loading}
-            onClick={() =>
-              void fetchSnapshot({ priority, minRating, maxWalk }, true)
-            }
-          >
-            {loading ? "불러오는 중…" : "설정 적용해 새로 받아보기"}
-          </button>
-        </div>
-      </div>
       <button
         className="secondary"
         onClick={() => open("compare", booking.id)}
       >
-        비슷한 숙소 비교 <ChevronRight size={16} />
+        약관 · 보증금 교차 비교 열기 <ChevronRight size={16} />
       </button>
     </article>
   );

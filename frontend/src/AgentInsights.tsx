@@ -1,15 +1,35 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Brain, Coins, PauseCircle, ShieldAlert } from "lucide-react";
 import type { Log, Proposal, Send, State } from "./api";
 
 export function AgentMemoryAndCostCard({ state }: { state: State }) {
   const queryClient = useQueryClient();
+  const cardRef = useRef<HTMLElement | null>(null);
   const [rule, setRule] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [justLearned, setJustLearned] = useState("");
   const rules = state.learnedRules ?? [];
   const tok = state.tokenSummary;
+
+  useEffect(() => {
+    let timer: number | undefined;
+    const onLearned = (ev: Event) => {
+      const detail = (ev as CustomEvent<string>).detail || "";
+      setJustLearned(detail || "새 개인 규칙이 AGENTS.md에 저장됐어요.");
+      window.setTimeout(() => {
+        cardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 120);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setJustLearned(""), 8000);
+    };
+    window.addEventListener("rebook:memory-learned", onLearned);
+    return () => {
+      window.removeEventListener("rebook:memory-learned", onLearned);
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   async function mutateMemory(payload: Record<string, string>) {
     setBusy(true);
@@ -21,6 +41,11 @@ export function AgentMemoryAndCostCard({ state }: { state: State }) {
         body: JSON.stringify(payload),
       });
       if (!res.ok) throw Error("메모리를 저장하지 못했어요.");
+      if (payload.action === "append" && payload.rule) {
+        setJustLearned(payload.rule);
+      } else if (payload.action === "reset") {
+        setJustLearned("");
+      }
       setRule("");
       await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     } catch (e) {
@@ -44,12 +69,17 @@ export function AgentMemoryAndCostCard({ state }: { state: State }) {
 
   return (
     <section
+      id="agent-memory-card"
+      ref={cardRef}
       className="card"
       style={{
         marginTop: "14px",
         padding: "20px 22px",
         display: "grid",
         gap: "14px",
+        borderColor: justLearned ? "#2563eb" : undefined,
+        boxShadow: justLearned ? "0 0 0 3px rgba(37, 99, 235, 0.16)" : undefined,
+        transition: "box-shadow 0.25s ease, border-color 0.25s ease",
       }}
     >
       <div className="pair" style={{ alignItems: "center" }}>
@@ -59,6 +89,22 @@ export function AgentMemoryAndCostCard({ state }: { state: State }) {
         </b>
         <span className="tag blue">{rules.length}개 학습</span>
       </div>
+      {justLearned && (
+        <div
+          style={{
+            background: "#eff6ff",
+            border: "1px solid #bfdbfe",
+            borderRadius: "10px",
+            padding: "10px 12px",
+            fontSize: "13px",
+            color: "#1e40af",
+            lineHeight: 1.5,
+          }}
+        >
+          <b>방금 AGENTS.md에 새 규칙을 학습했어요</b>
+          <div style={{ marginTop: "2px" }}>{justLearned}</div>
+        </div>
+      )}
       {rules.length === 0 ? (
         <p style={{ margin: 0, fontSize: "13px", lineHeight: 1.55, color: "var(--muted)" }}>
           제안을 거절하며 사유를 남기거나 아래에 입력하면 에이전트가 /memory/AGENTS.md에 기록하고,
