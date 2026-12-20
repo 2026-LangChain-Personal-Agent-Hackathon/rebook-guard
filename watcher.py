@@ -27,11 +27,13 @@ def run_once(*, notify=False):
         return
     for p in state.get("proposals", []):
         if p["id"] not in before_ids and p.get("status") == "PROPOSED":
+            import os
+
             send_proactive_alert_email(
                 summary=f"{p['old'].get('title', '예약')} 갈아타기 기회 (+{p.get('gain', 0):,}원)",
                 reasoning=p.get("reason", ""),
                 net_gain_krw=int(p.get("gain", 0)),
-                booking_url="http://127.0.0.1:8765",
+                booking_url=os.getenv("REBOOK_APP_URL", "http://127.0.0.1:8501"),
             )
 
 
