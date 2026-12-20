@@ -2761,11 +2761,106 @@ function Demo({
   );
 }
 
+function FormattedSource({ text }: { text: string }) {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return (
+    <div
+      style={{
+        background: "#f8fafc",
+        border: "1px solid #e6ecf3",
+        borderRadius: "10px",
+        padding: "12px 14px",
+        display: "grid",
+        gap: "6px",
+        fontSize: "13px",
+        lineHeight: 1.55,
+      }}
+    >
+      {lines.map((line, i) => {
+        const match = line.match(/^([^:：]{1,18})[:：]\s*(.+)$/);
+        if (match) {
+          return (
+            <div
+              key={i}
+              style={{
+                display: "grid",
+                gridTemplateColumns: "92px 1fr",
+                gap: "8px",
+                alignItems: "start",
+              }}
+            >
+              <span style={{ color: "var(--muted)", fontWeight: 600 }}>
+                {match[1].trim()}
+              </span>
+              <span style={{ color: "var(--ink)", wordBreak: "keep-all" }}>
+                {match[2].trim()}
+              </span>
+            </div>
+          );
+        }
+        return (
+          <div
+            key={i}
+            style={{
+              color: i === 0 ? "var(--ink)" : "var(--muted)",
+              fontWeight: i === 0 ? 600 : 400,
+            }}
+          >
+            {line}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function BookingInfo({ b, send }: { b: Booking; send: Send }) {
+  const infoRows: [string, string][] = [
+    ["예약처", `${b.platform} (${b.id})`],
+    ["일정 · 인원", `${b.start} ~ ${b.end} · ${b.guests}명`],
+    ...(b.kind === "flight" && (b.depart_time || b.return_time)
+      ? ([
+          [
+            "운항 시간",
+            [
+              b.depart_time ? `출국 ${b.depart_time}` : "",
+              b.return_time ? `귀국 ${b.return_time}` : "",
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          ],
+        ] as [string, string][])
+      : []),
+    [
+      "포함 조건",
+      [
+        b.kind === "hotel"
+          ? b.breakfast === null
+            ? "조식 미확인"
+            : b.breakfast
+              ? "조식 포함"
+              : "조식 미포함"
+          : b.direct === null
+            ? "경유 미확인"
+            : b.direct
+              ? "직항"
+              : "경유",
+        b.taxes === null ? "세금 미확인" : b.taxes ? "세금 포함" : "세금 별도",
+      ].join(" · "),
+    ],
+    [
+      "무료 취소",
+      b.until ? `${b.until.slice(0, 16).replace("T", " ")}까지` : "미확인",
+    ],
+    ["마감 후 수수료", won(b.penalty)],
+  ];
   return (
     <>
       <h3>{b.title}</h3>
-      <p>
+      <p style={{ color: "var(--muted)", fontSize: "13px" }}>
         {b.platform} · {b.id}
       </p>
       <div className="soft">
@@ -2779,13 +2874,38 @@ function BookingInfo({ b, send }: { b: Booking; send: Send }) {
           {b.start} – {b.end}
         </p>
       </div>
-      <b>예약 확인 내용</b>
-      <p>{b.source}</p>
-      <p>
-        무료 취소 종료 · {b.until?.slice(0, 16).replace("T", " ") || "미확인"}
-        <br />
-        종료 후 취소 수수료 · {won(b.penalty)}
-      </p>
+      <div
+        style={{
+          background: "#f8fafc",
+          border: "1px solid #e6ecf3",
+          borderRadius: "12px",
+          padding: "12px 14px",
+          display: "grid",
+          gap: "8px",
+          fontSize: "13px",
+        }}
+      >
+        {infoRows.map(([label, value]) => (
+          <div
+            key={label}
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              gap: "12px",
+              alignItems: "baseline",
+            }}
+          >
+            <span style={{ color: "var(--muted)", flexShrink: 0 }}>{label}</span>
+            <b style={{ color: "var(--ink)", textAlign: "right" }}>{value}</b>
+          </div>
+        ))}
+      </div>
+      <details className="guardbox">
+        <summary>예약 확인서 원문 보기</summary>
+        <div style={{ marginTop: "8px" }}>
+          <FormattedSource text={b.source} />
+        </div>
+      </details>
       <OfferForm b={b} send={send} />
     </>
   );
@@ -2911,16 +3031,20 @@ function LogInfo({ log: l, send }: { log: Log; send?: Send }) {
             </div>
           ))}
           {l.original && (
-            <div style={{ marginTop: "6px" }}>
+            <div style={{ marginTop: "8px" }}>
               <b>기존 예약 원문</b>
-              <p>{l.original.source}</p>
+              <div style={{ marginTop: "4px" }}>
+                <FormattedSource text={l.original.source} />
+              </div>
             </div>
           )}
           {l.offer && (
-            <div style={{ marginTop: "6px" }}>
+            <div style={{ marginTop: "8px" }}>
               <b>특가 원문</b>
-              <p>{l.offer.source}</p>
-              <p>
+              <div style={{ marginTop: "4px" }}>
+                <FormattedSource text={l.offer.source} />
+              </div>
+              <p style={{ marginTop: "6px" }}>
                 취소 수수료 {won(l.fee)} · 예상 절약액 {won(l.gain)}
               </p>
             </div>
