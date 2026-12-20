@@ -126,7 +126,8 @@ def seed():
 
 
 def sample_offer(key):
-    base = seed()["bookings"][int(key == "flight")]
+    is_flight = key in {"flight", "flight_deal", "flight_layover"}
+    base = seed()["bookings"][int(is_flight)]
     prices = {
         "onsite": 660000,
         "conflict": 660000,
@@ -139,18 +140,30 @@ def sample_offer(key):
         "increase": 810000,
         "better": 640000,
         "flight": 550000,
+        "flight_deal": 400000,
+        "flight_layover": 380000,
         "error": 650000,
     }
     price = prices[key]
     base.update(
         id=uuid4().hex,
         total=price,
-        platform="Skyscanner" if key == "flight" else "Trip.com",
+        platform="Skyscanner" if is_flight else "Trip.com",
         taxes=None if key == "unknown" else True,
         penalty=price,
     )
     if key == "flight":
         base["source"] = sample("02")["raw_email_body"] + " 세금 포함."
+    elif key == "flight_deal":
+        base.update(direct=True)
+        base["source"] = (
+            "대한항공 KE703 / KE704 · 왕복 직항, 2인 세금 포함 총액 400,000원."
+        )
+    elif key == "flight_layover":
+        base.update(direct=False)
+        base["source"] = (
+            "인천 ↔ 도쿄 나리타 1회 경유 특가 · 2인 세금 포함 총액 380,000원."
+        )
     else:
         base.update(breakfast=key != "breakfast", until="2027-01-13T23:59:00+09:00")
         meal = "조식 포함" if base["breakfast"] else "조식 미포함"

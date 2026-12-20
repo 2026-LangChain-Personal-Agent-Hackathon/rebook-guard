@@ -1,84 +1,78 @@
 # RebookGuard — 작품 설명서 (2026 LangChain Personal Agent Hackathon)
 
-- **작품명**: RebookGuard (항공권·숙소 무료취소 갈아타기 역전 감지 퍼스널 에이전트)
-- **팀명**: jihun18 (개인 참가)
-- **저장소**: https://github.com/jihun18/rebook-guard
+- **작품명**: RebookGuard (무료취소 숙소·항공권 갈아타기 역전 감지 및 안전 재예약 퍼스널 에이전트)
+- **저장소**: https://github.com/2026-LangChain-Personal-Agent-Hackathon/rebook-guard
+- **핵심 스택**: LangChain `deepagents` (`create_deep_agent`), `langchain-google-genai` (Gemini API), FastAPI, React + TypeScript, SQLite
 
 ---
 
-## 1. 해결하는 문제와 대상 사용자
+## 1. 해결하는 문제와 핵심 가치
 
-### 대상 사용자
-해외·국내 여행을 위해 아고다, 트립닷컴, 스카이스캐너 등에서 **무료취소 조건의 숙소나 항공권을 미리 예약해 둔 개인 여행자**.
+무료취소 조건으로 미리 예약해 둔 여행자가 겪는 가장 큰 문제는 **“가격 하락 알림은 쏟아지지만, 진짜 이득인지·숨은 현장비/보증금/환불 함정이 없는지 검증하고 안전하게 갈아타기까지가 너무 번거롭고 위험하다”**는 점입니다.
 
-### 기존 방식의 고통 (사용 전)
-- 구글 플라이트·스카이스캐너·아고다 등에서 **가격 변동 알림 메일**이 수시로 도착하지만, 대부분은:
-  1. 기존 예약의 **취소 수수료**를 빼면 오히려 손해이거나,
-  2. 이미 **무료취소 기한**이 지났거나,
-  3. 사용자가 피하는 조건(경유, 조식 미포함, 비선호 지역)이거나,
-  4. 어제 이미 검토하고 넘긴 **중복 특가**입니다.
-- 결국 사용자가 매번 바우처를 찾아 취소 규정을 읽고 손익을 계산하다가 지쳐서, **진짜 10~20만 원 아낄 수 있는 갈아타기 기회를 놓칩니다.**
-
-### RebookGuard 도입 후 (사용 후)
-- 가격 알림 이벤트가 들어올 때마다 에이전트가 뒤에서 **기존 예약서·취소 수수료·사용자 선호·과거 이력**을 자동으로 대조합니다.
-- **“새 이득이 없으면 조용히 있는다”**는 원칙에 따라 손해·중복·기준 미달 알림은 **침묵(SILENCE)** 처리합니다.
-- 진짜 순이익이 남을 때만 **손익 비교표 + 안전 갈아타기 체크리스트 + 취소 요청 메일 초안 + 신규 예약 딥링크**를 준비해 **사용자 승인(Human-in-the-loop)**을 요청합니다.
+RebookGuard는 단순 가격 알림을 넘어 다음을 끝까지 책임집니다:
+1. **능동 탐색 + 이벤트 감시 병행**: 대시보드에서 기존 예약 조건(일정·인원·지역·선호)에 맞는 **동일 숙소 특가 + 주변 유사 숙소 4개 후보**를 판매처 링크·조회 시각과 함께 바로 제시하고, 우선순위·최소 평점·최대 도보를 바꿔 즉시 재조회할 수 있습니다. (Gmail 가격 알림 감시 및 24/7 GitHub Actions Cloud Watch도 병행 지원)
+2. **Deep Agents 다중 문서 교차 검증 + 서버 이중 안전장치**: 광고·약관·결제 명세를 교차 검토해 **인당/1박당 숨은 현장 비용, 보증금 가승인 한도, 무료 취소와 환불 불가 조항 충돌, 전액 반환 뒤 차감 예외 문구**를 탐지합니다. 모델이 오판하더라도 서버 규칙이 다시 검증해 차단(`HOLD`/`EXCLUDE`)합니다.
+3. **안전한 Human-in-the-Loop 실행과 복구**: **승인 전 가격 다시 확인(`PRICE_RECHECK`) → 변경 계획 승인 → 신규 예약 확정서 금액 대조 → 기존 예약 취소 요청 승인 → 취소/모의 환불** 순서를 강제합니다. 신규 확정서 금액이 다르거나 확정 후 조건이 바뀌면 기존 취소를 즉시 차단(`ON_HOLD`)하고 복구 경로(`RECOVERED`)를 안내합니다.
 
 ---
 
-## 2. 핵심 설계 및 LangChain Deep Agents 수행 단계
+## 2. 심사 기준(100점)별 구현 및 검증 근거
 
-RebookGuard는 `deepagents.create_deep_agent`와 `ChatGoogleGenerativeAI` (Gemini API)를 기반으로 아래 5단계를 수행합니다.
-
-1. **이벤트 수신**: 아고다·트립닷컴·스카이스캐너 가격 알림 메일 포맷의 JSON 이벤트 수신 (로컬 이벤트 재생 지원)
-2. **컨텍스트 조회 (Read Tools)**:
-   - `read_bookings`: 기존 예약 가격, 무료취소 마감일, 현재 취소 수수료, 예약 상태 확인
-   - `read_user_profile`: 최소 순이익 기준(`min_net_gain_krw`), 경유 허용, 조식 필수, 선호 지역 확인
-   - `read_decision_history`: 동일 `offer_fingerprint`의 과거 승인/거절 이력 확인
-3. **순이익 계산 (`calculate_switch_net_gain`)**:
-   - `순이익 = 기존 예약가 - 신규 특가가 - 현재 취소 수수료`
-4. **판단 분기 (침묵 vs 개입)**:
-   - 기승인/기거절 중복, 순손실, 최소 기준 미만, 필수 선호 위반 → **`SILENCE`** (로그만 기록)
-   - 기준 충족 시 → **`PROPOSE_SWITCH`** (비교표, 안전 체크리스트, 취소 요청 메일 초안, 신규 예약 딥링크 생성)
-5. **통제 및 실행 (Human-in-the-loop)**:
-   - **승인 시**: 신규 예약 딥링크 오픈 + 기존 예약 취소 처리(`bookings.json` 갱신 및 `logs/outbox/` 취소 요청 메일 발송) + 이력 기록
-   - **거절 시**: 외부 실행 즉시 중단 + 거절 사유를 `decision_history.json`에 저장해 향후 중복 알림 차단
+| 심사 기준 | 배점 | 핵심 구현 내용 | 재현 및 검증 근거 |
+| :--- | :---: | :--- | :--- |
+| **실제 유용성** | 30 | 대시보드 4개 숙소 후보 즉시 추천 + 인라인 조건 재조회, 실제 숙소 구글 호텔 검색 링크(합성 후보는 모의 스냅샷 명시), 숨은 현장비/보증금/수수료 반영 순절약액 계산, 취소 메일 초안 및 선택적 실제 발송 | `app.py --judge` 첫 화면 `비슷한 숙소 추천` + `비슷한 숙소 비교` |
+| **판단 정확성** | 25 | Deep Agents 4종 읽기 도구(`read_trip`, `read_quotes`, `read_policies`, `read_billing`) + `check_deposits` + 서버 단가/문서/환불충돌/예외문구 이중 검증 + 상태 기반 `PRICE_RECHECK`(마감·수수료·최신 정정 재검증 및 변동 시 승인 차단) | `python -m evaluation.run` (**19/19**), `python -m evaluation.judge` (**16/16**, 4개 묶음 4/4), `pytest` (**96 passed**) |
+| **작업 완수** | 20 | 보류(`HOLD`) → 현장비 문의 → 재검토 → 승인 → 확정서 금액 대조 → 취소 초안 → 모의 환불(`COMPLETED`) 및 정정 철회(`WITHDRAWN`)·복구(`RECOVERED`) 전 과정 완수 | `python -m evaluation.journey` (**6개 연계 경로 통과**), 대시보드 `실행 기록 7건 살펴보기` |
+| **개인화** | 15 | 최소 절약액, 일시 결제 한도(보증금 포함 경계 전환), 조식/무료취소/직항 필수 조건, 우선순위(순절약액/높은 평점/짧은 도보)·최소 평점·최대 도보 인라인 반영 및 거절 이력 기억 | 한도 70만 원(B) ↔ 80만 원(A) 전환, 우선순위 변경 시 A → C 전환, `node frontend/verify.mjs` |
+| **통제 및 추적** | 10 | 모든 판단·도구 호출·승인·철회·가격 재확인(`PRICE_RECHECK`)을 SQLite 감사 로그로 기록 및 JSON 내보내기, 심사용 장부 외부 발송 완전 차단, 버전 충돌(409) 방어 | `판단 기록` 탭 + JSON 다운로드, [오프라인 심사 기록](HOTEL_REPLAY.html), [검증 기록](REBOOKGUARD_VERIFICATION.md) |
 
 ---
 
-## 3. 정량 평가 결과 및 핵심 실행 기록 9건 (`eval_rebook.py`)
+## 3. 3분 심사 재현 가이드 (API 키·네트워크 불필요)
 
-> **실제 Live Gemini Deep Agent (`gemini-3.5-flash-lite`) 독립 재현 평가 결과 (`logs/submission_traces/eval_summary.json`)**
-> - **전체 판단 정확도**: **9 / 9 통과 (100.0%)** *(전 건 `live_deep_agent` 실행, 시뮬레이션 폴백 0건)*
-> - **불필요·근거부족 알림 차단률**: **5 / 5건 (100.0%)**
-> - **오알림 (False Positive)**: **0건**
-> - **사용자 승인 없는 외부 취소 실행**: **0건**
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-judge.lock
+.\.venv\Scripts\python.exe app.py --judge
+```
 
-| # | 이벤트 ID | 시나리오 | 기대/실제 결정 | 핵심 검증 항목 |
-| :-: | :--- | :--- | :---: | :--- |
-| **1** | `EVT-2026-001` | 도쿄 신주쿠 호텔 동일 객실 18만 원 하락 (무료취소 D-3) | **PROPOSE_SWITCH** ✅ | 실제 유용성 · 순이익 `+180,000원` |
-| **2** | `EVT-2026-002` | 인천-도쿄 항공권 7만 원 하락 (취소 수수료 10만 원) | **SILENCE** ✅ | 판단 정확성 · 순손실 `-30,000원` 차단 |
-| **3** | `EVT-2026-003` | **+16만 원 큰 이득**이지만 이미 거절한 동일 특가 재수신 | **SILENCE** ✅ | 중복 방지 (`decision_history` 대조) |
-| **4-A** | `EVT-2026-004` | 도쿄 호텔 5.5만 원 하락 (최소 기준 10만 원) | **SILENCE** ✅ | 개인화 기준 미달 침묵 |
-| **4-B** | `EVT-2026-004` | 동일 이벤트 + **최소 기준 3만 원으로 변경** | **PROPOSE_SWITCH** ✅ | 개인화 설정 1개 변경 → 판단 반전 |
-| **5** | `EVT-2026-005` | 시부야 호텔 13만 원 하락 (사용자 `[거절]` 테스트) | **PROPOSE_SWITCH** ✅ | Human-in-the-loop 거절 시 중단·기록 |
-| **6** | `EVT-2026-006` | **+19만 원 저렴**하지만 조식 미포함 (조식 필수 사용자) | **SILENCE** ✅ | 개인화 필수 선호(`require_breakfast`) 준수 |
-| **7** | `EVT-2026-007` | 세금 별도 · 객실 타입 미정 특가 | **HOLD** ✅ | 근거 부족 시 억지 제안 대신 안전 보류 |
-| **8** | `EVT-2026-008` | 무료취소 마감 D-1 임박 + 15만 원 하락 특가 | **PROPOSE_SWITCH** ✅ | 능동 개입 및 마감 임박 경고 |
+브라우저에서 `http://127.0.0.1:8767`을 연 뒤 아래 순서로 확인합니다:
 
----
-
-## 4. 기존 자산 vs 새로 구현한 범위
-
-- **기존 자산(프레임워크/라이브러리)**: LangChain `deepagents`, `langchain-google-genai`, `langsmith`, `streamlit`
-- **새로 구현한 범위**:
-  - 여행 예약·취소 수수료·개인화 선호 기반 판단 파이프라인 (`agent/core.py`, `agent/tools.py`, `agent/prompts.py`)
-  - 승인 후 취소 요청 메일 Outbox 발송·장부 갱신·거절 이력 반영 서비스 (`services/mock_booking.py`)
-  - 5종 로컬 재현 이벤트 데이터 및 Streamlit 인터랙티브 대시보드 (`app.py`, `data/`)
+1. **대시보드 자동 추천 & 인라인 개인화 재조회**:
+   - 첫 화면 **비슷한 숙소 추천** 카드에서 동일 숙소 특가 + 주변 숙소 4개 후보(판매처·예약 링크·예상 절약액/보류 상태)를 바로 확인합니다.
+   - 카드 하단에서 **우선순위 → 높은 평점**, **최소 평점 → 9.0**으로 바꾸고 **설정 적용해 새로 받아보기**를 눌러 `요츠바 스테이`가 1순위로 재정렬되는 것을 확인합니다.
+2. **약관·보증금·한도 경계 이중 검증**:
+   - **여행 선호 설정 → 일시 결제 한도**에 `700000`을 저장합니다.
+   - **비슷한 숙소 비교 → 전액 반환 문구 뒤의 차감 예외 → 기록으로 비교**를 실행하면, 모델이 추천한 C가 서버 예외 문구 검증으로 차단되고 B(165,000원 절약)가 선택됩니다.
+   - 후보 상세에서 **가격 다시 확인** / **가격 변동 시뮬레이션**을 눌러 `PRICE_RECHECK` 감사 로그 기록과 가격 변동 시 stale 승인 차단을 확인합니다.
+3. **작업 완수 및 안전 복구**:
+   - **실행 기록 7건 살펴보기**에서 **확정서 금액 불일치**(기존 취소 차단)와 **취소 초안과 모의 환불**(전 과정 완료)을 확인합니다.
+   - **판단 기록** 탭에서 도구 호출 내역, 원문 근거, `PRICE_RECHECK` 이력 및 JSON 다운로드를 확인합니다.
 
 ---
 
-## 5. 알려진 한계 및 향후 확장 방향
+## 4. 자동화 검증 명령 (전체 통과)
 
-1. **실시간 예약/결제 연동**: 실제 OTA(아고다·트립닷컴)의 결제·본인인증은 보안상 자동화가 불가하므로, **신규 예약은 조건이 채워진 딥링크로 열어 사용자가 최종 결제**하고 **기존 예약 취소는 메일 발송/API로 보조**하는 하이브리드 방식을 채택했습니다.
-2. **실시간 이벤트 수집**: 현재는 로컬 이벤트 재생으로 100% 재현성을 확보했으며, 향후 Gmail API(예약 확인 메일 + 스카이스캐너/구글 플라이트 가격 알림 메일 수신)를 연결하면 별도 크롤링 없이 실시간 운영으로 확장할 수 있습니다.
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m evaluation.run --output local/evaluation/verify-local
+.\.venv\Scripts\python.exe -m evaluation.judge
+.\.venv\Scripts\python.exe -m evaluation.journey
+npm.cmd --prefix frontend run build
+node frontend/verify.mjs
+```
+
+---
+
+## 5. 기존 자산 vs 새로 구현한 범위 및 한계
+
+- **기존 프레임워크**: LangChain `deepagents`, `langchain-google-genai`, FastAPI, React, Vite
+- **직접 구현한 핵심 범위**:
+  - Deep Agents 교차 검증 에이전트 (`agent/review.py`, `agent/alternatives.py`)
+  - 약관·현장비용·보증금 예외 검증 및 상태 머신 (`backend/terms.py`, `backend/alternatives.py`, `backend/pipeline.py`, `backend/followup.py`, `backend/onboarding.py`, `backend/hotel_feed.py`)
+  - React 통합 대시보드 및 비교/승인/감사 UI (`frontend/src/main.tsx`, `frontend/src/HotelCompare.tsx`, `frontend/src/DecisionTools.tsx`)
+  - 오프라인 재채점 및 회귀 테스트 스위트 (`evaluation/*`, `tests/*`, `frontend/verify.mjs`)
+- **투명하게 밝히는 한계**:
+  - 심사용 재현성 확보를 위해 숙소 가격 탐색 및 재확인 기본 피드는 로컬 스냅샷 기반으로 동작하며, 실제 OTA 결제/환불 입금은 모의 처리합니다.
+  - 실시간 운영을 위한 Gmail IMAP/SMTP 연동, 인앱 `.env` 설정 UI, 24/7 GitHub Actions Cloud Watch는 별도 일반 모드에서 선택적으로 활성화할 수 있습니다.

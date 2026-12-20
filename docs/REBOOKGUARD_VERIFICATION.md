@@ -1,5 +1,10 @@
 # RebookGuard 검증 및 심사 관점 평가
 
+## 최신 추가 검증 (대시보드 스냅샷 탐색 · 상태 기반 가격 재확인)
+
+- Python 자동 테스트 **96건 전체 통과** (`pytest -q`, `tests/test_hotel_feed.py` 4건 포함: 합성/실제 숙소 메타 구분, 거절 이력 제외, 마감·수수료·최신 정정 재검증, `PRICE_RECHECK` 감사 로그 기록 및 변동 시 stale 승인 422 차단).
+- `evaluation.run` **19/19**, `evaluation.judge` **16/16** (4묶음 4/4), `evaluation.journey` **6/6**, React 빌드 및 `frontend/verify.mjs` **10개 브라우저 E2E 시나리오 전체 통과**.
+
 ## 여행 초기 설정 및 감시 추가 검증
 
 - 새 로컬 테스트 4건을 포함해 Python 자동 테스트 92건 통과. 수동 항공권의 미확정 후보 등록, 심사 모의 감시, 감시 대상 한정 및 중복 실행 방지, Gemini 호출 한도 장애 시 미등록 검사.

@@ -5,6 +5,7 @@ import {
   QueryClientProvider,
   useQuery,
   useMutation,
+  useQueryClient,
 } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Switch from "@radix-ui/react-switch";
@@ -106,6 +107,7 @@ function Dashboard() {
     [filter, setFilter] = useState("all");
   const [issue, showIssue] = useState("");
   const [queue, setQueue] = useState<string[]>([]);
+  const [inbox, setInbox] = useState<string[]>([]);
   useEffect(() => {
     if (notice) {
       const timer = setTimeout(() => tell(""), 4000);
@@ -662,6 +664,62 @@ function Dashboard() {
             </button>
             <div className="columns">
               <section>
+                {inbox.length > 0 && (
+                  <article className="card" style={{ marginBottom: "14px" }}>
+                    <div className="pair" style={{ marginBottom: "8px" }}>
+                      <b>생성된 이벤트 ({inbox.length}건 · 직접 눌러 실행)</b>
+                      <button
+                        type="button"
+                        className="textbtn"
+                        onClick={() => setInbox([])}
+                      >
+                        목록 닫기
+                      </button>
+                    </div>
+                    <div style={{ display: "grid", gap: "8px" }}>
+                      {inbox.map((key) => {
+                        const info = scenarios.find(([k]) => k === key);
+                        if (!info) return null;
+                        return (
+                          <div
+                            key={key}
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              gap: "10px",
+                              padding: "8px 10px",
+                              borderRadius: "10px",
+                              background: "#f4f6fa",
+                            }}
+                          >
+                            <div>
+                              <b style={{ fontSize: "13px", display: "block" }}>
+                                {info[1]}
+                              </b>
+                              <small style={{ color: "var(--muted)" }}>
+                                {info[2]}
+                              </small>
+                            </div>
+                            <button
+                              type="button"
+                              className="secondary"
+                              disabled={mutation.isPending}
+                              onClick={() => {
+                                setInbox((prev) =>
+                                  prev.filter((item) => item !== key),
+                                );
+                                send({ action: "replay", key }, false);
+                              }}
+                            >
+                              실행
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </article>
+                )}
                 <div className="sectionTitle">
                   <h2>
                     예약 변경 기회 <em>{current.length}</em>
@@ -738,16 +796,26 @@ function Dashboard() {
             ) : tab === 2 ? (
               <>
                 <h2>기존 예약 가격 변경</h2>
-                {current.filter((p) => !p.alternative).map(offerCard)}
-                {!current.some((p) => !p.alternative) && (
+                {current
+                  .filter((p) => !p.alternative || p.offer.title === p.old.title)
+                  .map(offerCard)}
+                {!current.some(
+                  (p) => !p.alternative || p.offer.title === p.old.title,
+                ) && (
                   <p className="card empty">
                     진행 중인 가격 변경 제안이 없어요.
                   </p>
                 )}
-                {current.some((p) => p.alternative) && (
+                {current.some(
+                  (p) => p.alternative && p.offer.title !== p.old.title,
+                ) && (
                   <>
                     <h2 className="next">대안 숙소 변경 진행</h2>
-                    {current.filter((p) => p.alternative).map(offerCard)}
+                    {current
+                      .filter(
+                        (p) => p.alternative && p.offer.title !== p.old.title,
+                      )
+                      .map(offerCard)}
                   </>
                 )}
                 <HotelOpportunities state={s} open={open} />
@@ -863,6 +931,18 @@ function Dashboard() {
                 <Demo
                   s={s}
                   send={send}
+                  stageEvents={() => {
+                    setInbox([
+                      "flight_deal",
+                      "flight_layover",
+                      "deal",
+                      "breakfast",
+                      "increase",
+                      "better",
+                    ]);
+                    set(null);
+                    nav(0);
+                  }}
                   start={() => {
                     if (
                       confirm(
@@ -1005,6 +1085,52 @@ function ProposalHighlights({
   );
 }
 
+function platformManageUrl(platform: string): { label: string; url: string } {
+  const key = platform.toLowerCase();
+  if (key.includes("agoda") || key.includes("아고다")) {
+    return {
+      label: "Agoda 내 예약 관리 (취소 페이지)",
+      url: "https://www.agoda.com/account/bookings.html",
+    };
+  }
+  if (key.includes("trip") || key.includes("트립")) {
+    return {
+      label: "Trip.com 내 예약 관리 (취소 페이지)",
+      url: "https://kr.trip.com/myaccount/bookings",
+    };
+  }
+  if (key.includes("booking") || key.includes("부킹")) {
+    return {
+      label: "Booking.com 내 예약 관리 (취소 페이지)",
+      url: "https://secure.booking.com/myreservations.html",
+    };
+  }
+  if (key.includes("expedia") || key.includes("익스피디아")) {
+    return {
+      label: "Expedia 내 여행 (취소 페이지)",
+      url: "https://www.expedia.co.kr/trips",
+    };
+  }
+  if (key.includes("hotels") || key.includes("호텔스닷컴")) {
+    return {
+      label: "Hotels.com 내 여행 (취소 페이지)",
+      url: "https://kr.hotels.com/trips",
+    };
+  }
+  if (key.includes("airbnb") || key.includes("에어비앤비")) {
+    return {
+      label: "Airbnb 여행 관리 (취소 페이지)",
+      url: "https://www.airbnb.co.kr/trips/v1",
+    };
+  }
+  return {
+    label: `${platform} 예약 관리·취소 검색`,
+    url:
+      "https://www.google.com/search?q=" +
+      encodeURIComponent(`${platform} 예약 관리 취소`),
+  };
+}
+
 function Detail({
   p,
   send,
@@ -1017,6 +1143,38 @@ function Detail({
   const a = p.old,
     b = p.offer;
   const [copied, setCopied] = useState(false);
+  const [rechecking, setRechecking] = useState(false);
+  const [recheckInfo, setRecheckInfo] = useState<{
+    message: string;
+    sourceUrl: string | null;
+    checkedAt: string;
+    changed: boolean;
+  } | null>(null);
+  const queryClient = useQueryClient();
+  const recheckProposalPrice = async () => {
+    setRechecking(true);
+    try {
+      const res = await fetch("/api/hotels/recheck", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          booking_id: a.id,
+          proposal_id: p.id,
+        }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        message: string;
+        sourceUrl: string | null;
+        checkedAt: string;
+        changed: boolean;
+      };
+      setRecheckInfo(data);
+      void queryClient.invalidateQueries({ queryKey: ["state"] });
+    } finally {
+      setRechecking(false);
+    }
+  };
   const rows: [string, (v: Booking) => string][] = [
     ["숙소·상품", (v) => v.title],
     ["예약처", (v) => v.platform],
@@ -1142,6 +1300,35 @@ function Detail({
               <input type="checkbox" /> {item}
             </label>
           ))}
+          {stage === 0 && a.kind === "hotel" && (
+            <div style={{ marginTop: "8px", display: "grid", gap: "6px" }}>
+              <button
+                type="button"
+                className="secondary"
+                disabled={rechecking}
+                onClick={() => void recheckProposalPrice()}
+              >
+                {rechecking ? "최신 가격 확인 중…" : "승인 전 가격 다시 확인"}
+              </button>
+              {recheckInfo && (
+                <small>
+                  <b>{recheckInfo.message}</b> · 조회 {recheckInfo.checkedAt}
+                  {recheckInfo.sourceUrl && (
+                    <>
+                      {" · "}
+                      <a
+                        href={recheckInfo.sourceUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        구글 호텔 검색
+                      </a>
+                    </>
+                  )}
+                </small>
+              )}
+            </div>
+          )}
           <small>
             이 화면에서만 쓰는 메모입니다. 실시간 가격 조회나 결제는 하지
             않아요.
@@ -1170,6 +1357,48 @@ function Detail({
             {stage + 1} / 6 · {info[stage]}
           </b>
         </>
+      )}
+      {stage >= 1 && stage <= 4 && (
+        <div
+          className="guardbox"
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "8px",
+          }}
+        >
+          <div>
+            <b>기존 예약 취소·관리 바로가기</b>
+            <p style={{ margin: "2px 0 0" }}>
+              <small>
+                {a.platform} · 예약번호 {a.id}
+                {stage === 1
+                  ? " (새 예약 확정 후 기존 예약을 취소하세요)"
+                  : ""}
+              </small>
+            </p>
+          </div>
+          <a
+            className="secondary"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              textDecoration: "none",
+              padding: "8px 12px",
+              borderRadius: "10px",
+              fontSize: "13px",
+              fontWeight: 600,
+            }}
+            href={platformManageUrl(a.platform).url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {platformManageUrl(a.platform).label} ↗
+          </a>
+        </div>
       )}
       {p.draft && p.status !== "ON_HOLD" && (
         <details>
@@ -1624,6 +1853,269 @@ function Onboarding({
     </section>
   );
 }
+type SnapshotCandidateRow = {
+  quote: {
+    code: string;
+    title: string;
+    rating: number;
+    walk: number;
+    size: number;
+    total: number;
+  };
+  decision: string;
+  gain: number | null;
+  reason: string;
+};
+
+type SnapshotDiscoverResponse = {
+  snapshotAt: string;
+  ranking: string[];
+  rankedRows: SnapshotCandidateRow[];
+  meta: Record<
+    string,
+    {
+      vendor: string;
+      sourceUrl: string | null;
+      isSynthetic?: boolean;
+      checkedAt: string;
+    }
+  >;
+};
+
+function HotelOpportunityCard({
+  booking,
+  profile,
+  comparison,
+  open,
+}: {
+  booking: Booking;
+  profile: Profile;
+  comparison?: NonNullable<State["hotelRecommendations"]>[number];
+  open: (type: Panel["type"], id?: string) => void;
+}) {
+  const suggestions =
+    comparison?.rows.filter((row) => row.quote.title !== booking.title) ?? [];
+  const [priority, setPriority] = useState<"price" | "quality" | "walk">(
+    profile.hotel_priority ?? "price",
+  );
+  const [minRating, setMinRating] = useState<number>(
+    profile.hotel_min_rating ?? 8.0,
+  );
+  const [maxWalk, setMaxWalk] = useState<number>(
+    profile.hotel_max_walk ?? 12,
+  );
+  const [snapshot, setSnapshot] = useState<SnapshotDiscoverResponse | null>(
+    null,
+  );
+  const [customActive, setCustomActive] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const fetchSnapshot = async (
+    opts?: {
+      priority?: "price" | "quality" | "walk";
+      minRating?: number;
+      maxWalk?: number;
+    },
+    markCustom = false,
+  ) => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/hotels/discover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          booking_id: booking.id,
+          priority: opts?.priority ?? priority,
+          min_rating: opts?.minRating ?? minRating,
+          max_walk: opts?.maxWalk ?? maxWalk,
+        }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as SnapshotDiscoverResponse;
+      setSnapshot(data);
+      if (markCustom) setCustomActive(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void fetchSnapshot(
+      {
+        priority: profile.hotel_priority ?? "price",
+        minRating: profile.hotel_min_rating ?? 8.0,
+        maxWalk: profile.hotel_max_walk ?? 12,
+      },
+      false,
+    );
+  }, [
+    booking.id,
+    profile.hotel_priority,
+    profile.hotel_min_rating,
+    profile.hotel_max_walk,
+  ]);
+
+  const displayRows =
+    snapshot?.rankedRows
+      .filter((row) => row.quote.title !== booking.title)
+      .slice(0, 4) ?? [];
+
+  return (
+    <article className="card hotelOpportunity">
+      <div className="pair">
+        <b>{booking.title}</b>
+        <small>
+          {customActive && snapshot
+            ? `미리보기 조건 적용 · ${snapshot.snapshotAt} (영구 저장은 여행 선호 설정)`
+            : comparison?.source ||
+              (snapshot
+                ? `자동 가격 탐색 스냅샷 · ${snapshot.snapshotAt}`
+                : "숙소 후보를 불러오는 중…")}
+        </small>
+      </div>
+      {displayRows.length
+        ? displayRows.map((row, idx) => {
+            const meta = snapshot?.meta[row.quote.code];
+            const isAltRecommended = row.decision === "PROPOSE_SWITCH";
+            const badge = isAltRecommended
+              ? idx === 0
+                ? "우선 추천"
+                : `대안 ${idx + 1}`
+              : row.decision === "EXCLUDE"
+                ? "조건 미충족"
+                : "확인 보류";
+            return (
+              <div
+                className={
+                  isAltRecommended ? "hotelCandidate" : "snapshotCandidate"
+                }
+                key={row.quote.code}
+              >
+                <span className="candidateIcon">
+                  <Hotel size={23} />
+                </span>
+                <div>
+                  <small>
+                    {badge} · 평점 {row.quote.rating} · 역 도보 {row.quote.walk}
+                    분{meta ? ` · ${meta.vendor}` : ""}
+                    {meta?.sourceUrl && (
+                      <>
+                        {" · "}
+                        <a
+                          href={meta.sourceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          구글 호텔 검색
+                        </a>
+                      </>
+                    )}
+                  </small>
+                  <b>{row.quote.title}</b>
+                </div>
+                <strong>
+                  {row.gain !== null
+                    ? `${won(row.gain)} 절약`
+                    : won(row.quote.total)}
+                </strong>
+              </div>
+            );
+          })
+        : suggestions.slice(0, 3).map((row, i) => (
+            <div className="hotelCandidate" key={row.quote.code}>
+              <span className="candidateIcon">
+                <Hotel size={23} />
+              </span>
+              <div>
+                <small>
+                  {i === 0 ? "우선 추천" : "대안 " + (i + 1)} · 평점{" "}
+                  {row.quote.rating} · 역 도보 {row.quote.walk}분
+                </small>
+                <b>{row.quote.title}</b>
+              </div>
+              <strong>{won(row.gain)} 절약</strong>
+            </div>
+          ))}
+      {comparison && !suggestions.length && !displayRows.length && (
+        <p>현재 여행 조건에 맞는 대안이 없어요.</p>
+      )}
+      <div
+        className="snapshotFilterBar"
+        style={{
+          display: "grid",
+          gap: "8px",
+          marginTop: "8px",
+          padding: "10px 12px",
+          borderRadius: "12px",
+          background: "#f4f6fa",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "8px",
+            alignItems: "center",
+          }}
+        >
+          <label style={{ fontSize: "12px" }}>
+            추천 우선순위{" "}
+            <select
+              value={priority}
+              onChange={(e) =>
+                setPriority(e.target.value as "price" | "quality" | "walk")
+              }
+            >
+              <option value="price">순절약액</option>
+              <option value="quality">높은 평점</option>
+              <option value="walk">짧은 도보</option>
+            </select>
+          </label>
+          <label style={{ fontSize: "12px" }}>
+            추천 최소 평점{" "}
+            <input
+              type="number"
+              step="0.1"
+              min={0}
+              max={10}
+              style={{ width: "60px" }}
+              value={minRating}
+              onChange={(e) => setMinRating(+e.target.value)}
+            />
+          </label>
+          <label style={{ fontSize: "12px" }}>
+            추천 최대 도보(분){" "}
+            <input
+              type="number"
+              min={0}
+              max={180}
+              style={{ width: "60px" }}
+              value={maxWalk}
+              onChange={(e) => setMaxWalk(+e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="secondary"
+            disabled={loading}
+            onClick={() =>
+              void fetchSnapshot({ priority, minRating, maxWalk }, true)
+            }
+          >
+            {loading ? "불러오는 중…" : "설정 적용해 새로 받아보기"}
+          </button>
+        </div>
+      </div>
+      <button
+        className="secondary"
+        onClick={() => open("compare", booking.id)}
+      >
+        비슷한 숙소 비교 <ChevronRight size={16} />
+      </button>
+    </article>
+  );
+}
+
 function HotelOpportunities({
   state,
   open,
@@ -1644,48 +2136,17 @@ function HotelOpportunities({
         <h2>비슷한 숙소 추천</h2>
         <span className="tag blue">저장한 여행 조건 적용</span>
       </div>
-      {hotels.map((booking) => {
-        const comparison = state.hotelRecommendations?.find(
-          (item) => item.bookingId === booking.id,
-        );
-        const suggestions =
-          comparison?.rows.filter((row) => row.quote.title !== booking.title) ??
-          [];
-        return (
-          <article className="card hotelOpportunity" key={booking.id}>
-            <div className="pair">
-              <b>{booking.title}</b>
-              <small>
-                {comparison?.source || "실제 견적을 추가하면 비교할 수 있어요"}
-              </small>
-            </div>
-            {suggestions.slice(0, 3).map((row, i) => (
-              <div className="hotelCandidate" key={row.quote.code}>
-                <span className="candidateIcon">
-                  <Hotel size={23} />
-                </span>
-                <div>
-                  <small>
-                    {i === 0 ? "우선 추천" : "대안 " + (i + 1)} · 평점{" "}
-                    {row.quote.rating} · 역 도보 {row.quote.walk}분
-                  </small>
-                  <b>{row.quote.title}</b>
-                </div>
-                <strong>{won(row.gain)} 절약</strong>
-              </div>
-            ))}
-            {comparison && !suggestions.length && (
-              <p>현재 여행 조건에 맞는 대안이 없어요.</p>
-            )}
-            <button
-              className="secondary"
-              onClick={() => open("compare", booking.id)}
-            >
-              비슷한 숙소 비교 <ChevronRight size={16} />
-            </button>
-          </article>
-        );
-      })}
+      {hotels.map((booking) => (
+        <HotelOpportunityCard
+          key={booking.id}
+          booking={booking}
+          profile={state.profile}
+          comparison={state.hotelRecommendations?.find(
+            (item) => item.bookingId === booking.id,
+          )}
+          open={open}
+        />
+      ))}
     </section>
   );
 }
@@ -2022,7 +2483,17 @@ function Archive() {
   );
 }
 
-function Demo({ s, send, start }: { s: State; send: Send; start: () => void }) {
+function Demo({
+  s,
+  send,
+  start,
+  stageEvents,
+}: {
+  s: State;
+  send: Send;
+  start: () => void;
+  stageEvents: () => void;
+}) {
   return (
     <>
       <div className="pair">
@@ -2043,9 +2514,14 @@ function Demo({ s, send, start }: { s: State; send: Send; start: () => void }) {
         </p>
       ) : (
         <>
-          <button className="primary w-full mb-4" onClick={start}>
-            <Play size={15} /> 6개 이벤트 자동 재생
-          </button>
+          <div style={{ display: "grid", gap: "8px", marginBottom: "14px" }}>
+            <button className="primary w-full" onClick={stageEvents}>
+              <Play size={15} /> 이벤트 목록 생성 (직접 눌러 실행)
+            </button>
+            <button className="secondary w-full" onClick={start}>
+              <Play size={15} /> 6개 이벤트 자동 재생
+            </button>
+          </div>
           <div className="demoGrid">
             {scenarios.map(([key, title, sub]) => (
               <button key={key} onClick={() => send({ action: "replay", key })}>

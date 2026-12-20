@@ -1128,17 +1128,17 @@ input[type="range"] {
 .hotelOpportunity {padding:16px 20px;margin:10px 0;}
 .hotelOpportunity .pair {flex-wrap:wrap;gap:6px;}
 .hotelOpportunity .pair small {color:var(--muted);font-size:12px;}
-.hotelCandidate {display:grid;grid-template-columns:54px 1fr auto;gap:12px;align-items:center;border-top:1px solid var(--line);padding:11px 0;}
-.hotelCandidate img {width:54px;height:48px;object-fit:cover;border-radius:8px;}
-.hotelCandidate b,.hotelCandidate small {display:block;}
-.hotelCandidate small {color:var(--muted);font-size:12px;margin-bottom:3px;}
-.hotelCandidate strong {color:var(--green);font-size:14px;}
+.hotelCandidate,.snapshotCandidate {display:grid;grid-template-columns:54px 1fr auto;gap:12px;align-items:center;border-top:1px solid var(--line);padding:11px 0;}
+.hotelCandidate img,.snapshotCandidate img {width:54px;height:48px;object-fit:cover;border-radius:8px;}
+.hotelCandidate b,.hotelCandidate small,.snapshotCandidate b,.snapshotCandidate small {display:block;}
+.hotelCandidate small,.snapshotCandidate small {color:var(--muted);font-size:12px;margin-bottom:3px;}
+.hotelCandidate strong,.snapshotCandidate strong {color:var(--green);font-size:14px;}
 .hotelOpportunity .secondary {width:100%;margin-top:8px;}
 .tripInputs input,.tripInputs select {width:100%;min-width:0;border:1px solid #bdcfe1;background:white;padding:9px;border-radius:8px;}
 .tripInputs h3 {margin:8px 0;font-size:16px;}
 .tripInputs p {font-size:13px;color:var(--muted);}
 .tripGrid {display:grid;grid-template-columns:1fr 1fr;gap:12px;}
-@media(max-width:600px){.tripPlan{align-items:flex-start;flex-direction:column;padding:17px;}.tripPlan .primary{width:100%;}.hotelOpportunity{padding:14px;}.hotelCandidate{grid-template-columns:42px minmax(0,1fr) auto;gap:8px;}.hotelCandidate img{width:42px;height:42px;}.hotelCandidate strong{font-size:12px;}.hotelCandidate b{font-size:14px;}}
+@media(max-width:600px){.tripPlan{align-items:flex-start;flex-direction:column;padding:17px;}.tripPlan .primary{width:100%;}.hotelOpportunity{padding:14px;}.hotelCandidate,.snapshotCandidate{grid-template-columns:42px minmax(0,1fr) auto;gap:8px;}.hotelCandidate img,.snapshotCandidate img{width:42px;height:42px;}.hotelCandidate strong,.snapshotCandidate strong{font-size:12px;}.hotelCandidate b,.snapshotCandidate b{font-size:14px;}}
 
 .candidateIcon{display:grid;place-items:center;background:#edf3fb;border-radius:9px;color:#315a98;width:100%;height:48px;}
 

@@ -485,6 +485,8 @@ def replay(s, key):
         "partial",
         "deal",
         "flight",
+        "flight_deal",
+        "flight_layover",
         "small",
         "unknown",
         "breakfast",
@@ -494,7 +496,11 @@ def replay(s, key):
         "duplicate",
     }:
         raise ValueError("알 수 없는 이벤트예요.")
-    target = "TRP-2026-55190" if key == "flight" else "AGD-2026-88412"
+    target = (
+        "TRP-2026-55190"
+        if key in {"flight", "flight_deal", "flight_layover"}
+        else "AGD-2026-88412"
+    )
     if not any(b["id"] == target for b in s["bookings"]):
         return record(s, "SILENCE", "이미 교체한 예약에 관한 알림이에요.")
     p = active(s, target)

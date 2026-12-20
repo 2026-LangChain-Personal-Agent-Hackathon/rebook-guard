@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
 from .alternatives import (
+    Quote,
     Search,
     comparison_preview,
     deposit_example,
@@ -24,6 +25,11 @@ from .alternatives import (
     review_hotels,
     saved_search,
     select_hotel,
+)
+from .hotel_feed import (
+    discover_hotel_quotes,
+    recheck_hotel_quote,
+    recheck_proposal,
 )
 from .domain import ROOT, Preferences, Reservation, record, seed
 from .followup import confirm_receipt, open_inquiry, preview_profile, resolve_fee
@@ -689,6 +695,89 @@ def save_env_config(req: EnvConfigRequest):
     }
     _upsert_env_file(updates)
     return get_env_config()
+
+
+class HotelDiscoverRequest(BaseModel):
+    booking_id: str = Field(min_length=1, max_length=100)
+    priority: str | None = None
+    min_rating: float | None = Field(default=None, ge=0, le=10)
+    max_walk: int | None = Field(default=None, ge=0, le=180)
+
+
+class HotelRecheckRequest(BaseModel):
+    booking_id: str = Field(min_length=1, max_length=100)
+    quote: Quote | None = None
+    proposal_id: str | None = None
+    simulate_change: bool = False
+
+
+@app.post("/api/hotels/discover")
+def discover_hotels(req: HotelDiscoverRequest):
+    s = read()
+    refresh_clock(s)
+    old = next(
+        (b for b in s["bookings"] if b["id"] == req.booking_id and b["kind"] == "hotel"),
+        None,
+    )
+    if not old:
+        raise HTTPException(404, "숙소 예약을 찾을 수 없어요.")
+    return discover_hotel_quotes(
+        old,
+        s["profile"],
+        s["now"],
+        rejected=s["rejected"],
+        priority=req.priority,
+        min_rating=req.min_rating,
+        max_walk=req.max_walk,
+    )
+
+
+@app.post("/api/hotels/recheck")
+def recheck_hotel(req: HotelRecheckRequest):
+    s = read()
+    refresh_clock(s)
+    old = next(
+        (b for b in s["bookings"] if b["id"] == req.booking_id and b["kind"] == "hotel"),
+        None,
+    )
+    if not old:
+        raise HTTPException(404, "숙소 예약을 찾을 수 없어요.")
+    if req.proposal_id:
+        proposal = next(
+            (p for p in s["proposals"] if p["id"] == req.proposal_id), None
+        )
+        if not proposal:
+            raise HTTPException(404, "변경 제안을 찾을 수 없어요.")
+        result = recheck_proposal(s, proposal)
+    elif req.quote:
+        result = recheck_hotel_quote(
+            old,
+            req.quote.model_dump(),
+            s["now"],
+            profile=s["profile"],
+            latest_offer=s.get("offers", {}).get(old["id"]),
+            simulate_change=req.simulate_change,
+        )
+    else:
+        raise HTTPException(422, "재확인할 견적 또는 제안 정보가 필요해요.")
+    record(
+        s,
+        "PRICE_RECHECK",
+        result["message"],
+        old,
+        vendor=result["vendor"],
+        sourceUrl=result["sourceUrl"],
+        previousTotal=result["previousTotal"],
+        currentTotal=result["currentTotal"],
+        netGain=result["netGain"],
+        fee=result["fee"],
+        decision=result["decision"],
+        changed=result["changed"],
+        checkedAt=result["checkedAt"],
+    )
+    save(s, s["version"])
+    result["version"] = s["version"]
+    return result
 
 
 @app.get("/")

@@ -1,6 +1,12 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, CheckCircle2 } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ChevronRight,
+  CheckCircle2,
+  ExternalLink,
+  RefreshCw,
+  Search as SearchIcon,
+} from "lucide-react";
 import { active, labels, won, type State, type Send, type Log } from "./api";
 import "./hotels.css";
 
@@ -36,6 +42,15 @@ type Row = {
   deposit?: number;
   adjustment?: string;
   fees: { charge: { amount: number }; count: number; cost: number }[];
+};
+type QuoteMeta = {
+  vendor: string;
+  sourceUrl: string | null;
+  isSynthetic?: boolean;
+  checkedAt: string;
+  recheckedAt?: string;
+  recheckStatus?: string;
+  changed?: boolean;
 };
 type Review = Log & {
   ranking: string[];
@@ -74,7 +89,17 @@ const textFields = {
   bill: "결제 명세",
 };
 
-export function ComparisonResult({ log }: { log: Log }) {
+export function ComparisonResult({
+  log,
+  quoteMeta,
+  recheckingCode,
+  onRecheck,
+}: {
+  log: Log;
+  quoteMeta?: Record<string, QuoteMeta>;
+  recheckingCode?: string | null;
+  onRecheck?: (quote: Quote, simulateChange?: boolean) => void;
+}) {
   const r = log as Review;
   if (r.error)
     return (
@@ -231,6 +256,59 @@ export function ComparisonResult({ log }: { log: Log }) {
               <dt>결제</dt>
               <dd>{q.bill}</dd>
             </dl>
+            {(quoteMeta?.[q.code] || onRecheck) && (
+              <div className="quoteSnapshotMeta">
+                {quoteMeta?.[q.code] && (
+                  <p>
+                    <small>
+                      판매처 {quoteMeta[q.code].vendor} · 조회{" "}
+                      {quoteMeta[q.code].recheckedAt ??
+                        quoteMeta[q.code].checkedAt}
+                      {quoteMeta[q.code].sourceUrl && (
+                        <>
+                          {" · "}
+                          <a
+                            href={quoteMeta[q.code].sourceUrl!}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            구글 호텔 검색 <ExternalLink size={12} />
+                          </a>
+                        </>
+                      )}
+                    </small>
+                  </p>
+                )}
+                {quoteMeta?.[q.code]?.recheckStatus && (
+                  <p>
+                    <b>{quoteMeta[q.code].recheckStatus}</b>
+                  </p>
+                )}
+                {onRecheck && (
+                  <div className="actions">
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={recheckingCode === q.code}
+                      onClick={() => onRecheck(q, false)}
+                    >
+                      <RefreshCw size={14} />{" "}
+                      {recheckingCode === q.code
+                        ? "가격 확인 중…"
+                        : "가격 다시 확인"}
+                    </button>
+                    <button
+                      type="button"
+                      className="textbtn"
+                      disabled={recheckingCode === q.code}
+                      onClick={() => onRecheck(q, true)}
+                    >
+                      가격 변동 시뮬레이션
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
             <p>
               <b>모델의 최초 해석</b>{" "}
               {r.review?.assessments.find((a) => a.code === q.code)?.reason}
@@ -276,6 +354,11 @@ export function HotelCompare({
   );
   const [dirty, setDirty] = useState(false);
   const [submitted, setSubmitted] = useState("");
+  const [quoteMeta, setQuoteMeta] = useState<Record<string, QuoteMeta>>({});
+  const [discovering, setDiscovering] = useState(false);
+  const [discoverNotice, setDiscoverNotice] = useState("");
+  const [recheckingCode, setRecheckingCode] = useState<string | null>(null);
+  const queryClient = useQueryClient();
   const { data: example, error } = useQuery<Search>({
     queryKey: ["hotel-example", id, !!state.manualGmail, sample, state.profile],
     queryFn: async () => {
@@ -334,17 +417,89 @@ export function HotelCompare({
         },
       ]);
   };
-  const latest = state.history[0] as Review | undefined;
+  const latest = state.history.find(
+    (h) => h.action === "HOTEL_REVIEW",
+  ) as Review | undefined;
   const result =
     submitted &&
     submitted !== latest?.id &&
-    latest?.action === "HOTEL_REVIEW" &&
-    latest.original?.id === old.id
+    latest?.original?.id === old.id
       ? latest
       : null;
   const compare = (mode: string) => {
     setSubmitted(latest?.id ?? "initial");
     send({ action: "compare_hotels", key: id, mode, search: data }, false);
+  };
+  const discoverSnapshot = async () => {
+    setDiscovering(true);
+    setDiscoverNotice("");
+    try {
+      const res = await fetch("/api/hotels/discover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ booking_id: id }),
+      });
+      if (!res.ok) throw Error();
+      const payload = (await res.json()) as {
+        snapshotAt: string;
+        search: Search;
+        meta: Record<string, QuoteMeta>;
+      };
+      setForm(payload.search);
+      setQuoteMeta(payload.meta);
+      setDirty(false);
+      setSubmitted("");
+      setDiscoverNotice(
+        `스냅샷 가격 피드에서 ${payload.search.quotes.length}개 숙소 후보를 불러왔어요 (${payload.snapshotAt}).`,
+      );
+    } catch {
+      setDiscoverNotice("스냅샷 가격 탐색에 실패했어요.");
+    } finally {
+      setDiscovering(false);
+    }
+  };
+  const recheckQuote = async (quote: Quote, simulateChange = false) => {
+    setRecheckingCode(quote.code);
+    try {
+      const res = await fetch("/api/hotels/recheck", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          booking_id: id,
+          quote,
+          simulate_change: simulateChange,
+        }),
+      });
+      if (!res.ok) throw Error();
+      const payload = (await res.json()) as {
+        code: string;
+        vendor: string;
+        sourceUrl: string | null;
+        isSynthetic?: boolean;
+        currentTotal: number;
+        changed: boolean;
+        checkedAt: string;
+        message: string;
+      };
+      setQuoteMeta((prev) => ({
+        ...prev,
+        [payload.code]: {
+          vendor: payload.vendor,
+          sourceUrl: payload.sourceUrl,
+          isSynthetic: payload.isSynthetic,
+          checkedAt: prev[payload.code]?.checkedAt ?? payload.checkedAt,
+          recheckedAt: payload.checkedAt,
+          recheckStatus: payload.message,
+          changed: payload.changed,
+        },
+      }));
+      if (payload.changed) {
+        setDiscoverNotice(payload.message);
+      }
+      void queryClient.invalidateQueries({ queryKey: ["state"] });
+    } finally {
+      setRecheckingCode(null);
+    }
   };
   const pending = state.proposals.find((p) => active(p) && p.old.id === id);
   return (
@@ -581,6 +736,15 @@ export function HotelCompare({
         </p>
       )}
       <div className="actions">
+        <button
+          type="button"
+          className="secondary"
+          disabled={discovering}
+          onClick={discoverSnapshot}
+        >
+          <SearchIcon size={15} />{" "}
+          {discovering ? "가격 탐색 중…" : "스냅샷 자동 가격 탐색"}
+        </button>
         {sample === "saved" && !dirty && (
           <button className="secondary" onClick={() => compare("saved")}>
             저장한 견적 다시 비교
@@ -601,9 +765,19 @@ export function HotelCompare({
           )
         )}
       </div>
+      {discoverNotice && (
+        <p>
+          <small>{discoverNotice}</small>
+        </p>
+      )}
       {result && (
         <>
-          <ComparisonResult log={result} />
+          <ComparisonResult
+            log={result}
+            quoteMeta={quoteMeta}
+            recheckingCode={recheckingCode}
+            onRecheck={recheckQuote}
+          />
           {!!result.ranking.length && (
             <>
               <p>

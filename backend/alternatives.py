@@ -553,9 +553,20 @@ def review_hotels(state, booking_id, search, mode):
 def select_hotel(state, review_id):
     from .pipeline import active, ceiling
 
-    if state.get("comparison") != review_id or state["history"][0]["id"] != review_id:
+    if state.get("comparison") != review_id:
         raise ValueError("새로운 정보가 있어요. 다시 비교해 주세요.")
-    entry = state["history"][0]
+    entry = None
+    for item in state["history"]:
+        if item["id"] == review_id:
+            entry = item
+            break
+        if item.get("action") == "PRICE_RECHECK":
+            if item.get("changed"):
+                raise ValueError("가격이 변동됐어요. 최신 가격으로 다시 비교해 주세요.")
+            continue
+        break
+    if not entry:
+        raise ValueError("새로운 정보가 있어요. 다시 비교해 주세요.")
     old = entry["original"]
     if (
         not entry["ranking"]
