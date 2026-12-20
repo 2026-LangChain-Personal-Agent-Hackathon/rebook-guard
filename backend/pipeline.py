@@ -560,7 +560,10 @@ def act(s, pid, action, *, reason: str = ""):
 
 
 def replay(s, key):
-    s["now"] = (datetime.fromisoformat(s["now"]) + timedelta(minutes=1)).isoformat()
+    if s.get("clock") == "real":
+        refresh_clock(s)
+    else:
+        s["now"] = (datetime.fromisoformat(s["now"]) + timedelta(minutes=1)).isoformat()
     if key in {"deadline", "expiry"}:
         now = datetime.fromisoformat(s["now"])
         check_deadlines(s, now + timedelta(hours=4 if key == "deadline" else 7))
@@ -586,17 +589,44 @@ def replay(s, key):
         "memory_deal_retry",
     }:
         raise ValueError("알 수 없는 이벤트예요.")
-    target = (
-        "TRP-2026-55190"
-        if key in {"flight", "flight_deal", "flight_layover"}
-        else "AGD-2026-88412"
-    )
-    if not any(b["id"] == target for b in s["bookings"]):
+    is_flight = key in {"flight", "flight_deal", "flight_layover"}
+    target = "TRP-2026-55190" if is_flight else "AGD-2026-88412"
+    matched = next((b for b in s["bookings"] if b["id"] == target), None)
+    if not matched:
+        replaced = any(
+            p.get("status") == "REFUNDED" and p["old"]["id"] == target
+            for p in s.get("proposals", [])
+        )
+        if not replaced:
+            kind = "flight" if is_flight else "hotel"
+            monitored_ids = set((s.get("monitor") or {}).get("bookingIds") or [])
+            matched = next(
+                (
+                    b
+                    for b in s["bookings"]
+                    if b["kind"] == kind and b["id"] in monitored_ids
+                ),
+                None,
+            ) or next((b for b in s["bookings"] if b["kind"] == kind), None)
+    if not matched:
         return record(s, "SILENCE", "이미 교체한 예약에 관한 알림이에요.")
+    target = matched["id"]
     p = active(s, target)
     if key in {"duplicate", "increase"} and not p:
         raise ValueError("먼저 호텔 특가 제안을 생성하세요.")
     offer = p["offer"] if key == "duplicate" else sample_offer(key)
+    if key not in {"duplicate", "increase"} and target not in {
+        "AGD-2026-88412",
+        "TRP-2026-55190",
+    }:
+        offer = dict(
+            offer,
+            title=matched["title"],
+            room=matched["room"],
+            start=matched["start"],
+            end=matched["end"],
+            guests=matched["guests"],
+        )
     if key == "increase":
         offer = dict(
             p["offer"],

@@ -176,3 +176,33 @@ def test_memory_and_hitl_api_endpoints(tmp_path, monkeypatch):
     assert usage["totalTokens"] == 1200
     summary = summarize_history_usage([{"action": "PROPOSE_SWITCH", "usage": usage}])
     assert summary["liveRuns"] == 1 and summary["totalTokens"] == 1200
+
+
+def test_replay_works_while_real_monitor_active_with_imported_bookings(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("REBOOK_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.setattr(main, "DB", tmp_path / "real_clock.sqlite")
+    reset_memory()
+
+    s = seed()
+    s["clock"] = "real"
+    s["bookings"][0]["id"] = "AGD-2026-99101"
+    s["bookings"][1]["id"] = "TRP-2026-99202"
+    s["monitor"] = {"active": True, "bookingIds": ["AGD-2026-99101", "TRP-2026-99202"]}
+    main.save(s, 0)
+
+    client = TestClient(main.app)
+    r_deal = client.post(
+        "/api/commands",
+        json={"action": "replay", "key": "deal", "version": main.read()["version"]},
+    )
+    assert r_deal.status_code == 200
+    dash = r_deal.json()
+    assert any(p["old"]["id"] == "AGD-2026-99101" for p in dash["proposals"])
+
+    r_clock = client.post(
+        "/api/commands",
+        json={"action": "replay", "key": "deadline", "version": dash["version"]},
+    )
+    assert r_clock.status_code == 422

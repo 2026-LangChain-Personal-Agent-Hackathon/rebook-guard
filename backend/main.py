@@ -477,9 +477,9 @@ def command(cmd: Command):
             case "clear":
                 s = seed() | {"engine": s["engine"]}
             case "replay":
-                if s.get("clock") == "real":
+                if s.get("clock") == "real" and cmd.key in {"deadline", "expiry"}:
                     raise ValueError(
-                        "실제 메일 동기화 중에는 데모 시계를 사용할 수 없어요."
+                        "실제 메일 동기화 중에는 데모 시계(마감 임박·경과)를 사용할 수 없어요."
                     )
                 before_ids = {p["id"] for p in s.get("proposals", [])}
                 entry = replay(s, cmd.key)
