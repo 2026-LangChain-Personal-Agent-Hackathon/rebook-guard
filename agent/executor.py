@@ -61,7 +61,7 @@ def _rehydrate_hitl_entry(thread_id: str) -> dict[str, Any] | None:
     subject = saved["subject"]
     draft = saved["draft"]
     allow_smtp = bool(saved.get("allowSmtp"))
-    agent, dispatched, exec_mode, model_name = _build_hitl_agent(
+    agent, dispatched, _exec_mode, model_name = _build_hitl_agent(
         proposal, target, draft, live=False, allow_smtp=allow_smtp
     )
     config = {"configurable": {"thread_id": thread_id}, "recursion_limit": 8}

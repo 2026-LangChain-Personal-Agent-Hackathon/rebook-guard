@@ -1,0 +1,75 @@
+<svg viewBox="0 0 740 248" width="740" height="248" xmlns="http://www.w3.org/2000/svg" style="font-family:Pretendard,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;background:#ffffff;">
+  <defs>
+    <marker id="arw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="740" height="248" fill="#ffffff"/>
+  <rect x="295" y="4" width="150" height="30" rx="5" fill="#fff7ed" stroke="#d9a04a" stroke-width="1"/>
+  <text x="370" y="17" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f2937">사용자</text>
+  <text x="370" y="29" text-anchor="middle" font-size="7.8" fill="#6b7280">개인 여행자 1명</text>
+
+  <rect x="30" y="46" width="490" height="58" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-dasharray="4 3"/>
+  <text x="275" y="58" text-anchor="middle" font-size="8" font-weight="600" fill="#64748b">브라우저 · React + TypeScript 화면</text>
+  <rect x="44" y="65" width="144" height="32" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="116" y="79" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1f2937">가격 감시 요약</text>
+  <text x="116" y="91" text-anchor="middle" font-size="7.4" fill="#6b7280">제안 · 생략 · 보류 근거</text>
+
+  <rect x="203" y="65" width="144" height="32" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="275" y="79" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1f2937">예약 변경 · 대안 비교</text>
+  <text x="275" y="91" text-anchor="middle" font-size="7.4" fill="#6b7280">6단계 승인 · 선호 설정</text>
+
+  <rect x="362" y="65" width="144" height="32" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="434" y="79" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1f2937">심사 재현실 (/review)</text>
+  <text x="434" y="91" text-anchor="middle" font-size="7.4" fill="#6b7280">40건 평가 · 실행 기록</text>
+
+  <rect x="540" y="46" width="170" height="58" rx="6" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="625" y="63" text-anchor="middle" font-size="8.8" font-weight="700" fill="#1e3a8a">수신 이벤트</text>
+  <text x="625" y="76" text-anchor="middle" font-size="7.6" fill="#475569">Gmail IMAP · Cloud Watch</text>
+  <text x="625" y="88" text-anchor="middle" font-size="7.6" fill="#475569">로컬 재생 · 직접 입력</text>
+
+  <rect x="30" y="120" width="680" height="72" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-dasharray="4 3"/>
+  <text x="370" y="132" text-anchor="middle" font-size="8" font-weight="600" fill="#64748b">서버 · Python FastAPI 단일 프로세스</text>
+
+  <rect x="44" y="140" width="144" height="44" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="116" y="156" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1f2937">0원 프리게이트</text>
+  <text x="116" y="168" text-anchor="middle" font-size="7.3" fill="#6b7280">중복 · 기거절 · 조건 불일치</text>
+  <text x="116" y="179" text-anchor="middle" font-size="7.3" fill="#6b7280">0토큰 즉시 침묵</text>
+
+  <rect x="204" y="140" width="166" height="44" rx="4" fill="#1e3a5f" stroke="#1e3a5f"/>
+  <text x="287" y="155" text-anchor="middle" font-size="8.8" font-weight="700" fill="#ffffff">Deep Agents 추론</text>
+  <text x="287" y="167" text-anchor="middle" font-size="7.3" fill="#dbeafe">SKILL.md · AGENTS.md</text>
+  <text x="287" y="178" text-anchor="middle" font-size="7.3" fill="#dbeafe">도구 8종 · 외화 환산</text>
+
+  <rect x="386" y="140" width="152" height="44" rx="4" fill="#fff7ed" stroke="#d9a04a"/>
+  <text x="462" y="156" text-anchor="middle" font-size="8.6" font-weight="700" fill="#9a3412">Fail-Closed 하네스</text>
+  <text x="462" y="168" text-anchor="middle" font-size="7.3" fill="#7c2d12">단가 · 보증금 예외 · 환불 충돌</text>
+  <text x="462" y="179" text-anchor="middle" font-size="7.3" fill="#7c2d12">원문 대조 · 오판 자동 보류</text>
+
+  <rect x="554" y="140" width="142" height="44" rx="4" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="625" y="156" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1e3a8a">HITL · 안전 정산</text>
+  <text x="625" y="168" text-anchor="middle" font-size="7.3" fill="#475569">interrupt_on 영속 복구</text>
+  <text x="625" y="179" text-anchor="middle" font-size="7.3" fill="#475569">확정서 · 취소메일 · 환불</text>
+
+  <rect x="44" y="208" width="200" height="34" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="144" y="222" text-anchor="middle" font-size="8.4" font-weight="700" fill="#1f2937">외부 모델 · 메일</text>
+  <text x="144" y="234" text-anchor="middle" font-size="7.3" fill="#6b7280">Google Gemini · Gmail IMAP/SMTP</text>
+
+  <rect x="264" y="208" width="212" height="34" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="370" y="222" text-anchor="middle" font-size="8.4" font-weight="700" fill="#1f2937">Deep Agents 워크스페이스</text>
+  <text x="370" y="234" text-anchor="middle" font-size="7.3" fill="#6b7280">/memory · /skills · /briefings · /drafts · /hitl_pending</text>
+
+  <rect x="496" y="208" width="200" height="34" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="596" y="222" text-anchor="middle" font-size="8.4" font-weight="700" fill="#1f2937">영속 장부 (SQLite)</text>
+  <text x="596" y="234" text-anchor="middle" font-size="7.3" fill="#6b7280">예약 · 제안 · 409 버전 · 감사 로그</text>
+
+  <line x1="370" y1="34" x2="370" y2="45" stroke="#64748b" stroke-width="1" marker-end="url(#arw)"/>
+  <line x1="275" y1="104" x2="275" y2="119" stroke="#64748b" stroke-width="1" marker-end="url(#arw)"/>
+  <line x1="625" y1="104" x2="625" y2="119" stroke="#64748b" stroke-width="1" marker-end="url(#arw)"/>
+  <line x1="188" y1="162" x2="202" y2="162" stroke="#64748b" stroke-width="1" marker-end="url(#arw)"/>
+  <line x1="370" y1="162" x2="384" y2="162" stroke="#64748b" stroke-width="1" marker-end="url(#arw)"/>
+  <line x1="538" y1="162" x2="552" y2="162" stroke="#64748b" stroke-width="1" marker-end="url(#arw)"/>
+  <line x1="250" y1="184" x2="180" y2="206" stroke="#64748b" stroke-width="1" marker-end="url(#arw)"/>
+  <line x1="340" y1="184" x2="365" y2="206" stroke="#64748b" stroke-width="1" marker-end="url(#arw)"/>
+  <line x1="610" y1="184" x2="600" y2="206" stroke="#64748b" stroke-width="1" marker-end="url(#arw)"/>
+</svg>
