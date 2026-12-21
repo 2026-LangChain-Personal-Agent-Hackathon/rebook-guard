@@ -562,7 +562,7 @@
             <li><strong>0토큰 프리게이트:</strong> 중복·기거절·날짜 불일치는 LLM 호출 0회</li>
             <li><strong>라이브 3대 시나리오 (7단계 계측 · <code>P0_LIVE.json</code>):</strong> 입력 58,690 + 출력 1,508 = <strong>60,198 tokens / 약 29.93원</strong> (단계당 평균 <strong>4.28원</strong>, Google 표준 요금 기준)</li>
             <li><strong>빈 메모리 특이성 4단계 (<code>memory_specificity_live.json</code>):</strong> 단계당 1.18~2.68초 · 8.5k~20.3k tokens</li>
-            <li><strong>심사 재현 명령:</strong> <code>python app.py --judge</code> (API 키 없이 3분 재현 · <code>/review</code> 포함)</li>
+            <li><strong>실행 명령:</strong> <code>python app.py</code> (<code>.env</code> 키 설정 시 자동 Gemini Deep Agents 활성화 · <code>/review</code> 포함)</li>
           </ul>
         </div>
       </div>

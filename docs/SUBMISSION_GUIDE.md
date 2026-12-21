@@ -31,7 +31,7 @@ RebookGuard는 **LangChain Deep Agents의 자율 추론·메모리·HITL 제어*
 
 | 심사 기준 | 배점 | 핵심 구현 내용 | 재현 및 검증 근거 |
 | :--- | :---: | :--- | :--- |
-| **실제 유용성** | 30 | 한·영·외화(JPY/USD) 비정형 OTA 특가·약관 분석 및 원화 예상 순절약액 산출, 브리핑(`/briefings/*.md`)·취소 초안(`/drafts/cancel_*.txt`) 생성, 가격 감시 대시보드·공식 OTA 관리 페이지 연결, Gmail IMAP/SMTP 및 24/7 Cloud Watch 지원 | [단일 사례 비교(섹션 3)](#3-실제-유용성-동일-조건-단일-사례-비교-사람-직접-검토-vs-rebookguard), `app.py --judge`, [감시 대시보드 검증](WATCH_DASHBOARD.md) |
+| **실제 유용성** | 30 | 한·영·외화(JPY/USD) 비정형 OTA 특가·약관 분석 및 원화 예상 순절약액 산출, 브리핑(`/briefings/*.md`)·취소 초안(`/drafts/cancel_*.txt`) 생성, 가격 감시 대시보드·공식 OTA 관리 페이지 연결, Gmail IMAP/SMTP 및 24/7 Cloud Watch 지원 | [단일 사례 비교(섹션 3)](#3-실제-유용성-동일-조건-단일-사례-비교-사람-직접-검토-vs-rebookguard), `python app.py`, [감시 대시보드 검증](WATCH_DASHBOARD.md) |
 | **판단 정확성** | 25 | Deep Agents `SKILL.md` 교차 독해 + 서버 단가·보증금 예외(C→B 차단)·환불충돌·부분취소 차단 이중 하네스 + 0원 중복·기거절 침묵 + 승인 직전 재검증(`HITL_BLOCKED`) | `pytest` (**222 passed**), `evaluation.run` (**19/19**), `evaluation.judge` (**16/16**), `evaluation.holdout` (**40/40**), 미공개 4건 라이브 (**4/4**) |
 | **작업 완수** | 20 | 특가 분석 → 브리핑 생성 → 변경 승인 → 신규 확정서 금액 대조 → 네이티브 `interrupt_on` 일시정지/재개 → 취소 확인 메일 교차 검증 → 실제 환불액 차액 정산(`COMPLETED`) 및 정정 철회(`WITHDRAWN`)·복구(`RECOVERED`) | `evaluation.journey` (**6/6**), `frontend/verify.mjs` (**11/11**), `verify-watch.mjs`, `verify-lab.mjs` |
 | **개인화** | 15 | 자연어 거절 사유 → `/memory/AGENTS.md` 학습 → 금기 조건 선택적 침묵(조용한 고층 대조군 통과) + 최소 절약액·일시 결제 한도(70만↔80만 경계 전환 B→A)·조식/무료취소/직항·우선순위 설정 | [빈 메모리 특이성 라이브(4/4)](../evaluation/records/memory_specificity_live.json), 대시보드 `AGENTS.md` 카드 |
@@ -108,15 +108,19 @@ RebookGuard는 **LangChain Deep Agents의 자율 추론·메모리·HITL 제어*
 
 ---
 
-## 7. 3분 심사 재현 가이드 & 자동화 검증 명령
+## 7. 실행 방법 및 자동화 검증 명령
+
+`.env`에 `GOOGLE_API_KEY`를 설정하고 실행하면 자동으로 실제 **Deep Agents (`gemini-3.5-flash-lite`)** 모드로 시작합니다. API 키가 없는 환경에서는 로컬 규칙 및 저장 기록 재생 모드로 안전하게 동작합니다.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.lock
-.\.venv\Scripts\python.exe app.py --judge
+npm.cmd ci --prefix frontend
+npm.cmd run build --prefix frontend
+.\.venv\Scripts\python.exe app.py
 ```
 
-`http://127.0.0.1:8767` (심사 대시보드) 및 `http://127.0.0.1:8767/review` (40건 심사 재현실)에서 바로 확인할 수 있습니다.
+브라우저에서 `http://127.0.0.1:8765` (대시보드) 및 `http://127.0.0.1:8765/review` (40건 평가 재현실)을 엽니다. *(API 키 없이 격리된 임시 장부로만 테스트하려면 `.\.venv\Scripts\python.exe app.py --judge`로 `http://127.0.0.1:8767`에서 실행할 수 있습니다.)*
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q                                            # 222 passed
