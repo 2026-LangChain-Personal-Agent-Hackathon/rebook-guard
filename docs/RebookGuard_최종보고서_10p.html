@@ -331,7 +331,7 @@
 </head>
 <body>
   <div class="toolbar">
-    <span><strong>RebookGuard 최종 결과 보고서 (A4 세로 10쪽)</strong> — 기업 보고서 양식 · PDF 저장 시 여백 없음 / 배경 그래픽 켜기</span>
+    <span><strong>RebookGuard 최종 결과 보고서 (A4 세로 10쪽)</strong> | 기업 보고서 양식 · PDF 저장 시 여백 없음 / 배경 그래픽 켜기</span>
     <button onclick="window.print()">PDF로 인쇄 / 저장</button>
   </div>
 
@@ -352,7 +352,7 @@
         </tr>
         <tr>
           <th>팀명</th>
-          <td><em>(미정 — 제출 전 기입)</em></td>
+          <td><em>(미정, 제출 전 기입)</em></td>
           <th>문서 버전</th>
           <td>v2.0 (최종 제출본)</td>
         </tr>
@@ -368,8 +368,8 @@
 
       <div class="exec-box">
         <h3>Executive Summary (핵심 요약)</h3>
-        <p><strong>1. 해결 과제:</strong> 무료취소 숙소·항공권을 사전 예약한 여행자는 수많은 가격 하락 알림을 받지만, 기존 취소 수수료·영문/외화(JPY/USD) 현장 필수 비용·보증금 차감 예외·환불 조항 충돌을 일일이 대조하기 어려워 진짜 절약 기회를 놓치거나 손해 보는 재예약 사고를 겪습니다.</p>
-        <p><strong>2. 핵심 솔루션:</strong> RebookGuard는 <strong>LangChain Deep Agents의 자율 추론·장기 메모리·실행 일시정지(<code>interrupt_on</code>)</strong>와 <strong>결정론적 서버 안전 하네스(Fail-Closed Guardrail)</strong>를 결합한 하이브리드 퍼스널 에이전트입니다. 이득이 없거나 중복·기거절된 알림은 0토큰으로 즉시 침묵(<code>SILENCE</code>)하고, 진짜 순절약이 검증된 기회만 근거 인용·브리핑·취소 초안과 함께 제시하며, 승인 직전 재검증 및 확정서 대조로 취소 사고를 차단합니다.</p>
+        <p><strong>1. 해결 과제:</strong> 무료취소 숙소·항공권을 사전 예약한 여행자는 수많은 가격 하락 알림을 받지만 기존 취소 수수료·영문/외화(JPY/USD) 현장 필수 비용·보증금 차감 예외·환불 조항 충돌을 일일이 대조하기 어려워 진짜 절약 기회를 놓치거나 손해 보는 재예약 사고를 겪습니다.</p>
+        <p><strong>2. 핵심 솔루션:</strong> RebookGuard는 <strong>LangChain Deep Agents의 자율 추론·장기 메모리·실행 일시정지(<code>interrupt_on</code>)</strong>와 <strong>결정론적 서버 안전 하네스(Fail-Closed Guardrail)</strong>를 결합한 하이브리드 퍼스널 에이전트입니다. 이득이 없거나 중복·기거절된 알림은 0토큰으로 즉시 침묵(<code>SILENCE</code>)하고 진짜 순절약이 검증된 기회만 근거 인용·브리핑·취소 초안과 함께 제시합니다. 승인 직전 재검증과 확정서 대조로 취소 사고도 차단합니다.</p>
         <p style="margin-bottom:0;"><strong>3. 검증 결과:</strong> Python 단위·회귀 테스트 <strong>223/223 통과</strong>, 8유형 40건 평가 스위트 <strong>40/40 통과</strong>(최초 실연동 34/40 오판 기록 보존 및 보완), 미공개 교토 4건 및 빈 메모리 특이성 대조군 4건 라이브 검증 <strong>전 건 통과</strong>, Chrome E2E 3종 스위트 전체 통과를 완료했습니다.</p>
       </div>
 
@@ -384,17 +384,17 @@
       <table class="toc-table">
         <tr><td>1. 추진 배경, 대상 사용자 및 사용 전후 비교</td><td>p. 2</td></tr>
         <tr><td>2. 시스템 아키텍처 및 Deep Agents 수행 단계</td><td>p. 3</td></tr>
-        <tr><td>3. 핵심 기능 ① — 비정형 약관·외화 현장비·보증금 이중 검증</td><td>p. 4</td></tr>
-        <tr><td>4. 핵심 기능 ② — 자연어 장기 메모리(AGENTS.md) 및 개인화 의사결정</td><td>p. 5</td></tr>
-        <tr><td>5. 핵심 기능 ③ — 네이티브 HITL(interrupt_on) 실행 통제 및 안전 복구</td><td>p. 6</td></tr>
-        <tr><td>6. 실제 유용성 분석 — 동일 조건 비교 및 토큰·비용 효율 실측</td><td>p. 7</td></tr>
+        <tr><td>3. 핵심 기능 ①: 비정형 약관·외화 현장비·보증금 이중 검증</td><td>p. 4</td></tr>
+        <tr><td>4. 핵심 기능 ②: 자연어 장기 메모리(AGENTS.md) 및 개인화 의사결정</td><td>p. 5</td></tr>
+        <tr><td>5. 핵심 기능 ③: 네이티브 HITL(interrupt_on) 실행 통제 및 안전 복구</td><td>p. 6</td></tr>
+        <tr><td>6. 실제 유용성 분석: 동일 조건 비교 및 토큰·비용 효율 실측</td><td>p. 7</td></tr>
         <tr><td>7. 핵심 실행 기록 6건 상세 분석 (행동 · 침묵 · 보류 · 거절학습 · 승인 거절 · 정정 차단)</td><td>p. 8</td></tr>
         <tr><td>8. 종합 검증 결과 (자동화 테스트 · 40건 평가 · 라이브 검증 · 브라우저 E2E)</td><td>p. 9</td></tr>
         <tr><td>9. 기존 자산 vs 신규 구현 범위 · 10. 알려진 한계 및 실행 방법</td><td>p. 10</td></tr>
       </table>
     </div>
     <div class="running-foot">
-      <span>RebookGuard — 2026 LangChain Personal Agent Hackathon 최종 결과 보고서</span>
+      <span>RebookGuard | 2026 LangChain Personal Agent Hackathon 최종 결과 보고서</span>
       <span>Page 1 / 10</span>
     </div>
   </section>
@@ -409,7 +409,7 @@
       <h1 class="sec-title">1. 추진 배경 및 해결하는 문제</h1>
 
       <h2 class="sub-title">1.1 대상 사용자 및 문제 상황</h2>
-      <p>해외·국내 여행을 준비하며 Agoda, Trip.com, Booking.com, Skyscanner 등에서 <strong>무료취소 조건의 숙소나 항공권을 미리 예약해 둔 개인 여행자</strong>는 출발일까지 수시로 가격 변동 및 특가 알림 메일을 수신합니다. Google Hotels 등 기존 가격 추적 도구도 단순 표시가 하락 알림은 제공하지만, 실제 여행자가 재예약을 결심하고 완료하기까지 발생하는 <strong>약관·비용 검증과 취소 안전 절차</strong>는 전적으로 사용자 부담으로 남아 있습니다.</p>
+      <p>해외·국내 여행을 준비하며 Agoda, Trip.com, Booking.com, Skyscanner 등에서 <strong>무료취소 조건의 숙소나 항공권을 미리 예약해 둔 개인 여행자</strong>는 출발일까지 수시로 가격 변동 및 특가 알림 메일을 수신합니다. Google Hotels 등 기존 가격 추적 도구도 단순 표시가 하락 알림은 제공하지만 실제 여행자가 재예약을 결심하고 완료하기까지 발생하는 <strong>약관·비용 검증과 취소 안전 절차</strong>는 전적으로 사용자 부담으로 남아 있습니다.</p>
 
       <table class="data">
         <thead>
@@ -422,7 +422,7 @@
         <tbody>
           <tr>
             <td><strong>알림 피로 (노이즈)</strong></td>
-            <td>취소 수수료를 빼면 손해이거나, 이미 거절한 중복 특가·조식 제외·경유 항공권 알림이 반복 도착</td>
+            <td>취소 수수료를 빼면 손해이거나 이미 거절한 중복 특가·조식 제외·경유 항공권 알림이 반복 도착</td>
             <td>사용자가 바우처와 약관을 매번 수동 대조하다 지쳐 정작 10~20만 원 절약 기회를 놓침</td>
           </tr>
           <tr>
@@ -432,7 +432,7 @@
           </tr>
           <tr>
             <td><strong>약관 충돌 · 한도 초과</strong></td>
-            <td>"전액 반환" 문구 뒤에 "비품 파손 시 일부 차감" 예외가 있거나, 보증금 가승인 포함 시 카드 한도 초과</td>
+            <td>"전액 반환" 문구 뒤에 "비품 파손 시 일부 차감" 예외가 있거나 보증금 가승인 포함 시 카드 한도 초과</td>
             <td>신규 결제 거절 또는 퇴실 후 보증금 분쟁 발생</td>
           </tr>
           <tr>
@@ -504,7 +504,7 @@
       </table>
     </div>
     <div class="running-foot">
-      <span>RebookGuard — 1. 추진 배경 및 문제 정의</span>
+      <span>RebookGuard | 1. 추진 배경 및 문제 정의</span>
       <span>Page 2 / 10</span>
     </div>
   </section>
@@ -519,7 +519,7 @@
       <h1 class="sec-title">2. 시스템 아키텍처 및 Deep Agents 수행 단계</h1>
 
       <h2 class="sub-title">2.1 하이브리드 설계 원칙 (Deep Agents 추론 + 결정론적 안전 하네스)</h2>
-      <p>금전적 손실과 예약 취소가 수반되는 도메인에서 LLM 단독 판단은 산술 오차나 예외 문구 누락 위험이 있으며, 반대로 순수 규칙 엔진은 비정형 영문·외화 약관과 자연어 개인 취향을 처리할 수 없습니다. RebookGuard는 <strong>비정형 이해·장기 메모리·실행 제어는 LangChain Deep Agents</strong>에 맡기고, <strong>금액 산술·원문 일치·상태 전이·외부 발송 차단은 결정론적 서버 하네스</strong>로 이중 보호하는 하이브리드 아키텍처를 채택했습니다.</p>
+      <p>금전적 손실과 예약 취소가 수반되는 도메인에서 LLM 단독 판단은 산술 오차나 예외 문구 누락 위험이 있습니다. 반대로 순수 규칙 엔진은 비정형 영문·외화 약관과 자연어 개인 취향을 처리할 수 없습니다. RebookGuard는 <strong>비정형 이해·장기 메모리·실행 제어는 LangChain Deep Agents</strong>에 맡기고 <strong>금액 산술·원문 일치·상태 전이·외부 발송 차단은 결정론적 서버 하네스</strong>로 이중 보호하는 하이브리드 구조를 채택했습니다.</p>
 
       <div class="svg-wrap">
         <svg viewBox="0 0 740 165" width="100%" height="150" xmlns="http://www.w3.org/2000/svg" style="font-family:Pretendard,Malgun Gothic,sans-serif;">
@@ -609,11 +609,11 @@
 
       <div class="callout">
         <strong class="title">실제 모델 자동 연동 및 장애 방어</strong>
-        <code>.env</code>에 <code>GOOGLE_API_KEY</code>가 설정되어 있으면 일반 실행(<code>python app.py</code>) 시 자동으로 <code>Deep Agents (live)</code> 모드가 활성화되며, 키가 없는 환경에서는 로컬 규칙과 저장 기록 재생으로 안전하게 폴백합니다. API 일시 장애(<code>GoogleAPIError</code>, <code>GoogleRateLimitError</code>) 시 1회 재시도 후 최종 실패 시 무단 제안 대신 보류(<code>HOLD</code>)를 기록합니다.
+        <code>.env</code>에 <code>GOOGLE_API_KEY</code>가 설정되어 있으면 일반 실행(<code>python app.py</code>) 시 자동으로 <code>Deep Agents (live)</code> 모드가 활성화되고 키가 없는 환경에서는 로컬 규칙과 저장 기록 재생으로 폴백합니다. API 일시 장애(<code>GoogleAPIError</code>, <code>GoogleRateLimitError</code>) 시 1회 재시도 후 최종 실패 시 무단 제안 대신 보류(<code>HOLD</code>)를 기록합니다.
       </div>
     </div>
     <div class="running-foot">
-      <span>RebookGuard — 2. 시스템 아키텍처 및 수행 단계</span>
+      <span>RebookGuard | 2. 시스템 아키텍처 및 수행 단계</span>
       <span>Page 3 / 10</span>
     </div>
   </section>
@@ -621,11 +621,11 @@
   <!-- ==================== PAGE 4: 핵심 기능 1 — 판단 정확성 ==================== -->
   <section class="page">
     <div class="running-head">
-      <strong>3. 핵심 기능 ① — 비정형 약관 · 외화 현장비 · 보증금 이중 검증</strong>
+      <strong>3. 핵심 기능 ①: 비정형 약관 · 외화 현장비 · 보증금 이중 검증</strong>
       <span>RebookGuard 최종 보고서</span>
     </div>
     <div class="content">
-      <h1 class="sec-title">3. 핵심 기능 ① — 비정형 약관 · 외화 · 보증금 이중 검증</h1>
+      <h1 class="sec-title">3. 핵심 기능 ①: 비정형 약관 · 외화 · 보증금 이중 검증</h1>
 
       <h2 class="sub-title">3.1 왜 "표시가 비교"는 위험한가?</h2>
       <p>OTA 특가 메일과 상품 페이지는 표시 가격을 낮추기 위해 현장 필수 납부액(숙박세, 입욕세, 리조트/시설 관리비), 부분 조식(성인 1인만 포함), 가승인 보증금, 결제 즉시 환불 불가 조항을 약관 하단이나 결제 명세에 분산 기재합니다. RebookGuard는 광고·약관·결제 명세 3개 문서를 교차 대조해 <strong>실질 순절약액</strong>과 <strong>일시 결제 필요 한도</strong>를 분리 산출합니다.</p>
@@ -659,7 +659,7 @@
           <tr>
             <td><strong>보증금 차감 예외</strong><br><code>check_deposits</code> + <code>terms.py</code></td>
             <td>C 후보 580,000원: <em>"예약당 보증금은 퇴실 시 전액 반환합니다. 단, 비품 파손 시 일부 차감합니다."</em></td>
-            <td>모델이 <code>CLEAR</code>로 오판해 C를 추천하더라도, 서버가 문장 경계를 넘어 "전액 반환"과 "일부 차감" 예외 충돌을 적발해 <strong>C를 차단하고 무예외 B(165,000원 절약) 추천</strong>.</td>
+            <td>모델이 <code>CLEAR</code>로 오판해 C를 추천하더라도 서버가 문장 경계를 넘어 "전액 반환"과 "일부 차감" 예외 충돌을 적발해 <strong>C를 차단하고 무예외 B(165,000원 절약) 추천</strong>.</td>
           </tr>
           <tr>
             <td><strong>환불 충돌 · 부분 취소</strong><br><code>refund_conflict</code> + <code>mail.py</code></td>
@@ -690,7 +690,7 @@
       </div>
     </div>
     <div class="running-foot">
-      <span>RebookGuard — 3. 비정형 약관 · 외화 · 보증금 이중 검증</span>
+      <span>RebookGuard | 3. 비정형 약관 · 외화 · 보증금 이중 검증</span>
       <span>Page 4 / 10</span>
     </div>
   </section>
@@ -698,11 +698,11 @@
   <!-- ==================== PAGE 5: 핵심 기능 2 — 개인화 및 장기 메모리 ==================== -->
   <section class="page">
     <div class="running-head">
-      <strong>4. 핵심 기능 ② — 자연어 장기 메모리(AGENTS.md) 및 개인화 의사결정</strong>
+      <strong>4. 핵심 기능 ②: 자연어 장기 메모리(AGENTS.md) 및 개인화 의사결정</strong>
       <span>RebookGuard 최종 보고서</span>
     </div>
     <div class="content">
-      <h1 class="sec-title">4. 핵심 기능 ② — 자연어 장기 메모리 및 개인화</h1>
+      <h1 class="sec-title">4. 핵심 기능 ②: 자연어 장기 메모리 및 개인화</h1>
 
       <h2 class="sub-title">4.1 거절 사유에서 스스로 학습하는 <code>/memory/AGENTS.md</code></h2>
       <p>여행자의 선호는 "최소 절약액 10만 원" 같은 정형 필터만으로 표현되지 않습니다. *"3층 이하 저층이나 엘리베이터 인접 객실은 소음 때문에 17만 원 싸도 안 감"*, *"22㎡ 미만 객실은 좁아서 거절"* 같은 자연어 기준이 실제 의사결정을 좌우합니다. RebookGuard는 사용자가 제안을 거절하며 남긴 사유를 <code>learn_from_rejection</code> 에이전트로 분석해 <code>/memory/AGENTS.md</code>에 재사용 가능한 개인 규칙으로 축적합니다.</p>
@@ -710,7 +710,7 @@
       <div class="callout">
         <strong class="title">과일반화 방지 장치 (Specificity Guard)</strong>
         • "별로", "그냥", "마음에 안 듦" 같은 모호한 단발성 거절은 해당 견적의 거절 이력에만 저장하고 <code>AGENTS.md</code> 전역 규칙으로 승격하지 않습니다(<code>mode="specific_only"</code>).<br/>
-        • 사용자가 언급한 구체적 수치(층수, 면적, 체크인 마감, 도보 시간, 평점)만 보존하며, 후보 설명에만 있는 수치를 사용자 기준으로 임의 추정하지 않습니다.
+        • 사용자가 언급한 구체적 수치(층수, 면적, 체크인 마감, 도보 시간, 평점)만 보존하고 후보 설명에만 있는 수치를 사용자 기준으로 임의 추정하지 않습니다.
       </div>
 
       <h2 class="sub-title">4.2 빈 메모리 특이성 + 조용한 고층 대조군 라이브 검증 (4/4 통과)</h2>
@@ -782,7 +782,7 @@
       </table>
     </div>
     <div class="running-foot">
-      <span>RebookGuard — 4. 자연어 장기 메모리 및 개인화</span>
+      <span>RebookGuard | 4. 자연어 장기 메모리 및 개인화</span>
       <span>Page 5 / 10</span>
     </div>
   </section>
@@ -790,14 +790,14 @@
   <!-- ==================== PAGE 6: 핵심 기능 3 — 작업 완수 및 통제·추적 ==================== -->
   <section class="page">
     <div class="running-head">
-      <strong>5. 핵심 기능 ③ — 네이티브 HITL 실행 통제 · 영속 복구 · 취소 사고 차단</strong>
+      <strong>5. 핵심 기능 ③: 네이티브 HITL 실행 통제 · 영속 복구 · 취소 사고 차단</strong>
       <span>RebookGuard 최종 보고서</span>
     </div>
     <div class="content">
-      <h1 class="sec-title">5. 핵심 기능 ③ — 작업 완수 및 통제 · 추적</h1>
+      <h1 class="sec-title">5. 핵심 기능 ③: 작업 완수 및 통제 · 추적</h1>
 
       <h2 class="sub-title">5.1 6단계 안전 재예약 상태 머신 및 사고 차단 복구 흐름</h2>
-      <p>재예약 과정에서 가장 치명적인 사고는 <strong>신규 예약이 확정되지 않았거나 결제 금액이 예상보다 비싼데 기존 예약을 먼저 취소해 버리는 경우</strong>입니다. RebookGuard는 상태 전이 순서를 서버에서 강제하며, 모든 위험 분기에서 기존 예약을 보호합니다.</p>
+      <p>재예약 과정에서 가장 치명적인 사고는 <strong>신규 예약이 확정되지 않았거나 결제 금액이 예상보다 비싼데 기존 예약을 먼저 취소해 버리는 경우</strong>입니다. RebookGuard는 상태 전이 순서를 서버에서 강제해 모든 위험 분기에서 기존 예약을 보호합니다.</p>
 
       <table class="data">
         <thead>
@@ -864,7 +864,7 @@
       </ul>
     </div>
     <div class="running-foot">
-      <span>RebookGuard — 5. 작업 완수 및 통제 · 추적</span>
+      <span>RebookGuard | 5. 작업 완수 및 통제 · 추적</span>
       <span>Page 6 / 10</span>
     </div>
   </section>
@@ -872,14 +872,14 @@
   <!-- ==================== PAGE 7: 실제 유용성 분석 및 비용 효율 ==================== -->
   <section class="page">
     <div class="running-head">
-      <strong>6. 실제 유용성 분석 — 동일 조건 비교 및 토큰·비용 효율 실측</strong>
+      <strong>6. 실제 유용성 분석: 동일 조건 비교 및 토큰·비용 효율 실측</strong>
       <span>RebookGuard 최종 보고서</span>
     </div>
     <div class="content">
       <h1 class="sec-title">6. 실제 유용성 및 비용 효율 분석</h1>
 
       <h2 class="sub-title">6.1 동일 조건 단일 사례 비교 (사람 직접 검토 vs RebookGuard)</h2>
-      <p>기존 도쿄 숙소(840,000원, 3박 2인, 조식 포함, 일시 결제 한도 700,000원)와 동일한 대안 후보 4곳(A·B·C·D) 원문을 양쪽에 동일하게 제공하고, 자료 열람 시작부터 최종 선택 숙소·순절약액·근거 결론까지의 소요 시간과 정확성을 비교했습니다. <em>(합성 견적 기준 · 개발자 단일 사례 측정)</em></p>
+      <p>기존 도쿄 숙소(840,000원, 3박 2인, 조식 포함, 일시 결제 한도 700,000원)와 동일한 대안 후보 4곳(A·B·C·D) 원문을 양쪽에 동일하게 제공하고 자료 열람 시작부터 최종 선택 숙소·순절약액·근거 결론까지의 소요 시간과 정확성을 비교했습니다. <em>(합성 견적 기준 · 개발자 단일 사례 측정)</em></p>
 
       <table class="data">
         <thead>
@@ -897,8 +897,8 @@
           </tr>
           <tr>
             <td><strong>최종 선택</strong></td>
-            <td><strong>C (요츠바 스테이)</strong> — 약관 충돌 미인지</td>
-            <td><strong>B (신주쿠 하루 가든 · 예상 165,000원 절약)</strong> — 무예외 안전 1순위</td>
+            <td><strong>C (요츠바 스테이)</strong> (약관 충돌 미인지)</td>
+            <td><strong>B (신주쿠 하루 가든 · 예상 165,000원 절약)</strong> (무예외 안전 1순위)</td>
           </tr>
           <tr>
             <td><strong>리스크 차단</strong></td>
@@ -915,11 +915,11 @@
 
       <div class="callout">
         <strong class="title">Fail-Closed 안전 추천 정책의 실용적 의미</strong>
-        단순 보증금 전액 손실만 가정하면 C(630,000원)가 B(675,000원)보다 저렴해 보일 수 있습니다. 그러나 RebookGuard는 "전액 반환"과 "일부 차감"이 충돌하는 약관의 추가 분쟁 가능성을 AI가 임의로 안전하다고 단정하지 않도록 Fail-Closed로 C를 보류하고, 예외·추가비가 전혀 없는 B를 안전한 1순위로 추천하며 C의 예외 원문을 함께 보여 사용자가 최종 판단할 수 있게 합니다.
+        단순 보증금 전액 손실만 가정하면 C(630,000원)가 B(675,000원)보다 저렴해 보일 수 있습니다. 그러나 RebookGuard는 "전액 반환"과 "일부 차감"이 충돌하는 약관의 추가 분쟁 가능성을 AI가 임의로 안전하다고 단정하지 않도록 Fail-Closed로 C를 보류하고 예외·추가비가 전혀 없는 B를 안전한 1순위로 추천합니다. 동시에 C의 예외 원문을 함께 보여 사용자가 최종 판단할 수 있게 합니다.
       </div>
 
       <h2 class="sub-title">6.2 라이브 토큰 및 API 비용 실측 (<code>gemini-3.5-flash-lite</code>)</h2>
-      <p>0원 프리게이트로 중복·기거절·불일치 이벤트를 1차 차단하고, 비정형 약관 및 메모리 판단에만 저가형 모델(<code>gemini-3.5-flash-lite</code>)을 호출합니다. 아래는 실제 Gemini API로 측정한 2회 라이브 실행 기록 요약입니다.</p>
+      <p>0원 프리게이트로 중복·기거절·불일치 이벤트를 1차 차단하고 비정형 약관 및 메모리 판단에만 저가형 모델(<code>gemini-3.5-flash-lite</code>)을 호출합니다. 실제 Gemini API로 측정한 라이브 실행 기록은 다음과 같습니다.</p>
 
       <table class="data">
         <thead>
@@ -968,7 +968,7 @@
       </ul>
     </div>
     <div class="running-foot">
-      <span>RebookGuard — 6. 실제 유용성 및 비용 효율 분석</span>
+      <span>RebookGuard | 6. 실제 유용성 및 비용 효율 분석</span>
       <span>Page 7 / 10</span>
     </div>
   </section>
@@ -1048,7 +1048,7 @@
       </ul>
     </div>
     <div class="running-foot">
-      <span>RebookGuard — 7. 핵심 실행 기록 6건 상세 분석</span>
+      <span>RebookGuard | 7. 핵심 실행 기록 6건 상세 분석</span>
       <span>Page 8 / 10</span>
     </div>
   </section>
@@ -1100,7 +1100,7 @@
           <tr>
             <td><code>evaluation.evidence_runs</code></td>
             <td><span class="badge b-ok">4/4 · 4/4</span></td>
-            <td>실제 <code>gemini-3.5-flash-lite</code> 라이브 호출 — 미공개 교토 4건 + 빈 메모리 특이성·조용한 고층 대조군 4건</td>
+            <td>실제 <code>gemini-3.5-flash-lite</code> 라이브 호출: 미공개 교토 4건 + 빈 메모리 특이성·조용한 고층 대조군 4건</td>
           </tr>
           <tr>
             <td><code>frontend/verify*.mjs</code> (3종)</td>
@@ -1135,7 +1135,7 @@
           <tr>
             <td><strong>실연동 최종 회귀</strong></td>
             <td><strong>40 / 40</strong></td>
-            <td>명백히 충족한 단순 조건은 사전 비교 결과를 추적 기록에 남기고, 모호·비정형 조건은 Deep Agents + 안전 하네스 이중 검토 유지</td>
+            <td>명백히 충족한 단순 조건은 사전 비교 결과를 추적 기록에 남기고 모호·비정형 조건은 Deep Agents + 안전 하네스 이중 검토 유지</td>
           </tr>
           <tr>
             <td><strong>로컬 첫 실행 → 최종</strong></td>
@@ -1147,11 +1147,11 @@
 
       <div class="callout warn">
         <strong class="title">결과 해석 시 유의사항 (투명성 고지)</strong>
-        40건 평가 세트는 개발 중 작성한 합성 사례이며 독립 평가자가 구성한 비공개 시험이 아닙니다. 최초 실행(34/40)과 신규 미공개 교토 4건(4/4)만이 사전 미노출 상태의 결과이며, 40/40은 보완 후 회귀 검증 결과로 해석해야 합니다.
+        40건 평가 세트는 개발 중 작성한 합성 사례이며 독립 평가자가 구성한 비공개 시험이 아닙니다. 최초 실행(34/40)과 신규 미공개 교토 4건(4/4)만이 사전 미노출 상태의 결과이며 40/40은 보완 후 회귀 검증 결과로 해석해야 합니다.
       </div>
     </div>
     <div class="running-foot">
-      <span>RebookGuard — 8. 종합 검증 결과 및 오판 개선 이력</span>
+      <span>RebookGuard | 8. 종합 검증 결과 및 오판 개선 이력</span>
       <span>Page 9 / 10</span>
     </div>
   </section>
@@ -1201,10 +1201,10 @@
         <div class="panel">
           <h3>알려진 한계 (투명성 고지)</h3>
           <ul>
-            <li><strong>외부 실시간 가격·재고·입금 미조회:</strong> 가격 감시는 Gmail 알림(또는 로컬 재생) 기반이며, 유사 숙소 후보는 저장된 비교 견적입니다. 실제 OTA 결제·취소 확정과 은행 입금은 사용자가 직접 확인·입력합니다.</li>
-            <li><strong>약관·선호 일반화 범위:</strong> 한국어·영문·주요 외화 현장비와 숫자 기반 선호(층수·면적·평점·도보·체크인) 위주로 검증했으며, 새로운 자유 형식 약관에서는 과보류 또는 오판 가능성이 남아 있습니다.</li>
+            <li><strong>외부 실시간 가격·재고·입금 미조회:</strong> 가격 감시는 Gmail 알림(또는 로컬 재생) 기반이고 유사 숙소 후보는 저장된 비교 견적입니다. 실제 OTA 결제·취소 확정과 은행 입금은 사용자가 직접 확인·입력합니다.</li>
+            <li><strong>약관·선호 일반화 범위:</strong> 한국어·영문·주요 외화 현장비와 숫자 기반 선호(층수·면적·평점·도보·체크인) 위주로 검증했으며 새로운 자유 형식 약관에서는 과보류 또는 오판 가능성이 남아 있습니다.</li>
             <li><strong>실사용자 실험 미완료:</strong> 8문항 비교 실험 도구(<code>/review#study</code>)를 구현했으나 외부 다수 참가자 실측은 향후 과제입니다.</li>
-            <li><strong>장부 미도착 변경:</strong> 승인 직전 재검증은 장부에 반영된 최신 수신 내역 기준이며, 메일함 미도착 변동은 감지할 수 없습니다.</li>
+            <li><strong>장부 미도착 변경:</strong> 승인 직전 재검증은 장부에 반영된 최신 수신 내역 기준이므로 메일함 미도착 변동은 감지할 수 없습니다.</li>
           </ul>
         </div>
         <div class="panel">
@@ -1226,7 +1226,7 @@ npm.cmd ci --prefix frontend &amp;&amp; npm.cmd run build --prefix frontend
       <p style="font-size:8pt; color:#475569; margin-bottom:0;">※ API 키 없이 격리된 임시 장부로 오프라인 재현하려면 <code>.\.venv\Scripts\python.exe app.py --judge</code> (<code>http://127.0.0.1:8767</code>)를 사용합니다. 전체 검증: <code>pytest -q</code> (223 passed), <code>evaluation.holdout</code> (40/40), <code>node frontend/verify.mjs</code>.</p>
     </div>
     <div class="running-foot">
-      <span>RebookGuard — 9. 구현 범위 · 10. 한계 및 실행 방법</span>
+      <span>RebookGuard | 9. 구현 범위 · 10. 한계 및 실행 방법</span>
       <span>Page 10 / 10</span>
     </div>
   </section>
