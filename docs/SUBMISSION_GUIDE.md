@@ -1,6 +1,7 @@
 # RebookGuard — 작품 설명서 (2026 LangChain Personal Agent Hackathon)
 
 - **작품명**: RebookGuard (무료취소 숙소·항공권 갈아타기 역전 감지 및 안전 재예약 퍼스널 에이전트)
+- **팀명**: *(미정 — 제출 전 기입)*
 - **저장소**: https://github.com/2026-LangChain-Personal-Agent-Hackathon/rebook-guard
 - **핵심 스택**: LangChain `deepagents` (`create_deep_agent`, `FilesystemBackend`, `MemoryMiddleware`, `SkillsMiddleware`, `interrupt_on`), `langchain-google-genai` (`gemini-3.5-flash-lite`), FastAPI, React + TypeScript, SQLite
 
@@ -81,7 +82,33 @@ RebookGuard는 **LangChain Deep Agents의 자율 추론·메모리·HITL 제어*
 
 ---
 
-## 5. 3분 심사 재현 가이드 & 자동화 검증 명령
+## 5. 핵심 실행 기록 6건 대표 요약 (행동 · 침묵 · 보류 · 거절학습 · 승인 거절 · 정정 차단)
+
+저장소 내 실제 실행 기록 파일에서 대표 유형 6건을 선별했습니다:
+
+| # | 유형 | 시나리오 | 최종 판정 | 핵심 근거 및 원본 기록 파일 |
+| :-: | :--- | :--- | :---: | :--- |
+| **1** | **행동 (제안)** | 신규 교토 예약(78만 원)에 영문·엔화 특가(57만 원 + 숙박세 JPY 3,000) 도착 | `PROPOSE_SWITCH` | `convert_currency`로 27,900원 환산 차감 → 예상 순절약 **182,100원** ([unseen_verification.json](../evaluation/records/unseen_verification.json)) |
+| **2** | **침묵 (중복)** | 사례 1과 동일한 조건·금액 특가 재수신 | `SILENCE` | 0토큰 중복 프리게이트로 LLM 호출 없이 즉시 침묵 ([unseen_verification.json](../evaluation/records/unseen_verification.json)) |
+| **3** | **보류 (정보 부족)** | 54만 원 특가이나 *"현장 필수 시설비·입욕세 별도, 체크인 시 안내"*로 단가 누락 | `HOLD` | 필수 현장비 단가 미기재 → 억지 추천 대신 안전 보류 ([unseen_verification.json](../evaluation/records/unseen_verification.json)) |
+| **4** | **개인화 거절학습 → 침묵** | *"3층 이하 저층·엘리베이터 인접 소음 거절"* 학습 후 더 싼 2층 특가(57.5만 원) 재도착 *(조용한 14층 대조군은 정상 제안)* | `SILENCE` | `/memory/AGENTS.md` 규칙 1줄 학습 후 금기 조건만 선택적 침묵 ([memory_specificity_live.json](../evaluation/records/memory_specificity_live.json)) |
+| **5** | **승인 거절 (HITL)** | `send_cancellation_email` 직전 `interrupt_on` 일시정지 → 사용자가 거절 선택 | `RESUMED_REJECTED` | `Command(resume={"decisions": [{"type": "reject"}]})` → 외부 발송 미실행(`executed=false`) ([P0_LIVE.json](P0_LIVE.json)) |
+| **6** | **정정 차단 (HITL)** | `interrupt_on` 승인 대기 중 57만 원 → 75만 원 가격 정정 도착 후 승인 시도 | `HITL_BLOCKED` | 정정으로 자동 `ON_HOLD` 전환 → 승인 직전 재검증으로 외부 발송 차단 ([unseen_verification.json](../evaluation/records/unseen_verification.json)) |
+
+---
+
+## 6. 기존 자산과 새로 구현한 범위
+
+| 구분 | 항목 | 세부 내용 |
+| :--- | :--- | :--- |
+| **기존 자산<br>(오픈소스 프레임워크)** | LangChain `deepagents`, `langgraph`, `langchain-google-genai`, FastAPI, React, Vite, SQLite, Playwright | `create_deep_agent`, `FilesystemBackend`, `MemoryMiddleware`, `SkillsMiddleware`, `interrupt_on` 그래프 제어, 웹 서버·UI 런타임, E2E 테스트 러너 |
+| **새로 구현한 범위<br>(직접 개발)** | **Deep Agents 에이전트 계층**<br>(`agent/review.py`, `agent/executor.py`, `agent/alternatives.py`, `agent/workspace.py`, `agent/usage.py`, `agent/skills/ota-terms-audit/SKILL.md`) | 한·영·외화 현장비 환산 도구(`convert_currency`), 조식/보증금 교차 검토, 자연어 거절 사유 → `AGENTS.md` 자율 학습, `interrupt_on` HITL 중단·재개 및 서버 재시작 영속 복구(`/hitl_pending/`), 토큰·비용 계측 |
+| **새로 구현한 범위<br>(직접 개발)** | **안전 하네스 · 상태 머신 · 감시 백엔드**<br>(`backend/pipeline.py`, `backend/terms.py`, `backend/alternatives.py`, `backend/hotel_memory.py`, `backend/mail.py`, `backend/followup.py`, `backend/onboarding.py`, `backend/main.py`) | 0원 중복/기거절 프리게이트, 보증금 차감 예외·환불 충돌 Fail-Closed 검증, 승인 직전 재검증·확정서 금액 대조·부분취소 메일 차단·실제 환불액 차액 정산, Gmail IMAP/SMTP 및 24/7 Cloud Watch |
+| **새로 구현한 범위<br>(직접 개발)** | **웹 UI · 오프라인 평가 · 회귀 테스트**<br>(`frontend/src/*`, `evaluation/*`, `tests/*`) | 가격 감시 대시보드(`WatchOverview`), 복수 숙소 비교(`HotelCompare`), 40건 심사 재현실(`/review`), 222개 `pytest` 회귀 테스트, 40건 평가 스위트(`holdout40.json`), 3종 Chrome 브라우저 E2E(`verify*.mjs`) |
+
+---
+
+## 7. 3분 심사 재현 가이드 & 자동화 검증 명령
 
 ```powershell
 python -m venv .venv
@@ -105,7 +132,7 @@ node frontend/verify-lab.mjs                                                    
 
 ---
 
-## 6. 투명하게 밝히는 현재 한계
+## 8. 투명하게 밝히는 현재 한계
 
 - **외부 실시간 가격·재고·입금 미조회:** 가격 감시는 Gmail 알림 수신(또는 로컬 이벤트 재생) 기반이며, 유사 숙소 비교 후보는 저장된 비교 견적·스냅샷입니다. 실제 OTA 결제·취소 확정과 은행 환불 입금은 사용자가 직접 확인·입력합니다.
 - **언어·규칙 범위:** 한국어·영문·주요 외화 현장비와 숫자 기반 선호 조건(층수·면적·평점·도보·체크인) 위주로 검증했으며, 처음 보는 실제 판매처의 자유 형식 약관에서는 보수적 보류(`HOLD`) 또는 오판 가능성이 남아 있습니다.

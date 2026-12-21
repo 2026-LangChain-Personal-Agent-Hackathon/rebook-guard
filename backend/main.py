@@ -219,10 +219,13 @@ def connect():
         "CREATE TABLE IF NOT EXISTS sessions (id INTEGER PRIMARY KEY, rev INTEGER, payload TEXT)"
     )
     if not db.execute("SELECT 1 FROM sessions").fetchone():
+        seed_state = initial()
+        if not JUDGE and configured() and not os.getenv("PYTEST_CURRENT_TEST"):
+            seed_state["engine"] = "live"
         with db:
             db.execute(
                 "INSERT OR IGNORE INTO sessions VALUES (1,0,?)",
-                (json.dumps(initial(), ensure_ascii=False),),
+                (json.dumps(seed_state, ensure_ascii=False),),
             )
     return db
 
@@ -563,6 +566,8 @@ def command(cmd: Command):
                 select_hotel(s, cmd.key, cmd.candidate_code)
             case "reset":
                 s = initial()
+                if not JUDGE and configured() and not os.getenv("PYTEST_CURRENT_TEST"):
+                    s["engine"] = "live"
             case "clear":
                 s = seed() | {"engine": s["engine"]}
             case "replay":

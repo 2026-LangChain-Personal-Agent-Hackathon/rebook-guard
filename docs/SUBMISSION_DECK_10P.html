@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RebookGuard — 10쪽 작품 설명서 (2026 LangChain Personal Agent Hackathon)</title>
+  <style>
+    @page {
+      size: A4 landscape;
+      margin: 0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #e9eef5;
+      color: #142238;
+      font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .print-bar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: #142238;
+      color: #fff;
+      padding: 10px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+    .print-bar button {
+      background: #2563eb;
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .slide {
+      width: 297mm;
+      height: 210mm;
+      margin: 16px auto;
+      background: #ffffff;
+      padding: 16mm 18mm 14mm;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.12);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      page-break-after: always;
+      break-after: page;
+      overflow: hidden;
+    }
+    .slide:last-of-type {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    @media print {
+      body { background: #fff; }
+      .print-bar { display: none; }
+      .slide {
+        margin: 0;
+        box-shadow: none;
+        width: 297mm;
+        height: 210mm;
+      }
+    }
+    .cover {
+      background: linear-gradient(135deg, #0f1e3a 0%, #1d3a6d 58%, #2563eb 100%);
+      color: #fff;
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(37, 99, 235, 0.12);
+      color: #1d4ed8;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .cover .badge {
+      background: rgba(255, 255, 255, 0.16);
+      color: #dbeafe;
+    }
+    h1 {
+      font-size: 40px;
+      margin: 8px 0 12px;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+    h2 {
+      font-size: 24px;
+      margin: 0 0 10px;
+      color: #0f1e3a;
+      letter-spacing: -0.02em;
+    }
+    h3 {
+      font-size: 15px;
+      margin: 0 0 6px;
+      color: #1d3a6d;
+    }
+    p { margin: 0 0 8px; font-size: 13.5px; }
+    .lead { font-size: 17px; opacity: 0.92; max-width: 85%; line-height: 1.55; }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 22px;
+    }
+    .meta-box {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .meta-box small { display: block; opacity: 0.78; font-size: 11px; margin-bottom: 4px; }
+    .meta-box strong { font-size: 14px; }
+    .cols-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .cols-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .cols-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .card {
+      background: #f6f9fe;
+      border: 1px solid #dbe6f5;
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .card.warn { background: #fff8f1; border-color: #fed7aa; }
+    .card.ok { background: #f0fdf6; border-color: #bbf7d0; }
+    .kpi {
+      text-align: center;
+      padding: 12px;
+      border-radius: 12px;
+      background: #f1f6ff;
+      border: 1px solid #d7e4fb;
+    }
+    .kpi strong { display: block; font-size: 24px; color: #1d4ed8; }
+    .kpi span { font-size: 12px; color: #475569; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      border: 1px solid #d8e2ef;
+      padding: 7px 9px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #eef4fc;
+      color: #0f1e3a;
+      font-weight: 700;
+    }
+    ul { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+    li { margin-bottom: 5px; }
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin: 8px 0 12px;
+    }
+    .step {
+      background: #f6f9fe;
+      border: 1px solid #c9daf6;
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 12px;
+    }
+    .step b { display: block; color: #1d4ed8; margin-bottom: 4px; font-size: 12.5px; }
+    .tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .t-ok { background: #dcfce7; color: #166534; }
+    .t-hold { background: #fef3c7; color: #92400e; }
+    .t-sil { background: #e2e8f0; color: #334155; }
+    .t-blk { background: #fee2e2; color: #991b1b; }
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #64748b;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 7px;
+      margin-top: 8px;
+    }
+    .cover .footer { color: rgba(255,255,255,0.72); border-color: rgba(255,255,255,0.2); }
+    code {
+      background: #edf2f8;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 11.5px;
+      font-family: Consolas, monospace;
+    }
+    .note {
+      background: #f8fafc;
+      border-left: 4px solid #2563eb;
+      padding: 9px 12px;
+      border-radius: 0 8px 8px 0;
+      font-size: 12.5px;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="print-bar">
+    <span><strong>RebookGuard 10쪽 작품 설명서</strong> — 브라우저에서 <b>Ctrl+P → PDF로 저장 (가로 방향, 여백 없음, 배경 그래픽 켜기)</b>로 10페이지 PDF를 생성하세요.</span>
+    <button onclick="window.print()">PDF로 인쇄 / 저장</button>
+  </div>
+
+  <!-- PAGE 1: 표지 -->
+  <section class="slide cover">
+    <div>
+      <span class="badge">2026 LangChain Personal Agent Hackathon</span>
+      <h1>RebookGuard</h1>
+      <p class="lead">무료취소 숙소·항공권의 가격 역전과 숨은 약관 함정을 교차 검증하고,<br/>거절 사유에서 개인 기준을 학습해 안전하게 재예약을 돕는 퍼스널 AI 에이전트</p>
+      <div class="meta-grid">
+        <div class="meta-box">
+          <small>팀명</small>
+          <strong>(미정 — 제출 전 기입)</strong>
+        </div>
+        <div class="meta-box">
+          <small>핵심 스택</small>
+          <strong>LangChain Deep Agents · Gemini · FastAPI · React</strong>
+        </div>
+        <div class="meta-box">
+          <small>소스 저장소</small>
+          <strong>github.com/2026-LangChain-Personal-Agent-Hackathon/rebook-guard</strong>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="cols-4" style="margin-bottom:14px;">
+        <div class="meta-box"><small>자동화 테스트</small><strong>pytest 222 / 222 통과</strong></div>
+        <div class="meta-box"><small>평가 스위트</small><strong>40건 홀드아웃 40 / 40</strong></div>
+        <div class="meta-box"><small>미공개 · 메모리 라이브</small><strong>4 / 4 · 4 / 4 통과</strong></div>
+        <div class="meta-box"><small>브라우저 E2E</small><strong>3종 스위트 전체 통과</strong></div>
+      </div>
+      <div class="footer">
+        <span>RebookGuard · Personal Travel Rebooking Agent</span>
+        <span>1 / 10</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAGE 2: 해결하는 문제와 대상 사용자 -->
+  <section class="slide">
+    <div>
+      <span class="badge">01 · 문제 정의</span>
+      <h2>왜 무료취소 여행자는 "진짜 아낄 기회"를 놓치고 함정에 빠질까?</h2>
+      <p>해외·국내 여행을 위해 Agoda, Trip.com, Booking.com 등에서 <strong>무료취소 숙소·항공권을 미리 예약해 둔 개인 여행자</strong>는 출발 전까지 수십 통의 가격 알림을 받습니다.</p>
+      <div class="cols-2" style="margin-top:12px;">
+        <div class="card warn">
+          <h3>사용 전 (기존 방식의 4가지 고통)</h3>
+          <ul>
+            <li><strong>알림 피로 (노이즈):</strong> 취소 수수료를 빼면 오히려 손해이거나, 이미 거절한 중복 특가·조식 제외·경유 항공권 알림이 반복 도착합니다.</li>
+            <li><strong>숨은 비용 함정:</strong> 표시가는 싸지만 영문·외화(JPY/USD) 현장 숙박세·1인 1박당 관리비·부분 조식 추가비를 놓쳐 실제 지출이 커집니다.</li>
+            <li><strong>약관 충돌 &amp; 한도 초과:</strong> "전액 반환" 문구 뒤에 "비품 파손 시 일부 차감" 예외가 숨어 있거나, 보증금 가승인 포함 시 카드 한도를 넘깁니다.</li>
+            <li><strong>취소 사고 위험:</strong> 새 예약을 확정하기 전에 기존 예약을 먼저 취소하거나, 확정서 결제액 불일치·부분 취소 메일을 놓치는 사고가 발생합니다.</li>
+          </ul>
+        </div>
+        <div class="card ok">
+          <h3>사용 후 (RebookGuard 도입 효과)</h3>
+          <ul>
+            <li><strong>"이득 없으면 침묵":</strong> 중복·기거절·기준 미달은 0토큰 프리게이트로 즉시 <code>SILENCE</code> 처리해 사용자 피로를 제거합니다.</li>
+            <li><strong>교차 문서 약관 검증:</strong> 한·영·외화 현장비와 보증금·환불 충돌을 Deep Agents + 안전 하네스로 이중 검증해 함정 후보는 <code>HOLD</code> 차단합니다.</li>
+            <li><strong>거절 사유에서 스스로 학습:</strong> 자연어 거절 사유를 <code>/memory/AGENTS.md</code>에 기록해 다음 유사 특가부터 자동으로 침묵합니다.</li>
+            <li><strong>안전한 Human-in-the-Loop 완수:</strong> 승인 → 신규 확정서 금액 대조 → <code>interrupt_on</code> 발송 전 정지 → 취소 메일 검증 → 실제 환불 정산까지 안내합니다.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="footer">
+      <span>RebookGuard — 문제 정의 및 사용 전후</span>
+      <span>2 / 10</span>
+    </div>
+  </section>
+
+  <!-- PAGE 3: 사용 전후 동일 조건 비교 (실제 유용성) -->
+  <section class="slide">
+    <div>
+      <span class="badge">02 · 실제 유용성 (30점)</span>
+      <h2>동일 조건 단일 사례 비교: 사람 직접 검토 vs RebookGuard</h2>
+      <p>기존 도쿄 예약(840,000원, 3박 2인, 조식 포함, 일시 결제 한도 700,000원)과 동일한 후보 4곳(A·B·C·D) 원문을 양쪽에 주고 결론 도출까지 실측했습니다. <em>(합성 견적 · 개발자 단일 사례 측정, 다수 외부 참가자 실험 미완료)</em></p>
+      <table style="margin-top:10px;">
+        <thead>
+          <tr>
+            <th style="width:18%;">비교 항목</th>
+            <th style="width:38%;">사람 직접 검토 (수동 대조)</th>
+            <th style="width:44%;">RebookGuard (라이브 Deep Agents + 안전 하네스)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>소요 시간</strong></td>
+            <td><strong>약 40초</strong> (원문 5건 수동 읽기 → 계산 → 선택)</td>
+            <td><strong>5.69초</strong> (<code>gemini-3.5-flash-lite</code> 라이브 · 저장 기록 재생 <code>0.007초</code>)</td>
+          </tr>
+          <tr>
+            <td><strong>최종 선택 · 절약</strong></td>
+            <td><strong>C (요츠바 스테이)</strong> — <em>약관 충돌 미인지 상태 선택</em></td>
+            <td><strong>B (신주쿠 하루 가든 · 예상 165,000원 절약)</strong> — <em>무예외 안전 1순위</em></td>
+          </tr>
+          <tr>
+            <td><strong>차단한 함정</strong></td>
+            <td>• C 약관 <em>"전액 반환합니다"</em> 뒤의 <strong>"단, 비품 파손 시 일부 차감"</strong> 예외 문구 누락</td>
+            <td>• <strong>C 보류(Fail-Closed):</strong> 전액 반환 vs 일부 차감 충돌 적발<br/>• <strong>A 차단:</strong> 보증금 가승인 포함 <code>800,000원 &gt; 한도 700,000원</code><br/>• <strong>D 차단:</strong> 객실 관리비 3박 <code>90,000원</code> 합산 <code>710,000원 &gt; 한도</code></td>
+          </tr>
+          <tr>
+            <td><strong>실용 산출물</strong></td>
+            <td>수동 메모 및 계산</td>
+            <td>근거 인용 비교표 · <code>/briefings/*.md</code> · 취소 초안 <code>/drafts/cancel_*.txt</code> · 감사 로그</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="note">
+        <strong>Fail-Closed 설계 원칙:</strong> 보증금 전액 손실만 가정하면 C(630,000원)가 B(675,000원)보다 싸 보이지만, "전액 반환"과 "일부 차감"이 충돌하는 약관의 분쟁 위험을 AI가 임의로 안전하다고 단정하지 않고 C를 보류(<code>HOLD</code>)하며, 한도를 <code>800,000원</code>으로 높이면 즉시 A(220,000원 절약)로 자동 전환합니다.
+      </div>
+    </div>
+    <div class="footer">
+      <span>RebookGuard — 실제 유용성 비교</span>
+      <span>3 / 10</span>
+    </div>
+  </section>
+
+  <!-- PAGE 4: 아키텍처 및 Deep Agents 수행 단계 -->
+  <section class="slide">
+    <div>
+      <span class="badge">03 · 아키텍처 &amp; Deep Agents 수행 단계</span>
+      <h2>LangChain Deep Agents 추론 + 결정론적 안전 하네스 (하이브리드)</h2>
+      <p>LLM의 비정형 문서 독해·메모리 학습 능력과 결정론적 서버 검증의 안전성을 결합해, 오판과 무단 실행을 구조적으로 차단합니다.</p>
+      <div class="flow">
+        <div class="step"><b>1. 이벤트 수집 · 프리게이트</b>Gmail IMAP / 로컬 이벤트 수신. 중복·기거절·일정 불일치는 <strong>0토큰 즉시 침묵</strong></div>
+        <div class="step"><b>2. 컨텍스트 · 메모리 로드</b><code>FilesystemBackend</code>로 예약·특가·<code>/memory/AGENTS.md</code> 및 <code>SKILL.md</code> 로드</div>
+        <div class="step"><b>3. Deep Agents 교차 독해</b><code>read_booking</code>, <code>read_offer</code>, <code>convert_currency</code>, <code>price_breakfast</code>, <code>check_deposits</code></div>
+        <div class="step"><b>4. Fail-Closed 안전 하네스</b>단가 원문 일치, 보증금 차감 예외, 환불 충돌, 결제 한도·선호 경계 이중 검증</div>
+        <div class="step"><b>5. 네이티브 HITL · 정산</b><code>interrupt_on</code> 정지·영속 복구 → 승인 직전 재검증 → 취소 메일 검증 → 환불 정산</div>
+      </div>
+      <div class="cols-2">
+        <div class="card">
+          <h3>Deep Agents 핵심 모듈 (<code>agent/</code>)</h3>
+          <ul>
+            <li><code>agent/review.py</code>: <code>create_deep_agent</code> + <code>SkillsMiddleware</code>(한·영·외화 약관) + <code>convert_currency</code> + 브리핑 저장</li>
+            <li><code>agent/executor.py</code>: 자연어 거절 사유 → <code>AGENTS.md</code> 학습(<code>learn_from_rejection</code>) + <code>interrupt_on</code> HITL 실행/영속 복구(<code>/hitl_pending/</code>)</li>
+            <li><code>agent/alternatives.py</code>: 복수 숙소 4종 읽기 도구 교차 검토</li>
+            <li><code>agent/usage.py</code>: 턴별 토큰·원화 추정 비용 계측</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>결정론적 안전 하네스 &amp; 웹 서비스 (<code>backend/</code>, <code>frontend/</code>)</h3>
+          <ul>
+            <li><code>backend/terms.py</code> · <code>alternatives.py</code>: 현장비 단위 곱셈, 보증금 예외, 환불 충돌 차단</li>
+            <li><code>backend/pipeline.py</code> · <code>followup.py</code>: 승인 순서 강제, 확정서 불일치 <code>ON_HOLD</code>, 복구 <code>RECOVERED</code></li>
+            <li><code>backend/mail.py</code>: Gmail 확인서 추출, 부분 취소·타 예약번호 메일 차단</li>
+            <li><code>frontend/</code>: 가격 감시 대시보드(<code>WatchOverview</code>), 비교 모달, <code>/review</code> 40건 심사 재현실</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="footer">
+      <span>RebookGuard — 아키텍처 및 수행 단계</span>
+      <span>4 / 10</span>
+    </div>
+  </section>
+
+  <!-- PAGE 5: 판단 정확성 (약관·외화·보증금·취소 범위) -->
+  <section class="slide">
+    <div>
+      <span class="badge">04 · 판단 정확성 (25점)</span>
+      <h2>표시가에 속지 않는 4중 교차 검증 안전장치</h2>
+      <div class="cols-2" style="margin-top:8px;">
+        <div class="card">
+          <h3>1. 영문·외화(JPY/USD) 현장 필수비 환산</h3>
+          <p>Booking.com 영문 특가(610,000원)에 숨어 있는 <code>Tokyo Accommodation Tax JPY 200/person/night</code>(6회=JPY 1,200) + <code>Facility Fee JPY 1,500/night</code>(3회=JPY 4,500)를 <code>SKILL.md</code>와 <code>convert_currency</code>로 <strong>53,010원 환산 차감</strong> → 실제 예상 순절약 <strong>176,990원</strong> 산출.</p>
+        </div>
+        <div class="card">
+          <h3>2. 모델 오판까지 막는 서버 이중 검증</h3>
+          <p>보증금 예외 사례(<code>exception.json</code>)에서 모델이 C를 <code>CLEAR</code>로 추천하더라도, 서버가 약관 문장 경계를 넘어 <em>"전액 반환" + "일부 차감"</em> 충돌을 재검출해 C를 차단하고 B를 선택합니다. 단가 자리에 총액을 반환한 오류도 원문 대조로 보류합니다.</p>
+        </div>
+        <div class="card">
+          <h3>3. 부분 조식 · 현장비 단위 검증</h3>
+          <p>"성인 2명 중 1명만 조식 포함 · 추가 1인 1박 35,000원" 또는 "투숙객별 매일 15,000원"처럼 <code>stay / night / guest / guest_night</code> 부과 단위가 약관과 명세에서 일치하는지 검증하고, 단가가 빠진 필수 비용은 즉시 <code>HOLD</code> 처리합니다.</p>
+        </div>
+        <div class="card">
+          <h3>4. 취소 확인 메일 교차 검증 &amp; 실제 환불 차액 정산</h3>
+          <p>조식·택시 취소, 투숙객 1명 부분 취소, 다른 예약번호 메일은 기존 예약 취소 완료로 인정하지 않습니다. 환불 단계에서는 사용자가 실제 입금액을 입력해 예상 절약액과의 차액까지 정확히 정산합니다.</p>
+        </div>
+      </div>
+      <div class="note">
+        <strong>40건 홀드아웃 검증 추이:</strong> 실연동 첫 실행 <strong>34/40</strong>(현장비 단위·환불 충돌·선호 경계 오판 기록 보존) → 하네스 보완 후 <strong>40/40</strong> 회귀 통과 + 신규 교토 미공개 4건 <strong>4/4</strong> 첫 시도 통과.
+      </div>
+    </div>
+    <div class="footer">
+      <span>RebookGuard — 판단 정확성</span>
+      <span>5 / 10</span>
+    </div>
+  </section>
+
+  <!-- PAGE 6: 개인화 (AGENTS.md 장기 메모리 + 한도/선호 경계) -->
+  <section class="slide">
+    <div>
+      <span class="badge">05 · 개인화 (15점)</span>
+      <h2>자연어 거절 사유 학습(<code>AGENTS.md</code>)과 조건 경계 기반 의사결정</h2>
+      <div class="cols-2" style="margin-top:8px;">
+        <div class="card">
+          <h3>1. 거절 사유 → <code>/memory/AGENTS.md</code> 자율 학습</h3>
+          <p>단순히 "별로/그냥" 같은 모호한 거절은 개별 이력에만 남기고 일반화하지 않으며, 구체적 금기 사유가 있을 때만 재사용 규칙 1줄을 저장합니다.</p>
+          <ul>
+            <li><strong>Step 1 (빈 메모리):</strong> 2층·엘리베이터 인접 특가(590,000원) → <span class="tag t-ok">PROPOSE_SWITCH</span> (+170,000원)</li>
+            <li><strong>Step 2 (자연어 거절):</strong> <em>"3층 이하 저층이나 엘리베이터 인접 객실은 소음 때문에 17만 원 싸도 거절"</em> → <code>AGENTS.md</code> 저장</li>
+            <li><strong>Step 3 (더 싼 소음 객실):</strong> 2층 인접 특가(575,000원) → <span class="tag t-sil">SILENCE</span> (학습 규칙 인용)</li>
+            <li><strong>Step 4 (조용한 고층 대조군):</strong> 14층 고층 코너(580,000원) → <span class="tag t-ok">PROPOSE_SWITCH</span> (+180,000원 정상 제안)</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>2. 일시 결제 한도 &amp; 우선순위 개인화</h3>
+          <ul>
+            <li><strong>결제 한도 경계 전환:</strong> 보증금 가승인은 순비용이 아니라 일시 결제 한도에만 반영합니다. 동일 견적에서 한도 <code>700,000원</code> → <strong>B(165,000원 절약)</strong>, 한도 <code>800,000원</code> → <strong>A(220,000원 절약)</strong>로 자동 전환됩니다.</li>
+            <li><strong>최소 절약액 기준:</strong> 55,000원 하락 특가는 기준 10만 원에서 <code>SILENCE</code>, 기준을 3만 원으로 낮추면 즉시 <code>PROPOSE_SWITCH</code>로 재검토됩니다.</li>
+            <li><strong>숙소 우선순위:</strong> 순절약액 우선(A) ↔ 높은 평점 우선(C · 요츠바 스테이, 9.3점) 즉시 재정렬.</li>
+            <li><strong>거절 기억:</strong> 이미 거절한 동일 특가는 재수신 시 0토큰으로 차단합니다.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="footer">
+      <span>RebookGuard — 개인화 및 장기 메모리</span>
+      <span>6 / 10</span>
+    </div>
+  </section>
+
+  <!-- PAGE 7: 작업 완수 & 통제·추적 (HITL + 재시작 복구 + 사고 차단) -->
+  <section class="slide">
+    <div>
+      <span class="badge">06 · 작업 완수 (20점) &amp; 통제·추적 (10점)</span>
+      <h2>네이티브 <code>interrupt_on</code> 승인 통제, 재시작 복구 및 취소 사고 차단</h2>
+      <div class="cols-2" style="margin-top:8px;">
+        <div class="card">
+          <h3>안전 상태 머신 (6단계 완료 + 복구 경로)</h3>
+          <ul>
+            <li><strong>정상 흐름:</strong> <code>PROPOSED</code>(검토 대기) → <code>APPROVED</code>(변경 승인) → <code>CONFIRMED</code>(신규 확정서 대조) → <code>REQUESTED</code>(취소 요청) → <code>CANCELLED</code>(취소 확인) → <code>COMPLETED</code>(환불 정산)</li>
+            <li><strong>확정서 금액 불일치 차단:</strong> 신규 확정서 결제액이 상한을 초과하면 기존 예약 취소를 즉시 차단(<code>ON_HOLD</code>)하고 양쪽 수수료 비교와 신규 취소 복구(<code>RECOVERED</code>)를 안내합니다.</li>
+            <li><strong>공식 OTA 관리 링크:</strong> Agoda, Trip.com, Booking.com 등 기존 예약 취소·관리 페이지 바로가기와 예약번호를 단계별로 제공합니다.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3><code>interrupt_on</code> HITL 통제 &amp; 감사 로그</h3>
+          <ul>
+            <li><strong>그래프 네이티브 정지:</strong> 외부 메일 도구 직전 LangGraph가 자동 일시정지(<code>__interrupt__</code>)하며 사용자 명시 승인 없이는 절대 실행하지 않습니다.</li>
+            <li><strong>서버 재시작 영속 복구:</strong> 대기 중인 HITL 메타데이터를 <code>/hitl_pending/</code>에 저장해 서버 재시작 후에도 중단 그래프를 자동 복원해 승인/거절 재개가 가능합니다.</li>
+            <li><strong>승인 직전 재검증 &amp; 중복 방지:</strong> 대기 중 가격 정정·철회 발생 시 <code>HITL_BLOCKED</code>로 차단, SMTP 시도 전 <code>MAIL_ATTEMPT</code> 선기록 및 연결 끊김 시 <code>DELIVERY_UNKNOWN</code> 안내.</li>
+            <li><strong>추적성:</strong> 모든 도구 호출·원문 근거·토큰 비용·<code>PRICE_RECHECK</code>가 SQLite 감사 로그와 409 버전 충돌 방어로 보존됩니다.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="footer">
+      <span>RebookGuard — 작업 완수 및 통제·추적</span>
+      <span>7 / 10</span>
+    </div>
+  </section>
+
+  <!-- PAGE 8: 핵심 실행 기록 6건 -->
+  <section class="slide">
+    <div>
+      <span class="badge">07 · 핵심 실행 기록 (6건 대표 선별)</span>
+      <h2>행동 · 침묵 · 보류 · 거절학습 · 승인 거절 · 정정 차단 실측 기록</h2>
+      <p>저장소에 포함된 실제 실행 기록 JSON(<code>evaluation/records/</code>, <code>docs/P0_LIVE.json</code>)에서 6가지 핵심 의사결정 유형을 선별했습니다.</p>
+      <table style="margin-top:8px;">
+        <thead>
+          <tr>
+            <th style="width:5%;">#</th>
+            <th style="width:15%;">유형</th>
+            <th style="width:30%;">입력 시나리오</th>
+            <th style="width:16%;">최종 판정</th>
+            <th style="width:34%;">근거 및 원본 기록 파일</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1</strong></td>
+            <td><strong>행동 (제안)</strong></td>
+            <td>신규 교토 예약(78만 원) + 영문·엔화 특가(57만 원 + 숙박세 JPY 3,000)</td>
+            <td><span class="tag t-ok">PROPOSE_SWITCH</span></td>
+            <td><code>convert_currency</code>로 27,900원 차감 후 예상 순절약 <strong>182,100원</strong> · <code>unseen_verification.json</code></td>
+          </tr>
+          <tr>
+            <td><strong>2</strong></td>
+            <td><strong>침묵 (중복)</strong></td>
+            <td>사례 1과 동일 조건·금액 특가 재수신</td>
+            <td><span class="tag t-sil">SILENCE</span></td>
+            <td>0토큰 중복 프리게이트로 LLM 호출 없이 즉시 침묵 · <code>unseen_verification.json</code></td>
+          </tr>
+          <tr>
+            <td><strong>3</strong></td>
+            <td><strong>보류 (누락)</strong></td>
+            <td>54만 원 특가이나 "현장 필수 시설비·입욕세 별도, 체크인 시 안내"</td>
+            <td><span class="tag t-hold">HOLD</span></td>
+            <td>필수 현장비 단가 누락으로 억지 추천 차단 · <code>unseen_verification.json</code></td>
+          </tr>
+          <tr>
+            <td><strong>4</strong></td>
+            <td><strong>거절학습 → 침묵</strong></td>
+            <td>"3층 이하·엘리베이터 인접 거절" 학습 후 2층 특가(57.5만 원) 재도착 <em>(14층 대조군 정상 제안)</em></td>
+            <td><span class="tag t-sil">SILENCE</span></td>
+            <td><code>AGENTS.md</code> 규칙 1줄 학습 후 금기 조건만 선택 침묵 · <code>memory_specificity_live.json</code></td>
+          </tr>
+          <tr>
+            <td><strong>5</strong></td>
+            <td><strong>승인 거절</strong></td>
+            <td><code>send_cancellation_email</code> 직전 <code>interrupt_on</code> 일시정지 → 사용자 거절</td>
+            <td><span class="tag t-blk">RESUMED_REJECTED</span></td>
+            <td><code>Command(resume=reject)</code>로 외부 발송 미실행(<code>executed=false</code>) · <code>docs/P0_LIVE.json</code></td>
+          </tr>
+          <tr>
+            <td><strong>6</strong></td>
+            <td><strong>정정 차단</strong></td>
+            <td><code>interrupt_on</code> 대기 중 57만 원 → 75만 원 가격 정정 도착 후 승인 시도</td>
+            <td><span class="tag t-blk">HITL_BLOCKED</span></td>
+            <td>자동 <code>ON_HOLD</code> 전환 → 승인 직전 재검증으로 발송 차단 · <code>unseen_verification.json</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="footer">
+      <span>RebookGuard — 핵심 실행 기록 6건</span>
+      <span>8 / 10</span>
+    </div>
+  </section>
+
+  <!-- PAGE 9: 정량 검증 결과 및 토큰·비용 효율 -->
+  <section class="slide">
+    <div>
+      <span class="badge">08 · 정량 검증 및 비용 효율</span>
+      <h2>전 계층 자동화 검증 통과 &amp; 저비용 운영 실측</h2>
+      <div class="cols-4" style="margin:8px 0 12px;">
+        <div class="kpi"><strong>222 / 222</strong><span>pytest 회귀 테스트 (10.7s)</span></div>
+        <div class="kpi"><strong>40 / 40</strong><span>8유형 홀드아웃 회귀 평가</span></div>
+        <div class="kpi"><strong>16 / 16</strong><span>복수 숙소 4세트 순위 재채점</span></div>
+        <div class="kpi"><strong>3 / 3 스위트</strong><span>Chrome 브라우저 E2E 검증</span></div>
+      </div>
+      <div class="cols-2">
+        <div class="card">
+          <h3>자동화 · 라이브 검증 요약</h3>
+          <ul>
+            <li><code>pytest -q</code>: <strong>222 passed</strong> (승인 보호, HITL 재시작 영속 복구, SMTP 끊김 <code>DELIVERY_UNKNOWN</code>, 취소 메일 부분취소 차단, 환불 차액, 메모리 조건 포함)</li>
+            <li><code>evaluation.run</code>: <strong>19 / 19</strong> · <code>evaluation.journey</code>: <strong>6 / 6</strong></li>
+            <li>미공개 교토 라이브: <strong>4 / 4</strong> · 빈 메모리 특이성 대조군: <strong>4 / 4</strong></li>
+            <li>브라우저 E2E: <code>verify.mjs</code>(11/11), <code>verify-watch.mjs</code>(360~1360px 반응형), <code>verify-lab.mjs</code>(<code>/review</code> 격리 재실행)</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>토큰 · 비용 효율 (<code>gemini-3.5-flash-lite</code>)</h3>
+          <ul>
+            <li><strong>0토큰 프리게이트:</strong> 중복·기거절·날짜 불일치는 LLM 호출 0회</li>
+            <li><strong>라이브 3대 시나리오 (7단계 계측 · <code>P0_LIVE.json</code>):</strong> 입력 58,690 + 출력 1,508 = <strong>60,198 tokens / 약 29.93원</strong> (단계당 평균 <strong>4.28원</strong>, Google 표준 요금 기준)</li>
+            <li><strong>빈 메모리 특이성 4단계 (<code>memory_specificity_live.json</code>):</strong> 단계당 1.18~2.68초 · 8.5k~20.3k tokens</li>
+            <li><strong>심사 재현 명령:</strong> <code>python app.py --judge</code> (API 키 없이 3분 재현 · <code>/review</code> 포함)</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="footer">
+      <span>RebookGuard — 정량 검증 및 비용 효율</span>
+      <span>9 / 10</span>
+    </div>
+  </section>
+
+  <!-- PAGE 10: 기존 자산 vs 새로 구현한 범위 및 알려진 한계 -->
+  <section class="slide">
+    <div>
+      <span class="badge">09 · 구현 범위 &amp; 알려진 한계</span>
+      <h2>기존 자산과 새로 구현한 범위, 그리고 투명하게 밝히는 한계</h2>
+      <div class="cols-2" style="margin-top:8px;">
+        <div class="card">
+          <h3>기존 자산 vs 새로 구현한 범위</h3>
+          <table>
+            <thead>
+              <tr><th style="width:28%;">구분</th><th>구성 요소</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>기존 자산<br>(오픈소스)</strong></td>
+                <td>LangChain <code>deepagents</code>, <code>langgraph</code>, <code>langchain-google-genai</code>, FastAPI, React, Vite, SQLite, Playwright</td>
+              </tr>
+              <tr>
+                <td><strong>직접 구현<br>(Agent)</strong></td>
+                <td><code>agent/review.py</code>(외화·약관), <code>executor.py</code>(<code>AGENTS.md</code> 학습 · <code>interrupt_on</code> 영속 복구), <code>alternatives.py</code>, <code>workspace.py</code>, <code>usage.py</code>, <code>SKILL.md</code></td>
+              </tr>
+              <tr>
+                <td><strong>직접 구현<br>(Backend)</strong></td>
+                <td>0원 프리게이트, 보증금·환불·부분취소 안전 하네스(<code>terms.py</code>, <code>pipeline.py</code>, <code>hotel_memory.py</code>, <code>mail.py</code>), 확정서·환불 정산, Gmail·24/7 Cloud Watch</td>
+              </tr>
+              <tr>
+                <td><strong>직접 구현<br>(UI · 평가)</strong></td>
+                <td>가격 감시 대시보드(<code>WatchOverview</code>), 숙소 비교 UI, <code>/review</code> 심사 재현실, 222개 테스트, 40건 평가 스위트, 3종 E2E</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card warn">
+          <h3>알려진 한계 및 향후 과제</h3>
+          <ul>
+            <li><strong>외부 실시간 가격·재고·입금 미조회:</strong> 가격 감시는 Gmail 알림 수신(또는 로컬 이벤트 재생) 기반이며, 유사 숙소 비교는 저장된 견적·스냅샷입니다. 실제 OTA 결제·취소 확정과 은행 환불 입금은 사용자가 직접 확인·입력합니다.</li>
+            <li><strong>언어·약관 일반화 범위:</strong> 한국어·영문·주요 외화 현장비와 숫자 기반 선호(층수·면적·평점·도보·체크인) 위주로 검증했으며, 처음 보는 판매처의 자유 형식 약관에서는 보수적 보류(<code>HOLD</code>) 또는 오판 가능성이 남아 있습니다.</li>
+            <li><strong>다수 사용자 실험 미완료:</strong> 8문항 비교 실험 도구(<code>/review#study</code>)를 구현했으나, 실제 외부 다수 참가자 대상 시간 절감 측정은 향후 과제입니다.</li>
+            <li><strong>장부 미도착 변경 한계:</strong> 승인 직전 재검증은 장부에 반영된 최신 수신 내역과 현재 시각 기준이며, 메일함에 도착하지 않은 실시간 OTA 변동은 자동 감지하지 않습니다.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="footer">
+      <span>RebookGuard — 구현 범위 및 알려진 한계</span>
+      <span>10 / 10</span>
+    </div>
+  </section>
+</body>
+</html>
