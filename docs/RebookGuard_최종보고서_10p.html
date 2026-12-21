@@ -12,11 +12,11 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      background: #dfe5ee;
-      color: #1e293b;
-      font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
-      font-size: 8.9pt;
-      line-height: 1.48;
+      background: #e5e5e5;
+      color: #111111;
+      font-family: "Malgun Gothic", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      font-size: 9pt;
+      line-height: 1.5;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -24,7 +24,7 @@
       position: sticky;
       top: 0;
       z-index: 20;
-      background: #0f2544;
+      background: #222222;
       color: #fff;
       padding: 10px 20px;
       display: flex;
@@ -33,11 +33,11 @@
       font-size: 13px;
     }
     .toolbar button {
-      background: #2563eb;
-      color: #fff;
+      background: #ffffff;
+      color: #111111;
       border: 0;
-      border-radius: 6px;
-      padding: 7px 14px;
+      border-radius: 4px;
+      padding: 6px 12px;
       font-weight: 600;
       cursor: pointer;
     }
@@ -46,8 +46,8 @@
       height: 297mm;
       margin: 14px auto;
       background: #ffffff;
-      padding: 13mm 16mm 12mm 16mm;
-      box-shadow: 0 6px 24px rgba(15, 37, 68, 0.14);
+      padding: 14mm 17mm 13mm 17mm;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -74,26 +74,26 @@
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      border-bottom: 1.5px solid #0f2544;
+      border-bottom: 1px solid #333333;
       padding-bottom: 4px;
-      margin-bottom: 8px;
+      margin-bottom: 9px;
       font-size: 8pt;
-      color: #475569;
+      color: #555555;
     }
     .running-head strong {
-      color: #0f2544;
-      font-size: 8.5pt;
-      letter-spacing: -0.01em;
+      color: #111111;
+      font-size: 8.3pt;
+      font-weight: 600;
     }
     .running-foot {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      border-top: 1px solid #cbd5e1;
+      border-top: 1px solid #cccccc;
       padding-top: 5px;
-      margin-top: 7px;
+      margin-top: 8px;
       font-size: 8pt;
-      color: #64748b;
+      color: #666666;
     }
     .content {
       flex: 1;
@@ -101,107 +101,106 @@
       flex-direction: column;
     }
 
-    /* Cover styling (Corporate formal) */
+    /* Plain Word/HWP cover styling */
     .cover-bar {
-      height: 5px;
-      background: #0f2544;
-      margin-bottom: 10px;
+      height: 2px;
+      background: #111111;
+      margin-bottom: 12px;
     }
     .cover-kicker {
-      font-size: 8.5pt;
-      font-weight: 700;
-      color: #1e40af;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      margin-bottom: 4px;
+      font-size: 8.8pt;
+      font-weight: 600;
+      color: #444444;
+      margin-bottom: 5px;
     }
     .cover-title {
-      font-size: 22pt;
-      font-weight: 800;
-      color: #0f2544;
-      line-height: 1.22;
+      font-size: 21pt;
+      font-weight: 700;
+      color: #111111;
+      line-height: 1.25;
       margin: 0 0 6px;
-      letter-spacing: -0.025em;
     }
     .cover-sub {
       font-size: 10pt;
-      color: #334155;
-      margin: 0 0 12px;
-      line-height: 1.45;
+      color: #333333;
+      margin: 0 0 13px;
+      line-height: 1.48;
     }
     .doc-meta-table {
       width: 100%;
       border-collapse: collapse;
-      margin-bottom: 11px;
-      font-size: 8.3pt;
+      margin-bottom: 12px;
+      font-size: 8.4pt;
+      border-top: 1.5px solid #222222;
+      border-bottom: 1.5px solid #222222;
     }
     .doc-meta-table th {
-      background: #f1f5f9;
-      color: #0f2544;
+      background: #f2f2f2;
+      color: #111111;
       font-weight: 700;
       width: 17%;
       text-align: left;
       padding: 5px 8px;
-      border: 1px solid #cbd5e1;
+      border: 1px solid #bfbfbf;
     }
     .doc-meta-table td {
       padding: 5px 8px;
-      border: 1px solid #cbd5e1;
-      color: #1e293b;
+      border: 1px solid #bfbfbf;
+      color: #111111;
     }
     .exec-box {
-      border: 1.5px solid #0f2544;
-      border-radius: 4px;
+      border: 1px solid #888888;
       padding: 9px 12px;
-      background: #f8fafc;
-      margin-bottom: 10px;
+      background: #fafafa;
+      margin-bottom: 11px;
     }
     .exec-box h3 {
       margin: 0 0 5px;
       font-size: 9.8pt;
-      color: #0f2544;
-      border-bottom: 1px solid #cbd5e1;
+      color: #111111;
+      border-bottom: 1px solid #cccccc;
       padding-bottom: 3px;
     }
     .kpi-strip {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      margin: 8px 0 9px;
+      gap: 0;
+      margin: 8px 0 10px;
+      border-top: 1.5px solid #222222;
+      border-bottom: 1.5px solid #222222;
+      border-left: 1px solid #bfbfbf;
     }
     .kpi-item {
-      border: 1px solid #cbd5e1;
-      border-top: 3px solid #0f2544;
-      padding: 6px 6px;
+      border-right: 1px solid #bfbfbf;
+      padding: 7px 6px;
       text-align: center;
       background: #ffffff;
     }
     .kpi-item strong {
       display: block;
-      font-size: 12pt;
-      color: #0f2544;
-      font-weight: 800;
+      font-size: 11.5pt;
+      color: #111111;
+      font-weight: 700;
     }
     .kpi-item span {
-      font-size: 7.6pt;
-      color: #475569;
+      font-size: 7.7pt;
+      color: #444444;
     }
 
-    /* Section headings */
+    /* Plain Word/HWP section headings */
     h1.sec-title {
-      font-size: 13.5pt;
-      font-weight: 800;
-      color: #0f2544;
-      margin: 0 0 6px;
-      padding-left: 9px;
-      border-left: 4px solid #0f2544;
-      letter-spacing: -0.02em;
+      font-size: 13pt;
+      font-weight: 700;
+      color: #111111;
+      margin: 0 0 8px;
+      padding-bottom: 4px;
+      border-bottom: 1.5px solid #222222;
     }
     h2.sub-title {
       font-size: 9.8pt;
       font-weight: 700;
-      color: #1e3a5f;
-      margin: 8px 0 4px;
+      color: #111111;
+      margin: 9px 0 4px;
     }
     p {
       margin: 0 0 5px;
@@ -209,7 +208,7 @@
     }
     ul, ol {
       margin: 2px 0 6px;
-      padding-left: 16px;
+      padding-left: 17px;
     }
     li {
       margin-bottom: 2.5px;
@@ -217,44 +216,42 @@
     table.data {
       width: 100%;
       border-collapse: collapse;
-      margin: 5px 0 7px;
-      font-size: 7.9pt;
-      line-height: 1.38;
+      margin: 5px 0 8px;
+      font-size: 8pt;
+      line-height: 1.4;
+      border-top: 1.5px solid #222222;
+      border-bottom: 1.5px solid #222222;
     }
     table.data th {
-      background: #0f2544;
-      color: #ffffff;
-      font-weight: 600;
-      padding: 4.5px 6px;
-      border: 1px solid #0f2544;
+      background: #f2f2f2;
+      color: #111111;
+      font-weight: 700;
+      padding: 5px 6px;
+      border: 1px solid #bfbfbf;
       text-align: left;
     }
     table.data td {
       padding: 4.5px 6px;
-      border: 1px solid #cbd5e1;
+      border: 1px solid #bfbfbf;
       vertical-align: top;
-    }
-    table.data tbody tr:nth-child(even) {
-      background: #f8fafc;
+      background: #ffffff;
     }
     .callout {
-      background: #f8fafc;
-      border: 1px solid #cbd5e1;
-      border-left: 3.5px solid #1e40af;
-      padding: 8px 11px;
+      background: #fafafa;
+      border: 1px solid #999999;
+      padding: 8px 10px;
       margin: 7px 0;
-      font-size: 8.6pt;
+      font-size: 8.5pt;
     }
     .callout.warn {
-      background: #fffbeb;
-      border-color: #fde68a;
-      border-left-color: #b45309;
+      background: #fafafa;
+      border: 1px solid #666666;
     }
     .callout strong.title {
       display: block;
-      color: #0f2544;
+      color: #111111;
       margin-bottom: 3px;
-      font-size: 8.9pt;
+      font-size: 8.8pt;
     }
     .grid-2 {
       display: grid;
@@ -263,41 +260,42 @@
       margin: 6px 0 8px;
     }
     .panel {
-      border: 1px solid #cbd5e1;
-      padding: 9px 11px;
+      border: 1px solid #bfbfbf;
+      padding: 8px 10px;
       background: #ffffff;
     }
     .panel h3 {
       margin: 0 0 5px;
-      font-size: 9.4pt;
-      color: #0f2544;
-      border-bottom: 1px solid #e2e8f0;
+      font-size: 9.2pt;
+      color: #111111;
+      border-bottom: 1px solid #d9d9d9;
       padding-bottom: 3px;
     }
     .badge {
-      display: inline-block;
-      padding: 1px 6px;
-      border-radius: 3px;
-      font-size: 7.5pt;
+      display: inline;
+      padding: 0;
+      background: transparent;
+      color: #111111;
+      font-size: 8pt;
       font-weight: 700;
       white-space: nowrap;
     }
-    .b-ok { background: #dcfce7; color: #166534; }
-    .b-sil { background: #e2e8f0; color: #334155; }
-    .b-hold { background: #fef3c7; color: #92400e; }
-    .b-blk { background: #fee2e2; color: #991b1b; }
+    .b-ok, .b-sil, .b-hold, .b-blk {
+      background: transparent;
+      color: #111111;
+    }
     code {
-      font-family: Consolas, "D2Coding", monospace;
-      font-size: 8pt;
-      background: #f1f5f9;
-      padding: 1px 4px;
-      border-radius: 3px;
-      color: #0f2544;
+      font-family: inherit;
+      font-size: inherit;
+      background: transparent;
+      padding: 0;
+      border-radius: 0;
+      color: inherit;
     }
     pre.cmd {
-      background: #f8fafc;
-      border: 1px solid #cbd5e1;
-      padding: 8px 10px;
+      background: #fafafa;
+      border: 1px solid #bfbfbf;
+      padding: 7px 9px;
       font-family: Consolas, monospace;
       font-size: 7.9pt;
       line-height: 1.45;
@@ -312,17 +310,17 @@
     }
     .toc-table td {
       padding: 3.5px 6px;
-      border-bottom: 1px dotted #cbd5e1;
+      border-bottom: 1px dotted #bbbbbb;
     }
     .toc-table td:last-child {
       text-align: right;
       font-weight: 700;
-      color: #0f2544;
+      color: #111111;
       width: 48px;
     }
     .svg-wrap {
-      border: 1px solid #cbd5e1;
-      background: #fafcff;
+      border: 1px solid #bfbfbf;
+      background: #ffffff;
       padding: 8px;
       margin: 6px 0 8px;
       text-align: center;
@@ -522,50 +520,50 @@
       <p>금전적 손실과 예약 취소가 수반되는 도메인에서 LLM 단독 판단은 산술 오차나 예외 문구 누락 위험이 있습니다. 반대로 순수 규칙 엔진은 비정형 영문·외화 약관과 자연어 개인 취향을 처리할 수 없습니다. RebookGuard는 <strong>비정형 이해·장기 메모리·실행 제어는 LangChain Deep Agents</strong>에 맡기고 <strong>금액 산술·원문 일치·상태 전이·외부 발송 차단은 결정론적 서버 하네스</strong>로 이중 보호하는 하이브리드 구조를 채택했습니다.</p>
 
       <div class="svg-wrap">
-        <svg viewBox="0 0 740 165" width="100%" height="150" xmlns="http://www.w3.org/2000/svg" style="font-family:Pretendard,Malgun Gothic,sans-serif;">
+        <svg viewBox="0 0 740 165" width="100%" height="150" xmlns="http://www.w3.org/2000/svg" style="font-family:Malgun Gothic,Pretendard,sans-serif;">
           <defs>
             <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#1e3a5f"/>
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#222222"/>
             </marker>
           </defs>
-          <!-- Boxes -->
-          <rect x="6" y="20" width="124" height="62" rx="5" fill="#f1f5f9" stroke="#0f2544" stroke-width="1.3"/>
-          <text x="68" y="40" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f2544">1. 이벤트 수신</text>
-          <text x="68" y="56" text-anchor="middle" font-size="8.5" fill="#334155">Gmail IMAP / 워처</text>
-          <text x="68" y="69" text-anchor="middle" font-size="8.5" fill="#334155">로컬 재생 · 직접 입력</text>
+          <!-- Boxes (plain monochrome Word/HWP diagram) -->
+          <rect x="6" y="20" width="124" height="62" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+          <text x="68" y="40" text-anchor="middle" font-size="10.2" font-weight="700" fill="#111111">1. 이벤트 수신</text>
+          <text x="68" y="56" text-anchor="middle" font-size="8.4" fill="#333333">Gmail IMAP / 워처</text>
+          <text x="68" y="69" text-anchor="middle" font-size="8.4" fill="#333333">로컬 재생 · 직접 입력</text>
 
-          <rect x="150" y="20" width="126" height="62" rx="5" fill="#eef4ff" stroke="#1e40af" stroke-width="1.3"/>
-          <text x="213" y="40" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e40af">2. 0원 프리게이트</text>
-          <text x="213" y="56" text-anchor="middle" font-size="8.5" fill="#334155">중복 · 기거절 · 일정</text>
-          <text x="213" y="69" text-anchor="middle" font-size="8.5" fill="#334155">불일치 즉시 SILENCE</text>
+          <rect x="150" y="20" width="126" height="62" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+          <text x="213" y="40" text-anchor="middle" font-size="10.2" font-weight="700" fill="#111111">2. 0원 프리게이트</text>
+          <text x="213" y="56" text-anchor="middle" font-size="8.4" fill="#333333">중복 · 기거절 · 일정</text>
+          <text x="213" y="69" text-anchor="middle" font-size="8.4" fill="#333333">불일치 즉시 SILENCE</text>
 
-          <rect x="296" y="20" width="144" height="62" rx="5" fill="#0f2544" stroke="#0f2544" stroke-width="1.3"/>
-          <text x="368" y="39" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffffff">3. Deep Agents 추론</text>
-          <text x="368" y="55" text-anchor="middle" font-size="8.3" fill="#dbeafe">SKILL.md · AGENTS.md</text>
-          <text x="368" y="68" text-anchor="middle" font-size="8.3" fill="#dbeafe">convert_currency · 도구 5종</text>
+          <rect x="296" y="20" width="144" height="62" rx="2" fill="#f2f2f2" stroke="#111111" stroke-width="1.5"/>
+          <text x="368" y="39" text-anchor="middle" font-size="10.2" font-weight="700" fill="#111111">3. Deep Agents 추론</text>
+          <text x="368" y="55" text-anchor="middle" font-size="8.3" fill="#222222">SKILL.md · AGENTS.md</text>
+          <text x="368" y="68" text-anchor="middle" font-size="8.3" fill="#222222">convert_currency · 도구 5종</text>
 
-          <rect x="460" y="20" width="130" height="62" rx="5" fill="#fffbeb" stroke="#b45309" stroke-width="1.3"/>
-          <text x="525" y="40" text-anchor="middle" font-size="10.5" font-weight="700" fill="#92400e">4. Fail-Closed 하네스</text>
-          <text x="525" y="56" text-anchor="middle" font-size="8.5" fill="#334155">단가 · 보증금 예외</text>
-          <text x="525" y="69" text-anchor="middle" font-size="8.5" fill="#334155">환불 충돌 · 한도 검증</text>
+          <rect x="460" y="20" width="130" height="62" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+          <text x="525" y="40" text-anchor="middle" font-size="10.2" font-weight="700" fill="#111111">4. Fail-Closed 하네스</text>
+          <text x="525" y="56" text-anchor="middle" font-size="8.4" fill="#333333">단가 · 보증금 예외</text>
+          <text x="525" y="69" text-anchor="middle" font-size="8.4" fill="#333333">환불 충돌 · 한도 검증</text>
 
-          <rect x="610" y="20" width="124" height="62" rx="5" fill="#f0fdf4" stroke="#166534" stroke-width="1.3"/>
-          <text x="672" y="40" text-anchor="middle" font-size="10.5" font-weight="700" fill="#166534">5. HITL · 정산</text>
-          <text x="672" y="56" text-anchor="middle" font-size="8.5" fill="#334155">interrupt_on 영속복구</text>
-          <text x="672" y="69" text-anchor="middle" font-size="8.5" fill="#334155">확정서 · 취소메일 · 환불</text>
+          <rect x="610" y="20" width="124" height="62" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+          <text x="672" y="40" text-anchor="middle" font-size="10.2" font-weight="700" fill="#111111">5. HITL · 정산</text>
+          <text x="672" y="56" text-anchor="middle" font-size="8.4" fill="#333333">interrupt_on 영속복구</text>
+          <text x="672" y="69" text-anchor="middle" font-size="8.4" fill="#333333">확정서 · 취소메일 · 환불</text>
 
           <!-- Arrows -->
-          <line x1="130" y1="51" x2="148" y2="51" stroke="#1e3a5f" stroke-width="1.4" marker-end="url(#arr)"/>
-          <line x1="276" y1="51" x2="294" y2="51" stroke="#1e3a5f" stroke-width="1.4" marker-end="url(#arr)"/>
-          <line x1="440" y1="51" x2="458" y2="51" stroke="#1e3a5f" stroke-width="1.4" marker-end="url(#arr)"/>
-          <line x1="590" y1="51" x2="608" y2="51" stroke="#1e3a5f" stroke-width="1.4" marker-end="url(#arr)"/>
+          <line x1="130" y1="51" x2="148" y2="51" stroke="#222222" stroke-width="1.2" marker-end="url(#arr)"/>
+          <line x1="276" y1="51" x2="294" y2="51" stroke="#222222" stroke-width="1.2" marker-end="url(#arr)"/>
+          <line x1="440" y1="51" x2="458" y2="51" stroke="#222222" stroke-width="1.2" marker-end="url(#arr)"/>
+          <line x1="590" y1="51" x2="608" y2="51" stroke="#222222" stroke-width="1.2" marker-end="url(#arr)"/>
 
           <!-- Storage bar -->
-          <rect x="6" y="106" width="728" height="44" rx="5" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="4 3"/>
-          <text x="370" y="124" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0f2544">영속 상태 및 파일시스템 백엔드 (SQLite + Deep Agents Workspace)</text>
-          <text x="370" y="140" text-anchor="middle" font-size="8.3" fill="#475569">local/rebook.sqlite (예약 · 제안 · 409 버전 제어 · 감사 로그)  |  /memory/AGENTS.md  |  /skills/ota-terms-audit/SKILL.md  |  /briefings/*.md  |  /drafts/cancel_*.txt  |  /hitl_pending/*.json</text>
-          <line x1="368" y1="82" x2="368" y2="104" stroke="#64748b" stroke-width="1.1" marker-end="url(#arr)"/>
-          <line x1="672" y1="82" x2="672" y2="104" stroke="#64748b" stroke-width="1.1" marker-end="url(#arr)"/>
+          <rect x="6" y="106" width="728" height="44" rx="2" fill="#fafafa" stroke="#666666" stroke-dasharray="4 3"/>
+          <text x="370" y="124" text-anchor="middle" font-size="9.3" font-weight="700" fill="#111111">영속 상태 및 파일시스템 백엔드 (SQLite + Deep Agents Workspace)</text>
+          <text x="370" y="140" text-anchor="middle" font-size="8.2" fill="#333333">local/rebook.sqlite (예약 · 제안 · 409 버전 제어 · 감사 로그)  |  /memory/AGENTS.md  |  /skills/ota-terms-audit/SKILL.md  |  /briefings/*.md  |  /drafts/cancel_*.txt  |  /hitl_pending/*.json</text>
+          <line x1="368" y1="82" x2="368" y2="104" stroke="#444444" stroke-width="1.1" marker-end="url(#arr)"/>
+          <line x1="672" y1="82" x2="672" y2="104" stroke="#444444" stroke-width="1.1" marker-end="url(#arr)"/>
         </svg>
       </div>
 
