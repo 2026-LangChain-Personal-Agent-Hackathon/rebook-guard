@@ -586,17 +586,21 @@ def command(cmd: Command):
                                 "승인 대기 중 취소 비용 또는 예약 조건이 변경되어 외부 발송을 차단했어요."
                             )
                 if block_reason:
-                    res = resume_hitl_cancellation(
-                        cmd.key,
-                        "reject",
-                        note=block_reason,
-                    )
+                    discard_hitl_thread(cmd.key)
                     res = {
-                        **res,
+                        "threadId": cmd.key,
+                        "proposalId": pending["proposalId"] if pending else "",
+                        "decision": "reject",
                         "status": "BLOCKED",
                         "blocked": True,
                         "blockReason": block_reason,
+                        "recipient": pending["recipient"] if pending else "",
+                        "subject": pending["subject"] if pending else "",
+                        "mode": pending["mode"] if pending else "unknown",
                         "executed": False,
+                        "dispatch": None,
+                        "reply": block_reason,
+                        "usage": None,
                     }
                     if target_p:
                         target_p["hitl"] = res
@@ -609,7 +613,7 @@ def command(cmd: Command):
                         threadId=res["threadId"],
                         hitlMode=res["mode"],
                         executed=False,
-                        usage=res.get("usage"),
+                        usage=None,
                     )
                 else:
                     if decision == "approve" and target_p:

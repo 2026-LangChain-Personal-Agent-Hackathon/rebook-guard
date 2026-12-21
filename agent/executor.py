@@ -95,7 +95,8 @@ def learn_from_rejection(
         system_prompt=(
             "당신은 RebookGuard 개인화 메모리 관리자입니다. "
             "사용자가 특가 제안을 거절하며 남긴 사유에서 향후에도 재사용할 수 있는 핵심 조건·금기 사항을 "
-            "한국어 한 문장으로 정리해 save_personal_rule 도구를 정확히 한 번 호출하세요. "
+            "한국어 한 문장으로 정리해 save_personal_rule 도구를 정확히 한 번만 호출한 뒤, "
+            "도구 결과를 받으면 추가 도구 호출 없이 즉시 한 줄로 완료 응답을 반환하세요. "
             "구체적 수치(면적, 체크인 마감 시각, 지역, 층수 등)가 있으면 원문 그대로 보존하세요."
         ),
     )
@@ -103,7 +104,7 @@ def learn_from_rejection(
         f"기존 예약: {booking.get('title')} ({booking.get('room')})\n"
         f"거절된 특가: {offer.get('title')} / {offer.get('source', '')}\n"
         f"사용자 거절 사유: {reason}\n\n"
-        "위 거절 사유를 재사용 가능한 개인 규칙 1줄로 정리해 save_personal_rule을 호출하세요."
+        "위 거절 사유를 재사용 가능한 개인 규칙 1줄로 정리해 save_personal_rule을 정확히 1회 호출하고 즉시 종료하세요."
     )
     from time import sleep
 
@@ -113,7 +114,7 @@ def learn_from_rejection(
         try:
             result = agent.invoke(
                 {"messages": [{"role": "user", "content": prompt}]},
-                config={"recursion_limit": 6},
+                config={"recursion_limit": 12},
             )
             last_exc = None
             break
@@ -125,6 +126,14 @@ def learn_from_rejection(
             break
 
     if last_exc is not None or result is None:
+        if recorded:
+            return {
+                "learned": True,
+                "rule": recorded[0],
+                "memory": read_memory(),
+                "usage": None,
+                "mode": "live_deep_agent",
+            }
         updated = append_memory_rule(
             reason,
             source=f"거절 학습(API 지연 폴백) · {offer.get('title', booking.get('title', '예약'))}",
