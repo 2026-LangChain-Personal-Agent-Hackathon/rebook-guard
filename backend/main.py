@@ -16,6 +16,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
 from agent.executor import (
+    discard_hitl_thread,
+    get_hitl_thread,
     hitl_pending_threads,
     resume_hitl_cancellation,
     start_hitl_cancellation,
@@ -653,7 +655,7 @@ def command(cmd: Command):
                 allow_smtp = not JUDGE and bool(p.get("receipt")) and not manual_session()
                 if allow_smtp:
                     addr = (cmd.recipient or "").strip().lower()
-                    if not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+\.[a-z]+", addr) or addr.endswith((".example", "@example.com")):
+                    if not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+\.[a-z]+", addr) or addr.endswith(".example"):
                         raise ValueError("실제 취소 요청을 받을 이메일 주소를 입력하세요.")
                 res = start_hitl_cancellation(
                     p,
@@ -673,43 +675,142 @@ def command(cmd: Command):
                     usage=res.get("usage"),
                 )
             case "hitl_resume":
-                p = next((x for x in s["proposals"] if (x.get("hitl") or {}).get("threadId") == cmd.key), None)
-                if not p or p["hitl"]["status"] != "INTERRUPTED":
-                    raise ValueError("현재 대기 중인 요청을 확인하세요.")
-                if cmd.decision == "approve":
-                    if p["status"] not in {"CONFIRMED", "REQUESTED"} or p.get("mailAttempted"):
-                        raise ValueError("현재 단계에서는 발송할 수 없어요.")
-                    if not recheck(s, p):
-                        return save(s, cmd.version)
-                    if p["hitl"].get("allowSmtp"):
-                        if JUDGE or manual_session() or not p.get("receipt"):
-                            raise ValueError("실제 발송 조건이 바뀌었어요.")
-                        p["mailAttempted"] = True
-                        record(s, "MAIL_ATTEMPT", "승인한 취소 메일 발송 시도", p["old"], proposalId=p["id"])
-                        save(s, cmd.version)
+                decision = cmd.decision or "reject"
+                block_reason = None
+                pending = get_hitl_thread(cmd.key)
+                target_p = (
+                    next((item for item in s["proposals"] if item["id"] == pending["proposalId"]), None)
+                    if pending
+                    else next((x for x in s["proposals"] if (x.get("hitl") or {}).get("threadId") == cmd.key), None)
+                )
+                if decision == "approve" and pending:
+                    if not target_p or target_p["status"] not in {"CONFIRMED", "REQUESTED"}:
+                        block_reason = (
+                            "승인 대기 중 제안 상태가 변경(철회·취소·완료)되어 외부 발송을 차단했어요."
+                        )
+                    elif target_p.get("mailAttempted"):
+                        block_reason = (
+                            "이미 취소 메일 발송을 시도한 제안이라 중복 발송을 차단했어요."
+                        )
+                    elif (target_p.get("hitl") or {}).get("allowSmtp") and (
+                        JUDGE or manual_session() or not target_p.get("receipt")
+                    ):
+                        block_reason = "실제 발송 조건이 바뀌어 외부 발송을 차단했어요."
+                    elif not recheck(s, target_p):
+                        return save(s, expected_version)
+                if block_reason:
+                    discard_hitl_thread(cmd.key)
+                    res = {
+                        "threadId": cmd.key,
+                        "proposalId": pending["proposalId"] if pending else "",
+                        "decision": "reject",
+                        "status": "BLOCKED",
+                        "blocked": True,
+                        "blockReason": block_reason,
+                        "recipient": pending["recipient"] if pending else "",
+                        "subject": pending["subject"] if pending else "",
+                        "mode": pending["mode"] if pending else "unknown",
+                        "executed": False,
+                        "dispatch": None,
+                        "reply": block_reason,
+                        "usage": None,
+                    }
+                    if target_p:
+                        target_p["hitl"] = res
+                    record(
+                        s,
+                        "HITL_BLOCKED",
+                        block_reason,
+                        target_p["old"] if target_p else None,
+                        proposalId=res["proposalId"],
+                        threadId=res["threadId"],
+                        hitlMode=res["mode"],
+                        executed=False,
+                        usage=None,
+                    )
+                else:
+                    if decision == "approve" and target_p and (target_p.get("hitl") or {}).get("allowSmtp"):
+                        target_p["mailAttempted"] = True
+                        record(
+                            s,
+                            "MAIL_ATTEMPT",
+                            "HITL 승인 후 외부 발송 시도를 선기록했어요.",
+                            target_p["old"],
+                            proposalId=target_p["id"],
+                            threadId=cmd.key,
+                        )
+                        save(s, expected_version)
                         expected_version = s["version"]
-                res = resume_hitl_cancellation(
-                    cmd.key,
-                    cmd.decision or "reject",
-                    note=cmd.reason,
-                )
-                p = next((item for item in s["proposals"] if item["id"] == res["proposalId"]), None)
-                if p:
-                    p["hitl"] = res
-                    if res["executed"] and p["status"] == "CONFIRMED":
-                        act(s, p["id"], "request")
-                record(
-                    s,
-                    "HITL_APPROVED" if res["decision"] == "approve" else "HITL_REJECTED",
-                    res["reply"] or ("HITL 승인 후 실행을 완료했어요." if res["decision"] == "approve" else "HITL 거절로 외부 발송을 중단했어요."),
-                    p["old"] if p else None,
-                    proposalId=res["proposalId"],
-                    threadId=res["threadId"],
-                    hitlMode=res["mode"],
-                    executed=res["executed"],
-                    dispatch=res["dispatch"],
-                    usage=res.get("usage"),
-                )
+                    try:
+                        res = resume_hitl_cancellation(
+                            cmd.key,
+                            decision,
+                            note=cmd.reason,
+                        )
+                    except ValueError:
+                        raise
+                    except Exception:
+                        discard_hitl_thread(cmd.key)
+                        res = {
+                            "threadId": cmd.key,
+                            "proposalId": pending["proposalId"] if pending else "",
+                            "decision": decision,
+                            "status": "DELIVERY_UNKNOWN",
+                            "recipient": pending["recipient"] if pending else "",
+                            "subject": pending["subject"] if pending else "",
+                            "mode": pending["mode"] if pending else "unknown",
+                            "executed": False,
+                            "dispatch": {"mode": "gmail_smtp_unknown"},
+                            "reply": "",
+                            "usage": None,
+                        }
+                    if decision == "approve" and (res.get("dispatch") or {}).get("mode") == "gmail_smtp_unknown":
+                        unknown_msg = (
+                            "발송 중 연결이 끊겼거나 결과를 확인할 수 없어요. "
+                            "중복 방지를 위해 재발송을 차단했으니 Gmail 보낸편지함을 확인해 주세요."
+                        )
+                        res["status"] = "DELIVERY_UNKNOWN"
+                        res["executed"] = False
+                        res["reply"] = unknown_msg
+                        p = next((item for item in s["proposals"] if item["id"] == res["proposalId"]), None) or target_p
+                        if p:
+                            p["hitl"] = res
+                        record(
+                            s,
+                            "HITL_DELIVERY_UNKNOWN",
+                            unknown_msg,
+                            p["old"] if p else None,
+                            proposalId=res["proposalId"],
+                            threadId=cmd.key,
+                            hitlMode=res["mode"],
+                            executed=False,
+                            dispatchMode="gmail_smtp_unknown",
+                        )
+                    else:
+                        p = next((item for item in s["proposals"] if item["id"] == res["proposalId"]), None)
+                        if p:
+                            p["hitl"] = res
+                            if res["executed"] and p["status"] == "CONFIRMED":
+                                act(s, p["id"], "request")
+                        is_sim = (res.get("dispatch") or {}).get("mode") == "simulated_outbox"
+                        default_approve_msg = (
+                            "사용자 승인 후 취소 초안을 모의 보관함에 저장했어요."
+                            if is_sim
+                            else "HITL 승인 후 취소 메일 발송을 완료했어요."
+                        )
+                        record(
+                            s,
+                            "HITL_APPROVED" if res["decision"] == "approve" else "HITL_REJECTED",
+                            res["reply"] or (default_approve_msg if res["decision"] == "approve" else "HITL 거절로 외부 발송을 중단했어요."),
+                            p["old"] if p else None,
+                            proposalId=res["proposalId"],
+                            threadId=res["threadId"],
+                            hitlMode=res["mode"],
+                            executed=res["executed"],
+                            dispatch=res["dispatch"],
+                            dispatchMode=(res.get("dispatch") or {}).get("mode"),
+                            usage=res.get("usage"),
+                        )
             case _:
                 act(s, cmd.key, cmd.action, reason=cmd.reason, refund_amount=cmd.refund_amount)
     except (ValueError, ValidationError) as exc:

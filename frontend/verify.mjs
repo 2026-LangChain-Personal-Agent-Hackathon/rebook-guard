@@ -10,8 +10,13 @@ const testEnv = {
   REBOOK_DB: "local/browser-" + Date.now() + ".sqlite",
   REBOOK_WORKSPACE: "local/browser-workspace-" + Date.now(),
 };
+const pythonBin = fs.existsSync(".venv/Scripts/python.exe")
+  ? ".venv/Scripts/python.exe"
+  : fs.existsSync(".venv/bin/python")
+    ? ".venv/bin/python"
+    : "python3";
 const server = spawn(
-  ".venv/Scripts/python.exe",
+  pythonBin,
   ["-m", "uvicorn", "backend.main:app", "--port", String(port)],
   {
     env: testEnv,
@@ -28,7 +33,15 @@ try {
   page.on("dialog", (d) => d.accept());
   const btn = (name) => page.getByRole("button", { name, exact: true }).click();
   const go = async (name) => page.getByRole("button", { name }).first().click();
-  const openExtra = () => page.getByText(/추가 테스트 시나리오/).click();
+  const openExtra = async () => {
+    const details = page
+      .locator("details")
+      .filter({ hasText: "추가 테스트 시나리오" })
+      .first();
+    if (!(await details.evaluate((el) => el.hasAttribute("open")))) {
+      await details.locator("summary").click();
+    }
+  };
   for (let i = 0; i < 40; i++) {
     if (server.exitCode !== null) throw Error("test server unavailable");
     if (await fetch(url + "/api/dashboard").catch(() => false)) break;
@@ -290,7 +303,7 @@ try {
   }
   await form.getByRole("button").click();
   await go("Test Hotel");
-  await page.getByText("같은 상품의 새 가격 비교").click();
+  await page.locator("summary", { hasText: "같은 상품의 새 가격 비교" }).click();
   await page.locator('[name="price"]').fill("240000");
   await page.locator('[name="meal"]').check();
   await page.locator('[name="taxes"]').check();

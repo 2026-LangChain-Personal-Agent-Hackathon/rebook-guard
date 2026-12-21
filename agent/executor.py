@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import os
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -16,6 +18,77 @@ from agent.workspace import (
 
 _HITL_CHECKPOINTER = None
 _HITL_AGENTS: dict[str, dict[str, Any]] = {}
+
+
+def _hitl_store_dir() -> Path:
+    path = workspace_root() / "hitl_pending"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _hitl_store_path(thread_id: str) -> Path:
+    safe = "".join(ch for ch in thread_id if ch.isalnum() or ch in "-_")
+    return _hitl_store_dir() / f"{safe}.json"
+
+
+def _save_pending_hitl(thread_id: str, payload: dict[str, Any]) -> None:
+    _hitl_store_path(thread_id).write_text(
+        json.dumps(payload, ensure_ascii=False), encoding="utf-8"
+    )
+
+
+def _load_pending_hitl(thread_id: str) -> dict[str, Any] | None:
+    path = _hitl_store_path(thread_id)
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _delete_pending_hitl(thread_id: str) -> None:
+    _hitl_store_path(thread_id).unlink(missing_ok=True)
+
+
+def _rehydrate_hitl_entry(thread_id: str) -> dict[str, Any] | None:
+    """Restore a paused Deep Agents interrupt_on graph from disk after a server restart."""
+    saved = _load_pending_hitl(thread_id)
+    if not saved:
+        return None
+    proposal = saved["proposal"]
+    target = saved["recipient"]
+    subject = saved["subject"]
+    draft = saved["draft"]
+    allow_smtp = bool(saved.get("allowSmtp"))
+    agent, dispatched, exec_mode, model_name = _build_hitl_agent(
+        proposal, target, draft, live=False, allow_smtp=allow_smtp
+    )
+    config = {"configurable": {"thread_id": thread_id}, "recursion_limit": 8}
+    prompt = (
+        f"아래 기존 예약 취소 조건 문의 메일을 send_cancellation_email 도구로 발송 준비하세요.\n"
+        f"- recipient: {target}\n"
+        f"- subject: {subject}\n"
+        f"- body:\n{draft}"
+    )
+    result = agent.invoke({"messages": [{"role": "user", "content": prompt}]}, config=config)
+    interrupts = result.get("__interrupt__") or []
+    if len(interrupts) != 1:
+        return None
+    entry = {
+        "allowSmtp": allow_smtp,
+        "offset": len(result.get("messages", [])),
+        "agent": agent,
+        "dispatched": dispatched,
+        "mode": saved.get("mode") or exec_mode,
+        "model": model_name,
+        "proposalId": saved["proposalId"],
+        "recipient": target,
+        "subject": subject,
+        "draft": draft,
+    }
+    _HITL_AGENTS[thread_id] = entry
+    return entry
 
 
 def _checkpointer():
@@ -111,7 +184,7 @@ def learn_from_rejection(
         f"기존 예약: {booking.get('title')} ({booking.get('room')})\n"
         f"거절된 특가: {offer.get('title')} / {offer.get('source', '')}\n"
         f"사용자 거절 사유: {reason}\n\n"
-        "위 거절 사유를 재사용 가능한 개인 규칙 1줄로 정리해 save_personal_rule을 호출하세요."
+        "위 거절 사유를 재사용 가능한 개인 규칙 1줄로 정리해 save_personal_rule을 정확히 1회 호출하고 즉시 종료하세요."
     )
     from time import sleep
 
@@ -136,8 +209,13 @@ def learn_from_rejection(
 
     if last_exc is not None or result is None:
         if recorded:
-            return {"learned": True, "rule": recorded[0], "memory": read_memory(), "usage": None,
-                    "mode": "live_tool_saved_before_error"}
+            return {
+                "learned": True,
+                "rule": recorded[0],
+                "memory": read_memory(),
+                "usage": None,
+                "mode": "live_tool_saved_before_error",
+            }
         updated = append_memory_rule(
             reason,
             source=f"거절 학습(API 지연 폴백) · {offer.get('title', booking.get('title', '예약'))}",
@@ -324,6 +402,19 @@ def start_hitl_cancellation(
         "subject": subject,
         "draft": draft,
     }
+    _save_pending_hitl(
+        thread_id,
+        {
+            "threadId": thread_id,
+            "proposalId": proposal["id"],
+            "proposal": {"id": proposal["id"], "old": proposal["old"], "fee": proposal.get("fee", 0), "draft": draft},
+            "recipient": target,
+            "subject": subject,
+            "draft": draft,
+            "allowSmtp": allow_smtp,
+            "mode": exec_mode,
+        },
+    )
     return {
         "threadId": thread_id,
         "proposalId": proposal["id"],
@@ -346,7 +437,7 @@ def resume_hitl_cancellation(
     note: str = "",
 ) -> dict[str, Any]:
     """Resume a paused Deep Agents HITL graph with approve or reject via LangGraph Command(resume=...)."""
-    entry = _HITL_AGENTS.get(thread_id)
+    entry = _HITL_AGENTS.get(thread_id) or _rehydrate_hitl_entry(thread_id)
     if not entry:
         raise ValueError("대기 중인 HITL 중단 스레드가 없습니다. 먼저 취소 실행을 시작해 주세요.")
     if decision not in {"approve", "reject"}:
@@ -370,6 +461,7 @@ def resume_hitl_cancellation(
         else None
     )
     dispatched = list(entry["dispatched"])
+    _delete_pending_hitl(thread_id)
     if _HITL_AGENTS.pop(thread_id, None) is None:
         raise ValueError("이미 처리한 요청입니다.")
     dispatch = None
@@ -407,9 +499,44 @@ def resume_hitl_cancellation(
     }
 
 
+def get_hitl_thread(thread_id: str) -> dict[str, Any] | None:
+    info = _HITL_AGENTS.get(thread_id) or _load_pending_hitl(thread_id)
+    if not info:
+        return None
+    return {
+        "threadId": thread_id,
+        "proposalId": info["proposalId"],
+        "recipient": info["recipient"],
+        "subject": info["subject"],
+        "draft": info["draft"],
+        "mode": info["mode"],
+    }
+
+
+def discard_hitl_thread(thread_id: str) -> None:
+    _HITL_AGENTS.pop(thread_id, None)
+    _delete_pending_hitl(thread_id)
+
+
 def hitl_pending_threads() -> list[dict[str, Any]]:
-    return [
-        {
+    seen: dict[str, dict[str, Any]] = {}
+    for path in sorted(_hitl_store_dir().glob("*.json")):
+        try:
+            info = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            continue
+        tid = info.get("threadId")
+        if tid:
+            seen[tid] = {
+                "threadId": tid,
+                "proposalId": info["proposalId"],
+                "recipient": info["recipient"],
+                "subject": info["subject"],
+                "draft": info["draft"],
+                "mode": info["mode"],
+            }
+    for tid, info in _HITL_AGENTS.items():
+        seen[tid] = {
             "threadId": tid,
             "proposalId": info["proposalId"],
             "recipient": info["recipient"],
@@ -417,5 +544,4 @@ def hitl_pending_threads() -> list[dict[str, Any]]:
             "draft": info["draft"],
             "mode": info["mode"],
         }
-        for tid, info in _HITL_AGENTS.items()
-    ]
+    return list(seen.values())

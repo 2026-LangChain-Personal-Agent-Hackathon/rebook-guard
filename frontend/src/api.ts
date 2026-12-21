@@ -65,9 +65,16 @@ export type HitlState = {
   draft?: string;
   mode: string;
   allowSmtp?: boolean;
-  dispatch?: { mode: string } | null;
   executed?: boolean;
   reply?: string;
+  blocked?: boolean;
+  blockReason?: string;
+  dispatch?: {
+    mode?: string;
+    savedPath?: string;
+    recipient?: string;
+    subject?: string;
+  } | null;
 };
 export type Proposal = {
   alertError?: string;
@@ -260,6 +267,8 @@ export const labels: Record<string, string> = {
   HITL_INTERRUPT: "발송 전 승인 대기",
   HITL_APPROVED: "취소 메일 승인 결과",
   HITL_REJECTED: "발송 취소됨",
+  HITL_BLOCKED: "재검증 발송 차단",
+  HITL_DELIVERY_UNKNOWN: "발송 결과 확인 필요",
 };
 export const active = (p: Proposal) =>
   [

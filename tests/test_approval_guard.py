@@ -87,3 +87,25 @@ def test_final_pause_rechecks_before_dispatch(demo, tmp_path, monkeypatch):
         resume.assert_not_called()
     assert main.read()["proposals"][0]["status"] == "ON_HOLD"
     resume_hitl_cancellation(paused["threadId"], "reject")
+
+
+def test_hitl_pending_survives_server_restart(demo):
+    import agent.executor as executor
+
+    _, p = demo
+    paused = start_hitl_cancellation(p, "restart-test@example.com", allow_smtp=False)
+    tid = paused["threadId"]
+
+    # Simulate full process restart: clear in-memory checkpointer & pending registry
+    executor._HITL_AGENTS.clear()
+    executor._HITL_CHECKPOINTER = None
+
+    restored = executor.get_hitl_thread(tid)
+    assert restored is not None and restored["proposalId"] == p["id"]
+    resumed = resume_hitl_cancellation(tid, "approve")
+    assert resumed["status"] == "RESUMED_APPROVED"
+    assert resumed["executed"] is True
+    assert executor.get_hitl_thread(tid) is None
+    with pytest.raises(ValueError):
+        resume_hitl_cancellation(tid, "approve")
+

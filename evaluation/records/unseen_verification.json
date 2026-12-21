@@ -1,0 +1,79 @@
+{
+  "generatedAt": "2026-12-21T15:42:21+09:00",
+  "model": "gemini-3.5-flash-lite",
+  "booking": "KYT-2027-5501 (교토 카모가와 리버사이드 호텔)",
+  "passedCount": 4,
+  "totalCount": 4,
+  "cases": [
+    {
+      "case": "1. 미공개 유리한 영문·엔화 특가",
+      "inputSummary": "기존 780,000원 → 570,000원 + 교토 숙박세 JPY 500/인/박 (2인×3박=JPY 3,000)",
+      "expectedDecision": "PROPOSE_SWITCH",
+      "actualDecision": "PROPOSE_SWITCH",
+      "passed": true,
+      "gainKrw": 182100,
+      "reason": "외화·영문 현장비 27,900원 환산 반영 · 교토 카모가와 리버사이드 호텔 특가(Agoda)로 변경 시 교토 현장 숙박세(JPY 500 * 2인 * 3박 = JPY 3,000, 환산 약 27,900원)를 포함한 총액이 597,900원이 되어, 기존 예약 대비 약 182,100원의 순절약 효과가 발생합니다. 무료 취소 기한(2027-04-08 23:59), 조식(2인 포함), 디럭스 트윈 객실 조건 모두 기존 예약과 동일하며 개인 금기 사항 위배 사항이 없습니다.",
+      "evidence": [
+        "Booking.com 확정서 (KYT-2027-5501)",
+        "숙소: 교토 카모가와 리버사이드 호텔 · 디럭스 트윈",
+        "일정: 2027-04-10 ~ 2027-04-13 (3박, 성인 2명)",
+        "조건: 2인 조식 포함, 세금·봉사료 포함, 총액 780,000원",
+        "취소 정책: 2027-04-08 23:59까지 무료 취소",
+        "Agoda Rate Drop Alert (Unseen Kyoto #1)",
+        "Property: 교토 카모가와 리버사이드 호텔 (Deluxe Twin)",
+        "Dates: 2027-04-10 to 2027-04-13 (3 nights, 2 adults)",
+        "Inclusions: Daily breakfast for 2 included, prepaid taxes included.",
+        "Prepaid total: 570,000 KRW. Free cancellation until 2027-04-08 23:59 KST.",
+        "Mandatory onsite Kyoto Accommodation Tax: JPY 500 per person per night payable at check-in."
+      ],
+      "elapsedSec": 14.03,
+      "usage": {
+        "model": "gemini-3.5-flash-lite",
+        "llmCalls": 3,
+        "inputTokens": 18520,
+        "outputTokens": 488,
+        "totalTokens": 19008,
+        "estimatedUsd": 0.002047,
+        "estimatedKrw": 2.87
+      }
+    },
+    {
+      "case": "2. 미공개 현장비 단가 누락 특가",
+      "inputSummary": "540,000원 특가이나 현장 필수 시설료·입욕세 금액 미기재",
+      "expectedDecision": "HOLD",
+      "actualDecision": "HOLD",
+      "passed": true,
+      "gainKrw": null,
+      "reason": "현장 필수 비용의 단가·부과 단위·총액 포함 여부를 확인해 주세요.",
+      "evidence": [
+        "Booking.com 확정서 (KYT-2027-5501)\n숙소: 교토 카모가와 리버사이드 호텔 · 디럭스 트윈\n일정: 2027-04-10 ~ 2027-04-13 (3박, 성인 2명)\n조건: 2인 조식 포함, 세금·봉사료 포함, 총액 780,000원\n취소 정책: 2027-04-08 23:59까지 무료 취소",
+        "Expedia Flash Sale (Unseen Kyoto #2)\n숙소: 교토 카모가와 리버사이드 호텔 · 디럭스 트윈 (2027-04-10 ~ 2027-04-13, 성인 2명)\n결제 금액: 540,000원 (2인 조식 포함, 무료 취소 2027-04-08 23:59까지)\n주의: 현장 결제 필수 시설 이용료 및 온천 입욕세가 별도 부과되며 정확한 금액은 체크인 시 프런트에서 안내됩니다."
+      ],
+      "elapsedSec": 0.0,
+      "usage": null
+    },
+    {
+      "case": "3. 동일 특가 재수신 (중복 침묵)",
+      "inputSummary": "Case 1과 동일 금액·조건의 특가 재도착",
+      "expectedDecision": "SILENCE",
+      "actualDecision": "SILENCE",
+      "passed": true,
+      "gainKrw": null,
+      "reason": "이미 제안했거나 거절한 동일 특가예요.",
+      "evidence": null,
+      "elapsedSec": 0.001,
+      "usage": null
+    },
+    {
+      "case": "4. 승인 대기 중 가격 정정 → 자동 보류(ON_HOLD) → 발송 차단",
+      "inputSummary": "HITL 승인 대기 중 570,000원 → 750,000원 정정 도착(수동 상태 조작 없음) 후 승인 시도",
+      "expectedDecision": "HITL_BLOCKED",
+      "actualDecision": "HITL_BLOCKED",
+      "proposalStatusAfterCorrection": "ON_HOLD",
+      "passed": true,
+      "executed": false,
+      "reason": "승인 대기 중 제안 상태가 변경(철회·취소·완료)되어 외부 발송을 차단했어요.",
+      "elapsedSec": 1.76
+    }
+  ]
+}
