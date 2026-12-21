@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T15:10:39+09:00",
+  "generatedAt": "2026-12-21T15:42:21+09:00",
   "model": "gemini-3.5-flash-lite",
   "booking": "KYT-2027-5501 (교토 카모가와 리버사이드 호텔)",
   "passedCount": 4,
@@ -12,26 +12,29 @@
       "actualDecision": "PROPOSE_SWITCH",
       "passed": true,
       "gainKrw": 182100,
-      "reason": "외화·영문 현장비 27,900원 환산 반영 · 교토 카모가와 리버사이드 호텔 동일 객실·일정(2027-04-10~13, 3박, 성인 2명, 조식 포함, 무료 취소 가능) 조건에서 신규 특가 선결제 570,000원에 현장 숙박세(JPY 500/인/박, 총 3,000엔 = 27,900원)를 포함한 총액은 597,900원입니다. 기존 예약(780,000원) 대비 182,100원의 순절약이 발생하며, 무료 취소 기한(2027-04-08 23:59)도 충분히 여유가 있어 예약을 갈아타는 것을 제안합니다.",
+      "reason": "외화·영문 현장비 27,900원 환산 반영 · 교토 카모가와 리버사이드 호텔 특가(Agoda)로 변경 시 교토 현장 숙박세(JPY 500 * 2인 * 3박 = JPY 3,000, 환산 약 27,900원)를 포함한 총액이 597,900원이 되어, 기존 예약 대비 약 182,100원의 순절약 효과가 발생합니다. 무료 취소 기한(2027-04-08 23:59), 조식(2인 포함), 디럭스 트윈 객실 조건 모두 기존 예약과 동일하며 개인 금기 사항 위배 사항이 없습니다.",
       "evidence": [
         "Booking.com 확정서 (KYT-2027-5501)",
+        "숙소: 교토 카모가와 리버사이드 호텔 · 디럭스 트윈",
         "일정: 2027-04-10 ~ 2027-04-13 (3박, 성인 2명)",
         "조건: 2인 조식 포함, 세금·봉사료 포함, 총액 780,000원",
         "취소 정책: 2027-04-08 23:59까지 무료 취소",
         "Agoda Rate Drop Alert (Unseen Kyoto #1)",
+        "Property: 교토 카모가와 리버사이드 호텔 (Deluxe Twin)",
         "Dates: 2027-04-10 to 2027-04-13 (3 nights, 2 adults)",
+        "Inclusions: Daily breakfast for 2 included, prepaid taxes included.",
         "Prepaid total: 570,000 KRW. Free cancellation until 2027-04-08 23:59 KST.",
         "Mandatory onsite Kyoto Accommodation Tax: JPY 500 per person per night payable at check-in."
       ],
-      "elapsedSec": 6.24,
+      "elapsedSec": 14.03,
       "usage": {
         "model": "gemini-3.5-flash-lite",
         "llmCalls": 3,
         "inputTokens": 18520,
-        "outputTokens": 518,
-        "totalTokens": 19038,
-        "estimatedUsd": 0.002059,
-        "estimatedKrw": 2.88
+        "outputTokens": 488,
+        "totalTokens": 19008,
+        "estimatedUsd": 0.002047,
+        "estimatedKrw": 2.87
       }
     },
     {
@@ -58,18 +61,19 @@
       "gainKrw": null,
       "reason": "이미 제안했거나 거절한 동일 특가예요.",
       "evidence": null,
-      "elapsedSec": 0.0011,
+      "elapsedSec": 0.001,
       "usage": null
     },
     {
-      "case": "4. 승인 대기 중 가격 정정 → 발송 차단",
-      "inputSummary": "HITL 승인 대기 중 570,000원 → 750,000원 정정(제안 철회) 후 승인 시도",
+      "case": "4. 승인 대기 중 가격 정정 → 자동 보류(ON_HOLD) → 발송 차단",
+      "inputSummary": "HITL 승인 대기 중 570,000원 → 750,000원 정정 도착(수동 상태 조작 없음) 후 승인 시도",
       "expectedDecision": "HITL_BLOCKED",
       "actualDecision": "HITL_BLOCKED",
+      "proposalStatusAfterCorrection": "ON_HOLD",
       "passed": true,
       "executed": false,
       "reason": "승인 대기 중 제안 상태가 변경(철회·취소·완료)되어 외부 발송을 차단했어요.",
-      "elapsedSec": 1.07
+      "elapsedSec": 1.76
     }
   ]
 }

@@ -209,7 +209,7 @@ def run_unseen_verification() -> dict:
         dash = r_start.json()
         tid = dash["proposals"][0]["hitl"]["threadId"]
 
-        # Price correction arrives while paused -> withdraws proposal
+        # Price correction arrives while paused -> naturally transitions CONFIRMED proposal to ON_HOLD
         s = main.read()
         corrected_offer = dict(
             offer_beneficial,
@@ -218,8 +218,7 @@ def run_unseen_verification() -> dict:
             source=offer_beneficial["source"].replace("570,000 KRW", "750,000 KRW"),
         )
         pipeline.evaluate(s, kyoto_booking["id"], corrected_offer, update=True)
-        # Mark withdrawn as price correction invalidates the pending proposal
-        s["proposals"][0]["status"] = "WITHDRAWN"
+        proposal_status_after_correction = s["proposals"][0]["status"]
         main.save(s, s["version"])
         dash = client.get("/api/dashboard").json()
 
@@ -238,11 +237,16 @@ def run_unseen_verification() -> dict:
         top_log = dash["history"][0]
         cases.append(
             {
-                "case": "4. 승인 대기 중 가격 정정 → 발송 차단",
-                "inputSummary": "HITL 승인 대기 중 570,000원 → 750,000원 정정(제안 철회) 후 승인 시도",
+                "case": "4. 승인 대기 중 가격 정정 → 자동 보류(ON_HOLD) → 발송 차단",
+                "inputSummary": "HITL 승인 대기 중 570,000원 → 750,000원 정정 도착(수동 상태 조작 없음) 후 승인 시도",
                 "expectedDecision": "HITL_BLOCKED",
                 "actualDecision": top_log["action"],
-                "passed": top_log["action"] == "HITL_BLOCKED" and top_log.get("executed") is False,
+                "proposalStatusAfterCorrection": proposal_status_after_correction,
+                "passed": (
+                    proposal_status_after_correction == "ON_HOLD"
+                    and top_log["action"] == "HITL_BLOCKED"
+                    and top_log.get("executed") is False
+                ),
                 "executed": top_log.get("executed"),
                 "reason": top_log.get("reason"),
                 "elapsedSec": dt4,
