@@ -437,6 +437,20 @@ def resume_hitl_cancellation(
     }
 
 
+def get_hitl_thread(thread_id: str) -> dict[str, Any] | None:
+    info = _HITL_AGENTS.get(thread_id)
+    if not info:
+        return None
+    return {
+        "threadId": thread_id,
+        "proposalId": info["proposalId"],
+        "recipient": info["recipient"],
+        "subject": info["subject"],
+        "draft": info["draft"],
+        "mode": info["mode"],
+    }
+
+
 def hitl_pending_threads() -> list[dict[str, Any]]:
     return [
         {

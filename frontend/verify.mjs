@@ -4,8 +4,13 @@ import fs from "node:fs";
 import { spawn } from "node:child_process";
 const port = 18765;
 const url = "http://127.0.0.1:" + port;
+const pythonBin = fs.existsSync(".venv/Scripts/python.exe")
+  ? ".venv/Scripts/python.exe"
+  : fs.existsSync(".venv/bin/python")
+    ? ".venv/bin/python"
+    : "python3";
 const server = spawn(
-  ".venv/Scripts/python.exe",
+  pythonBin,
   ["-m", "uvicorn", "backend.main:app", "--port", String(port)],
   {
     env: {
@@ -26,6 +31,15 @@ try {
   page.on("dialog", (d) => d.accept());
   const btn = (name) => page.getByRole("button", { name, exact: true }).click();
   const go = async (name) => page.getByRole("button", { name }).first().click();
+  const openExtra = async () => {
+    const details = page
+      .locator("details")
+      .filter({ hasText: "추가 테스트 시나리오" })
+      .first();
+    if (!(await details.evaluate((el) => el.hasAttribute("open")))) {
+      await details.locator("summary").click();
+    }
+  };
   for (let i = 0; i < 40; i++) {
     if (server.exitCode !== null) throw Error("test server unavailable");
     if (await fetch(url + "/api/dashboard").catch(() => false)) break;
@@ -46,7 +60,7 @@ try {
   assert(
     await page.evaluate(() => document.documentElement.scrollWidth <= 390),
   );
-  await go("비슷한 숙소 비교");
+  await go("약관 · 보증금 교차 비교 열기");
   await btn("기록으로 비교");
   await page
     .locator(".hotelSummary")
@@ -129,6 +143,7 @@ try {
     .waitFor();
   await btn("닫기");
   await btn("데모 재생");
+  await openExtra();
   await go("7시간 경과");
   await btn("진행 상황 보기");
   await btn("신규 취소 확인 · 기존 예약 유지");
@@ -137,24 +152,28 @@ try {
   await btn("데모 재생");
   await btn("첫 화면 복원");
   await btn("데모 재생");
+  await openExtra();
   await go("동일한 특가");
   await page
     .getByText("이미 제안했거나 거절한 동일 특가예요.")
     .first()
     .waitFor();
   await btn("데모 재생");
+  await openExtra();
   await go("가격 정정");
   await page.getByText("지금 확인할 변경 제안이 없어요.").waitFor();
   console.log("duplicate + withdrawal OK");
   await btn("데모 재생");
   await btn("빈 이력으로 시작");
   await btn("데모 재생");
+  await openExtra();
   await go("소폭 가격 하락");
   await btn("여행 선호 설정");
   await btn("3만 원");
   await btn("선호 저장");
   await btn("조건 비교하기");
-  await btn("기존 예약 유지");
+  await btn("기존 예약 유지 (거절 · 학습)");
+  await btn("사유 없이 거절");
   await btn("데모 재생");
   await btn("첫 화면 복원");
   await page.getByText("조건 비교하기").waitFor();
@@ -162,7 +181,7 @@ try {
   await btn("여행 선호 설정");
   await page.getByLabel("일시 결제 한도", { exact: true }).fill("700000");
   await btn("선호 저장");
-  await go("비슷한 숙소 비교");
+  await go("약관 · 보증금 교차 비교 열기");
   await page.getByLabel("비교할 예시").selectOption("deposit");
   await btn("기록으로 비교");
   await page
@@ -195,7 +214,7 @@ try {
   await btn("여행 선호 설정");
   await page.getByLabel("일시 결제 한도", { exact: true }).fill("800000");
   await btn("선호 저장");
-  await go("비슷한 숙소 비교");
+  await go("약관 · 보증금 교차 비교 열기");
   await page.getByLabel("비교할 예시").selectOption("deposit");
   await btn("기록으로 비교");
   await page
@@ -223,6 +242,7 @@ try {
     .waitFor();
   await btn("닫기");
   await btn("데모 재생");
+  await openExtra();
   await go("현장 요금 미기재");
   await btn("판매처 문의문 확인");
   await page.getByLabel("회신받은 추가 비용 합계 (원)").fill("90000");
@@ -257,6 +277,7 @@ try {
     "evidence archive, inquiry, profile preview, mismatched receipt, audit trail OK",
   );
   await btn("데모 재생");
+  await openExtra();
   await btn("6개 이벤트 자동 재생");
   await page
     .getByText("200,000원", { exact: true })
@@ -277,7 +298,7 @@ try {
   }
   await form.getByRole("button").click();
   await go("Test Hotel");
-  await page.locator("summary").click();
+  await page.locator("summary", { hasText: "같은 상품의 새 가격 비교" }).click();
   await page.locator('[name="price"]').fill("240000");
   await page.locator('[name="meal"]').check();
   await page.locator('[name="taxes"]').check();
@@ -310,12 +331,12 @@ try {
   assert.equal(await page.locator(".hotelCandidate").count(), 1);
   await go("변경 제안");
   await page.locator(".hotelCandidate").getByText("요츠바 스테이").waitFor();
-  await btn("비슷한 숙소 비교");
+  await go("약관 · 보증금 교차 비교 열기");
   await page.getByText("저장한 여행 조건", { exact: true }).waitFor();
   await btn("기록으로 비교");
   await page.locator(".hotelSummary").getByText("요츠바 스테이").waitFor();
   await btn("닫기");
-  await btn("비슷한 숙소 비교");
+  await go("약관 · 보증금 교차 비교 열기");
   await btn("저장한 견적 다시 비교");
   await page.locator(".hotelSummary").getByText("요츠바 스테이").waitFor();
   await btn("닫기");

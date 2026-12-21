@@ -206,3 +206,75 @@ def test_replay_works_while_real_monitor_active_with_imported_bookings(
         json={"action": "replay", "key": "deadline", "version": dash["version"]},
     )
     assert r_clock.status_code == 422
+
+
+def test_hitl_resume_blocks_when_proposal_withdrawn_or_duplicate(tmp_path, monkeypatch):
+    monkeypatch.setenv("REBOOK_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.setattr(main, "DB", tmp_path / "hitl_guard.sqlite")
+    reset_memory()
+
+    s = seed()
+    pipeline.replay(s, "deal")
+    pid = s["proposals"][0]["id"]
+    pipeline.act(s, pid, "approve")
+    pipeline.act(s, pid, "confirm")
+    main.save(s, 0)
+
+    client = TestClient(main.app)
+    dash = client.get("/api/dashboard").json()
+
+    # 1) Pause HITL before cancellation email
+    r_start = client.post(
+        "/api/commands",
+        json={
+            "action": "hitl_start",
+            "key": pid,
+            "recipient": "support@agoda-test.example",
+            "version": dash["version"],
+        },
+    )
+    assert r_start.status_code == 200
+    dash = r_start.json()
+    thread_id = dash["proposals"][0]["hitl"]["threadId"]
+
+    # Simulate price correction withdrawing the proposal while HITL approval is pending
+    state = main.read()
+    state["proposals"][0]["status"] = "WITHDRAWN"
+    main.save(state, state["version"])
+    dash = client.get("/api/dashboard").json()
+
+    # Approving must be blocked by pre-send revalidation and logged as HITL_BLOCKED
+    r_resume = client.post(
+        "/api/commands",
+        json={
+            "action": "hitl_resume",
+            "key": thread_id,
+            "decision": "approve",
+            "version": dash["version"],
+        },
+    )
+    assert r_resume.status_code == 200
+    dash = r_resume.json()
+    assert dash["proposals"][0]["hitl"]["status"] == "BLOCKED"
+    assert dash["proposals"][0]["hitl"]["executed"] is False
+    assert dash["history"][0]["action"] == "HITL_BLOCKED"
+    assert dash["history"][0]["executed"] is False
+    assert "차단" in dash["history"][0]["reason"]
+
+    # 2) Duplicate send guard: once mailAttempted is set, hitl_start is rejected
+    state = main.read()
+    state["proposals"][0]["status"] = "CONFIRMED"
+    state["proposals"][0]["mailAttempted"] = True
+    main.save(state, state["version"])
+    dash = client.get("/api/dashboard").json()
+    r_dup = client.post(
+        "/api/commands",
+        json={
+            "action": "hitl_start",
+            "key": pid,
+            "recipient": "support@agoda-test.example",
+            "version": dash["version"],
+        },
+    )
+    assert r_dup.status_code == 422
+

@@ -3,38 +3,41 @@
 무료취소 숙소·항공권의 가격 하락과 비정형 한·영·외화(JPY/USD) 약관 함정을 **LangChain Deep Agents(`FilesystemBackend` · `/memory/AGENTS.md` · `/skills/ota-terms-audit/SKILL.md` · 네이티브 `interrupt_on`)**로 교차 검증하고, 거절 사유에서 개인 금기 사항을 스스로 학습해 불필요한 알림은 침묵(`SILENCE`)하는 퍼스널 AI 에이전트입니다.
 
 - **핵심 Deep Agents 코드:** `agent/review.py` (비정형 약관·외화 환산·메모리 판단), `agent/executor.py` (`AGENTS.md` 거절 학습 · `interrupt_on` HITL 실행/재개), `agent/workspace.py`, `agent/skills/ota-terms-audit/SKILL.md`, `agent/usage.py` (토큰/비용 계측)
-- **실측 토큰/비용 (`gemini-3.5-flash-lite`):** 3대 라이브 시나리오 7단계 합계 **75,260 tokens / 약 11.31원 (단계당 평균 1.62원)** · 중복/기거절은 0토큰 프리게이트 즉시 침묵 ([실측 기록](evaluation/records/deepagents_native_live.json))
+- **실측 토큰/비용 (`gemini-3.5-flash-lite`):** 저장된 7개 측정 단계 합계 **75,260 tokens / 약 11.31원 (단계당 평균 1.62원, 거절 학습 단계 별도)** · 중복/기거절은 0토큰 프리게이트 즉시 침묵 ([실측 기록](evaluation/records/deepagents_native_live.json))
 - **작품 설명서 & 100점 기준 매핑:** [docs/SUBMISSION_GUIDE.md](docs/SUBMISSION_GUIDE.md)
 
 ## 여행 시작 설정
 
-대시보드의 여행 시작 설정에서 여행 조건을 저장하고 Gmail 예약 가져오기 또는 직접 등록을 선택한다. 숙소와 항공권의 조건을 확인하고 감시할 예약을 선택한 뒤 가격 감시를 시작한다. 일반 장부의 서버는 실행 중 5분마다 Gmail 가격 알림을 수신한다. 심사용 대시보드에서는 기존 합성 예약 또는 수동 입력과 모의 감시를 사용할 수 있다.
+대시보드의 여행 시작 설정에서 여행 조건을 저장하고 Gmail 예약 가져오기 또는 직접 등록을 선택한다. 숙소와 항공권의 조건을 확인하고 감시할 예약을 선택한 뒤 가격 감시를 시작한다. 일반 장부의 서버는 실행 중 Gmail 가격 알림을 주기적으로 수신한다. 심사용 대시보드에서는 기존 합성 예약 또는 수동 입력과 모의 감시를 사용할 수 있다.
 
 ## 3분 재현
 
 84만 원 숙소를 이미 예약했다. 58만 원 특가에는 보증금 전액 반환과 일부 차감이 함께 적혀 있다. RebookGuard는 여러 견적의 약관과 명세를 대조해 **바꿀지, 확인이 더 필요한지, 알리지 않을지** 판단하고, 새 예약의 금액이 다르면 기존 예약 취소를 막는다.
 
-### 심사용 ZIP에서 시작하기
+### 심사용 ZIP / 고정 커밋에서 시작하기 (권장 · 실제 Deep Agents `interrupt_on` 포함)
 
-압축을 모두 풀고 Python 3.12 환경에서 아래 명령을 실행한다. ZIP에는 React 빌드가 들어 있다. 최초 패키지 설치 후 심사 모드에는 인터넷, Node, API 키, Gmail 계정이 필요 없다. 소스만 있는 경우 아래 Windows 설치 절차의 프론트엔드 빌드 2단계도 실행한다.
+압축을 모두 풀고 Python 3.12 환경에서 아래 명령을 실행한다. ZIP에는 React 빌드가 들어 있다. **전체 의존성(`requirements.lock`)으로 설치하면 API 키·인터넷·Gmail 없이도 실제 Deep Agents / LangGraph `interrupt_on` 그래프의 중단 → 거절(미실행) → 승인 재개를 그대로 검증할 수 있다.** (소스만 있는 경우 아래 프론트엔드 빌드 2단계도 실행한다.)
 
 ~~~powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-judge.lock
+.\.venv\Scripts\python.exe -m pip install -r requirements.lock
 .\.venv\Scripts\python.exe app.py --judge
 ~~~
 
-[심사용 대시보드](http://127.0.0.1:8767)에서 시작한다. 서버 종료 후 장부는 초기화된다. 기존 로컬 장부에는 영향이 없다.
+> 참고: 경량 설치(`requirements-judge.lock`)로도 화면과 판단 재현은 가능하지만, `deepagents` 미설치 환경에서는 승인 단계가 모의 보관함 경로(`judge_offline_hitl`)로 대체된다. 심사용 장부(`--judge`)는 실제 외부 메일을 발송하지 않고 로컬 보관함(`/drafts/`)까지만 기록하며, 서버 종료 후 장부가 초기화된다.
+
+[심사용 대시보드](http://127.0.0.1:8767)에서 시작한다. 기존 로컬 장부에는 영향이 없다.
 
 1. 첫 화면 **비슷한 숙소 추천** 카드에서 주변 숙소 후보(예상 절약액·평점·도보)를 확인하고 **약관 · 보증금 교차 비교 열기**를 눌러 우선순위·최소 평점·최대 도보별 재정렬과 약관 교차 검증을 확인한다.
-2. **여행 선호 설정 → 일시 결제 한도**에 700000을 입력하고 저장한다.
-3. **비슷한 숙소 비교 → 전액 반환 문구 뒤의 차감 예외 → 기록으로 비교**를 누른다. 저장된 모델 추천 C가 차단되고 B가 165,000원 절약으로 선택된다. 한도 800,000원에서는 A가 220,000원 절약으로 1순위가 된다. 후보 상세와 승인 전 체크리스트의 **가격 다시 확인**은 `PRICE_RECHECK` 이력으로 **판단 기록**에 남으며, 가격 변동 감지 시 이전 비교안의 승인을 차단한다.
-4. **실행 기록 7건 살펴보기 → 확정서 금액 불일치**와 **취소 초안과 모의 환불**을 비교한다. 실시간 모델을 다시 호출하지 않고 당시 도구 실행과 승인 과정을 본다.
-5. [작품 설명서 및 100점 심사 기준 매핑](docs/SUBMISSION_GUIDE.md) · [직접 조작하는 시연과 동작 원리](docs/REBOOKGUARD_LOCAL_UPGRADE.md) · [최초 실패를 포함한 검증 기록](docs/REBOOKGUARD_VERIFICATION.md)
+2. **여행 선호 설정 → 일시 결제 한도**에 `700000`을 입력하고 저장한다.
+3. **약관 · 보증금 교차 비교 열기 → 전액 반환 문구 뒤의 차감 예외 → 기록으로 비교**를 누른다. 저장된 모델 추천 C가 보증금 차감 예외 원문 근거로 차단되고 B가 165,000원 절약 예상으로 선택된다. 한도 `800000`원에서는 A가 220,000원 절약 예상으로 1순위가 된다. 후보 상세와 승인 전 체크리스트의 **가격 다시 확인**은 `PRICE_RECHECK` 이력으로 **판단 기록**에 남으며, 가격 변동 감지 시 이전 비교안의 승인을 차단한다.
+4. **조건 비교하기 → 변경 계획 승인 → 신규 예약 확정 재생 → 취소 메일 발송 전 최종 승인(Deep Agents `interrupt_on`)**에서 중단 → 거절(발송 미실행 확인) → 승인 재개 흐름을 확인한다. (일반 장부에서는 승인 직전 최신 제안 상태·취소 조건·중복 발송 여부를 재검증하며, 변동이 있으면 `HITL_BLOCKED`로 발송을 차단한다.)
+5. **실행 기록 7건 살펴보기 → 확정서 금액 불일치**와 **취소 초안과 모의 환불**을 비교한다. 실시간 모델을 다시 호출하지 않고 당시 도구 실행과 승인 과정을 본다.
+6. [작품 설명서 및 100점 심사 기준 매핑](docs/SUBMISSION_GUIDE.md) · [직접 조작하는 시연과 동작 원리](docs/REBOOKGUARD_LOCAL_UPGRADE.md) · [최초 실패를 포함한 검증 기록](docs/REBOOKGUARD_VERIFICATION.md)
 
 ### 설치 없이 검토하기
 
-[오프라인 숙소 비교 기록](docs/HOTEL_REPLAY.html)을 다운로드해 브라우저로 연다. 각 후보를 클릭하면 원문과 실제 Deep Agents 실행 기록이 펼쳐진다. 앱에서는 **비슷한 숙소 비교 → 기록으로 비교 → 높은 평점 → 기록으로 비교** 순서로 우선순위를 바꿔 볼 수 있다. [재현 안내](docs/REBOOKGUARD_LOCAL_UPGRADE.md) · [검증 결과](docs/REBOOKGUARD_VERIFICATION.md)
+[오프라인 숙소 비교 기록](docs/HOTEL_REPLAY.html)을 다운로드해 브라우저로 연다. 각 후보를 클릭하면 원문과 실제 Deep Agents 실행 기록이 펼쳐진다. 앱에서는 **약관 · 보증금 교차 비교 열기 → 기록으로 비교 → 높은 평점 → 기록으로 비교** 순서로 우선순위를 바꿔 볼 수 있다. [재현 안내](docs/REBOOKGUARD_LOCAL_UPGRADE.md) · [검증 결과](docs/REBOOKGUARD_VERIFICATION.md)
 
 
 무료 취소 숙소의 특가를 검토하고 사용자의 필수 조건, 세금, 수수료, 승인 상태를 확인하는 개인 여행 비서입니다. React와 FastAPI가 한 주소에서 실행됩니다.

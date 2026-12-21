@@ -234,6 +234,7 @@ export const labels: Record<string, string> = {
   HITL_INTERRUPT: "발송 전 승인 대기",
   HITL_APPROVED: "승인 후 발송 완료",
   HITL_REJECTED: "발송 취소됨",
+  HITL_BLOCKED: "재검증 발송 차단",
 };
 export const active = (p: Proposal) =>
   [
