@@ -22,9 +22,9 @@ RebookGuard는 사용자의 컴퓨터에서 실행하는 개인 여행 재예약
 
 RebookGuard는 중복되거나 이미 거절한 알림, 조건에 맞지 않는 특가를 모델 호출 없이 0토큰으로 침묵시키고 사유만 기록합니다. 비정형 영문·외화 약관 해석과 자연어 개인 취향(`AGENTS.md`)은 LangChain Deep Agents가 수행하고, 모델이 낸 결과는 결정론적 서버 안전 하네스(Fail-Closed)가 원문과 대조해 재검증합니다.
 
-신규 예약이 확정되고 결제액이 상한 이내인지 대조하기 전까지는 기존 예약 취소를 차단합니다. 고객센터 문의 메일처럼 외부로 나가는 행동에는 LangGraph 네이티브 `interrupt_on`을 적용해 사용자 승인 후에만 실행되며, 서버 재시작 뒤에도 승인 대기 상태를 복원합니다.
+신규 예약이 확정되고 결제액이 상한 이내인지 대조하기 전까지는 기존 예약 취소를 차단합니다. 고객센터 문의 메일처럼 외부로 나가는 행동에는 LangGraph 네이티브 `interrupt_on`을 적용해 사용자 승인 후에만 실행되며, 새 승인 요청 생성 시 이전 대기 요청을 즉시 폐기하고 승인 직전 활성 `threadId` 일치를 검증합니다. 서버 재시작 뒤에는 디스크에 저장된 승인 요청 메타데이터로 로컬 HITL `interrupt_on` 그래프를 재구성해 승인·거절을 이어갈 수 있습니다.
 
-Python 회귀 테스트 223건, 8유형 40건 평가 회귀(최초 실연동 34/40 오판 기록 보존 후 보완), 신규 미공개 교토 4건과 빈 메모리 특이성 대조군 4건 실제 Gemini 호출, Chrome E2E 3종을 모두 통과했습니다. 40건 평가 세트는 자체 작성한 합성 사례이며, 검증하지 못한 부분은 아래 한계 항목에 적었습니다.
+Python 회귀 테스트 225건, 8유형 40건 평가 회귀(최초 실연동 34/40 오판 기록 보존 후 보완), 신규 미공개 교토 4건과 빈 메모리 특이성 대조군 4건 실제 Gemini 호출, Chrome E2E 3종을 모두 통과했습니다. 40건 평가 세트는 자체 작성한 합성 사례이며, 검증하지 못한 부분은 아래 한계 항목에 적었습니다.
 
 ## 제출 자료
 
@@ -48,14 +48,14 @@ Python 회귀 테스트 223건, 8유형 40건 평가 회귀(최초 실연동 34/
 | 0원 프리게이트 | 동일 지문 중복, 기거절 이력, 일정·인원 불일치, 필수 조건 명백 위반을 모델 호출 없이 즉시 침묵 | `backend/pipeline.py` |
 | Deep Agents 추론 | 예약·특가 원문과 `SKILL.md`, `AGENTS.md`를 읽고 외화 현장비·조식·보증금·개인 기준을 교차 검토 | `agent/review.py`, `agent/alternatives.py` |
 | Fail-Closed 하네스 | 도구 호출 누락, 원문에 없는 금액, 부과 단위 오류, 보증금 차감 예외, 환불 충돌을 재검증해 자동 보류 | `backend/terms.py`, `backend/alternatives.py` |
-| HITL 실행 · 정산 | 신규 확정서 상한 대조, `interrupt_on` 일시정지·디스크 영속 복구, 취소 완료 메일 검증, 실수령 환불 차액 정산 | `agent/executor.py`, `backend/followup.py` |
+| HITL 실행 · 정산 | 신규 확정서 상한 대조, `interrupt_on` 일시정지·이전 요청 폐기 및 활성 `threadId` 검증·재시작 재구성 복구, 취소 완료 메일 검증, 실수령 환불 차액 정산 | `agent/executor.py`, `backend/followup.py` |
 | 웹 화면 · 재현실 | 가격 감시 요약, 6단계 안전 재예약 카드, 비슷한 숙소 비교, 여행 선호 설정, `/review` 40건 격리 재실행 | `frontend/src/` |
 
 ### 실행 모드와 외부 연동
 
 | 항목 | 연동 방식 | 검증 현황 |
 |---|---|---|
-| Google Gemini 실연동 | `langchain-google-genai`로 `gemini-3.5-flash-lite` 호출. `.env`에 `GOOGLE_API_KEY`가 있으면 `python app.py` 시 자동 활성화 | 40건 실연동 회귀(40/40), 미공개 교토 4/4, 빈 메모리 특이성 4/4, 3대 시나리오 재검증 |
+| Google Gemini 실연동 | `langchain-google-genai`로 `gemini-3.5-flash-lite` 호출. `.env`에 `GOOGLE_API_KEY`가 있으면 신규 장부 생성·초기화·키 저장 시 자동 활성화(기존 장부는 마지막 선택 엔진 유지) | 40건 실연동 회귀(40/40), 미공개 교토 4/4, 빈 메모리 특이성 4/4, 3대 시나리오 재검증 |
 | 로컬 규칙 · 저장 재생 | API 키가 없는 환경에서 결정론적 규칙과 저장된 모델 응답으로 같은 흐름을 오프라인 재현 | `app.py --judge`, `evaluation.judge` 16/16, Chrome E2E 3종 |
 | Gmail · Cloud Watch | Gmail IMAP 수신 감시, SMTP 승인 후 발송(`MAIL_ATTEMPT` 선기록), GitHub Actions 기반 24시간 암호화 체크포인트 감시 | 실제 Gmail SMTP→IMAP→Gemini 연동 확인, SMTP 끊김(`DELIVERY_UNKNOWN`)·중복 차단 pytest 검증 |
 
@@ -77,8 +77,8 @@ Python 회귀 테스트 223건, 8유형 40건 평가 회귀(최초 실연동 34/
 | `MemoryMiddleware` | 자연어 거절 사유에서 추출한 재사용 개인 금기 1줄을 `/memory/AGENTS.md`에 저장. 모호한 거절("별로")은 전역 규칙 승격 차단 | `agent/executor.py`, `backend/hotel_memory.py` |
 | `SkillsMiddleware` | `/skills/ota-terms-audit/SKILL.md`에 영문·외화 현장비, 부분 조식, 보증금 가승인·차감 예외, 환불 충돌 감사 지침 배치 | `agent/skills/ota-terms-audit/SKILL.md` |
 | 조회·환산 도구 8종 | `read_booking`, `read_offer`, `read_profile`, `read_history`, `verify_terms`, `convert_currency`, `price_breakfast`, `check_deposits` | `agent/review.py`, `agent/alternatives.py` |
-| `interrupt_on` | `send_cancellation_email` 실행 직전 LangGraph 네이티브 `__interrupt__` 정지 및 `Command(resume)` 승인·거절 재개 | `agent/executor.py` |
-| 영속 복구 | 승인 대기 스레드를 `/hitl_pending/<thread_id>.json`에 저장하고 서버 재시작 시 `_rehydrate_hitl_entry`로 자동 복원 | `agent/executor.py` |
+| `interrupt_on` | `send_cancellation_email` 실행 직전 LangGraph 네이티브 `__interrupt__` 정지, 새 요청 시 이전 요청 즉시 폐기 및 활성 `threadId` 일치 검증 후 `Command(resume)` 재개 | `agent/executor.py`, `backend/main.py` |
+| 재시작 복구 | 승인 대기 요청 메타데이터를 `/hitl_pending/<thread_id>.json`에 저장하고 서버 재시작 시 로컬 HITL `interrupt_on` 그래프를 재구성(`rehydrated_hitl_graph`)해 승인·거절 재개 | `agent/executor.py` |
 | 토큰·비용 계측 | 단계별 모델 호출 수, 입력·출력 토큰, Google 표준 유료 요금 기준 원화 환산 비용을 감사 로그에 기록 | `agent/usage.py` |
 
 ## 처리 절차
@@ -92,7 +92,7 @@ Python 회귀 테스트 223건, 8유형 40건 평가 회귀(최초 실연동 34/
 
 ## 실행 방법
 
-Windows 기준 Python 3.12와 Node.js 24 환경에서 검증했습니다. `.env`에 `GOOGLE_API_KEY`가 설정되어 있으면 `python app.py` 실행 시 자동으로 실제 Gemini Deep Agents(`live`) 모드가 활성화되고, 키가 없으면 로컬 규칙과 저장 기록 재생 모드로 동작합니다.
+Windows 기준 Python 3.12와 Node.js 24 환경에서 검증했습니다. `.env`에 `GOOGLE_API_KEY`가 설정되어 있으면 **신규 장부 생성·초기화·API 키 저장 시** 자동으로 실제 Gemini Deep Agents(`live`) 모드가 활성화됩니다(기존 장부 `local/rebook.sqlite`를 다시 열 때는 마지막으로 선택한 엔진 설정을 유지하며, 화면의 **데모 재생 → Gemini 켜기**로 언제든 전환할 수 있습니다). API 키가 없으면 로컬 규칙과 저장 기록 재생 모드로 동작합니다.
 
 ```powershell
 git clone https://github.com/2026-LangChain-Personal-Agent-Hackathon/rebook-guard
@@ -111,7 +111,7 @@ npm.cmd run build --prefix frontend
 # Gmail 자동 감시 (선택 · .env에 GMAIL_USER, GMAIL_APP_PASSWORD 설정 시)
 .\.venv\Scripts\python.exe watcher.py --once
 
-# 전체 자동 검증 (Python 회귀 223건, 평가 스위트 4종, Chrome E2E 3종)
+# 전체 자동 검증 (Python 회귀 225건, 평가 스위트 4종, Chrome E2E 3종)
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m evaluation.run --output local/evaluation/verify-local
 .\.venv\Scripts\python.exe -m evaluation.judge
@@ -152,7 +152,7 @@ node frontend/verify-lab.mjs
 
 | 스위트 / 측정 | 결과 | 범위 및 실측 |
 |---|---|---|
-| `pytest -q` | 223 / 223 | 승인 보호, HITL 재시작 복구, SMTP 끊김(`DELIVERY_UNKNOWN`)·중복 차단, 취소 메일, 환불 차액, 메모리, 감시 세션, 미빌드 503 안내 |
+| `pytest -q` | 225 / 225 | 승인 보호, 이전 HITL 요청 폐기·활성 `threadId` 검증, 재시작 재구성 복구, SMTP 끊김(`DELIVERY_UNKNOWN`)·중복 차단, 취소 메일, 환불 차액, 메모리, 감시 세션, 미빌드 503 안내 |
 | `evaluation.run` · `judge` · `journey` | 19 · 16 · 6 | 단건 19건, 저장된 Gemini 복수 숙소 4세트 오프라인 재채점 16건, 복합 연계 경로 6건 전 건 통과 |
 | `evaluation.evidence_runs` | 4/4 · 4/4 | 실제 `gemini-3.5-flash-lite` 호출: 미공개 교토 4건 + 빈 메모리 특이성·조용한 고층 대조군 4건 |
 | `frontend/verify*.mjs` (3종) | 전체 통과 | `verify.mjs`(핵심 E2E 11개), `verify-watch.mjs`(360~1360px 반응형·감시 제어), `verify-lab.mjs`(`/review` 격리 실행) |
@@ -164,7 +164,7 @@ node frontend/verify-lab.mjs
 
 - **기존 자산:** 오픈소스 패키지 외 사전 보유 코드베이스 없음. 대회 기간 내 처음부터 설계·구현
 - **공개 패키지:** `deepagents`, `langgraph`, `langchain-google-genai`, FastAPI, React, Vite, SQLite, Playwright
-- **대회 기간 구현:** Deep Agents 약관 감사·장기 메모리·`interrupt_on` 영속 복구(`agent/`), 0원 프리게이트·Fail-Closed 안전 하네스·6단계 안전 재예약·취소 메일·환불 정산(`backend/`, `services/`), 가격 감시 대시보드·`/review` 재현실(`frontend/src/`), 223개 테스트·40건 평가·Chrome E2E 3종(`tests/`, `evaluation/`)
+- **대회 기간 구현:** Deep Agents 약관 감사·장기 메모리·`interrupt_on` 승인 통제(`agent/`), 0원 프리게이트·Fail-Closed 안전 하네스·6단계 안전 재예약·취소 메일·환불 정산(`backend/`, `services/`), 가격 감시 대시보드·`/review` 재현실(`frontend/src/`), 225개 테스트·40건 평가·Chrome E2E 3종(`tests/`, `evaluation/`)
 
 ## 한계
 
@@ -174,6 +174,7 @@ node frontend/verify-lab.mjs
 - **합성 평가 세트의 해석 범위:** 40건 평가 세트와 정답은 자체 작성한 합성 사례입니다. 최초 실연동(34/40)과 미공개 교토 4건(4/4) 외의 40/40 통과는 보완 후 회귀 결과이며 실제 OTA 익명 메일 대규모 표본 정확도는 측정하지 않았습니다.
 - **약관·선호 일반화 범위:** 한국어·영문·주요 외화 현장비와 숫자 기반 선호(층수, 면적, 평점, 도보, 체크인) 위주로 검증했으며 처음 보는 자유 형식 약관에서는 과보류하거나 오판할 가능성이 남아 있습니다.
 - **실사용자 비교 실험 미완료:** 8문항 비교 실험 도구(`/review#study`)와 단일 사례 비교(사람 40초·예외 누락 vs 실연동 5.69초·안전 추천)를 구현했으나 외부 다수 참가자 대상 실측은 수행하지 못했습니다.
+- **HITL 재시작 복구 범위:** 서버 재시작 복구는 Gemini가 실행하던 전체 그래프 체크포인트를 영속화하는 방식이 아니라, 디스크(`/hitl_pending/<thread_id>.json`)에 저장된 승인 요청 메타데이터로 로컬 HITL `interrupt_on` 그래프(`rehydrated_hitl_graph`)를 재구성해 승인·거절을 이어가는 방식입니다.
 - **장부 미도착 변동과 메일 인증:** 승인 직전 재검증은 장부에 반영된 최신 수신 내역 기준이므로 메일함에 아직 도착하지 않은 가격 변동은 감지할 수 없습니다. 메일 도메인 인증(SPF, DKIM)은 별도로 검사하지 않습니다.
 
 ---

@@ -662,12 +662,24 @@ def command(cmd: Command):
                     addr = (cmd.recipient or "").strip().lower()
                     if not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+\.[a-z]+", addr) or addr.endswith(".example"):
                         raise ValueError("실제 취소 요청을 받을 이메일 주소를 입력하세요.")
+                prev_tid = (p.get("hitl") or {}).get("threadId")
+                prev_pending = [
+                    item["threadId"]
+                    for item in hitl_pending_threads()
+                    if item.get("proposalId") == p["id"]
+                ]
                 res = start_hitl_cancellation(
                     p,
                     cmd.recipient,
                     live=(s.get("engine") == "live" and configured()),
                     allow_smtp=allow_smtp,
                 )
+                for old_tid in {
+                    tid
+                    for tid in [prev_tid, *prev_pending]
+                    if tid and tid != res["threadId"]
+                }:
+                    discard_hitl_thread(old_tid)
                 p["hitl"] = res
                 record(
                     s,
@@ -688,10 +700,16 @@ def command(cmd: Command):
                     if pending
                     else next((x for x in s["proposals"] if (x.get("hitl") or {}).get("threadId") == cmd.key), None)
                 )
+                active_tid = (target_p.get("hitl") or {}).get("threadId") if target_p else None
+                superseded = bool(target_p and active_tid != cmd.key)
                 if decision == "approve" and pending:
                     if not target_p or target_p["status"] not in {"CONFIRMED", "REQUESTED"}:
                         block_reason = (
                             "승인 대기 중 제안 상태가 변경(철회·취소·완료)되어 외부 발송을 차단했어요."
+                        )
+                    elif superseded:
+                        block_reason = (
+                            "새 승인 요청으로 대체된 이전 요청이라 외부 발송을 차단했어요."
                         )
                     elif target_p.get("mailAttempted"):
                         block_reason = (
@@ -703,6 +721,9 @@ def command(cmd: Command):
                         block_reason = "실제 발송 조건이 바뀌어 외부 발송을 차단했어요."
                     elif not recheck(s, target_p):
                         return save(s, expected_version)
+                elif superseded and pending:
+                    discard_hitl_thread(cmd.key)
+                    raise ValueError("새 승인 요청으로 대체된 이전 요청이에요.")
                 if block_reason:
                     discard_hitl_thread(cmd.key)
                     res = {
@@ -720,7 +741,7 @@ def command(cmd: Command):
                         "reply": block_reason,
                         "usage": None,
                     }
-                    if target_p:
+                    if target_p and not superseded:
                         target_p["hitl"] = res
                     record(
                         s,

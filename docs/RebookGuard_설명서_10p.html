@@ -534,7 +534,7 @@
         <tbody>
           <tr>
             <td class="k">자동 회귀 시험</td>
-            <td>pytest 223/223 통과, evaluation.run 19/19, evaluation.judge 16/16, evaluation.journey 6/6, Chrome E2E 3종 전체 통과</td>
+            <td>pytest 225/225 통과, evaluation.run 19/19, evaluation.judge 16/16, evaluation.journey 6/6, Chrome E2E 3종 전체 통과</td>
           </tr>
           <tr>
             <td class="k">8유형 40건 평가</td>
@@ -698,7 +698,7 @@
         <tbody>
           <tr>
             <td class="k">Google Gemini 실연동</td>
-            <td>langchain-google-genai로 gemini-3.5-flash-lite 호출. .env에 GOOGLE_API_KEY가 있으면 python app.py 시 자동 활성화</td>
+            <td>langchain-google-genai로 gemini-3.5-flash-lite 호출. .env에 GOOGLE_API_KEY가 있으면 신규 장부·초기화·키 저장 시 자동 활성화(기존 장부는 마지막 선택 엔진 유지)</td>
             <td>40건 실연동 회귀(40/40), 미공개 교토 4/4, 빈 메모리 특이성 4/4, 3대 시나리오 재검증</td>
           </tr>
           <tr>
@@ -1038,13 +1038,13 @@
           </tr>
           <tr>
             <td class="k">interrupt_on</td>
-            <td>send_cancellation_email 실행 직전 LangGraph 네이티브 __interrupt__ 정지 및 Command(resume) 재개</td>
-            <td>사용자 승인 없이 외부 메일이 발송될 수 없는 구조적 차단 보장</td>
+            <td>send_cancellation_email 실행 직전 LangGraph 네이티브 __interrupt__ 정지, 새 요청 시 이전 요청 즉시 폐기 및 활성 threadId 일치 검증 후 Command(resume) 재개</td>
+            <td>사용자 승인 없이 외부 메일이 발송되거나 대체된 이전 요청으로 오발송될 수 없는 구조적 차단 보장</td>
           </tr>
           <tr>
-            <td class="k">영속 복구</td>
-            <td>승인 대기 스레드 정보를 /hitl_pending/&lt;thread_id&gt;.json에 저장하고 재시작 시 _rehydrate_hitl_entry로 복원</td>
-            <td>인메모리 체크포인터가 서버 재시작으로 초기화되어도 대기 중인 승인·거절을 안전하게 재개</td>
+            <td class="k">재시작 복구</td>
+            <td>승인 대기 요청 메타데이터를 /hitl_pending/&lt;thread_id&gt;.json에 저장하고 재시작 시 _rehydrate_hitl_entry로 로컬 HITL 그래프 재구성</td>
+            <td>Gemini 전체 체크포인트 영속화가 아닌 메타데이터 기반 재구성(rehydrated_hitl_graph)으로 재시작 후에도 승인·거절을 안전하게 재개</td>
           </tr>
         </tbody>
       </table>
@@ -1059,7 +1059,7 @@
         <li><strong>미공개 교토 4건(4/4):</strong> 영문 외화 숙박세(JPY 500/인/박) 환산 제안, 동일 재수신 0토큰 침묵, 단가 미기재 보류, 승인 대기 중 가격 상승 정정 시 HITL 차단 모두 통과.</li>
         <li><strong>과일반화 방지(4/4):</strong> "별로" 같은 모호한 거절은 전역 규칙으로 승격하지 않으며, 구체적 금기 학습 후에도 조용한 14층 고층 대조군은 정상 추천.</li>
         <li><strong>서버 하네스 오판 차단:</strong> 복수 숙소 비교에서 모델이 단가(15,000원) 자리에 총액(90,000원)을 반환하거나 "전액 반환" 뒤 차감 예외를 놓친 사례를 서버가 원문 대조로 차단.</li>
-        <li><strong>재시작 영속 복구:</strong> 서버 재시작 시 <span class="mono">mode="rehydrated_hitl_graph"</span>로 일시정지 상태를 복원하고 처리 완료 후 디스크 파일을 즉시 삭제(<span class="mono">test_hitl_pending_survives_server_restart</span>).</li>
+        <li><strong>재시작 복구·대체 차단:</strong> 서버 재시작 시 저장된 메타데이터로 로컬 HITL 그래프(<span class="mono">rehydrated_hitl_graph</span>)를 재구성하고, 새 요청 생성 시 이전 요청을 즉시 폐기(<span class="mono">test_approval_guard.py</span>).</li>
       </ul>
     </div>
     <div class="footer">
@@ -1364,8 +1364,8 @@
         <tbody>
           <tr>
             <td class="k">pytest -q</td>
-            <td><strong>223 / 223</strong></td>
-            <td>승인 보호, HITL 재시작 복구, SMTP 끊김·중복 차단, 취소 메일, 환불 차액, 메모리, 감시 세션, 미빌드 503 안내</td>
+            <td><strong>225 / 225</strong></td>
+            <td>승인 보호, 이전 HITL 요청 폐기·활성 threadId 검증, 재시작 재구성 복구, SMTP 끊김·중복 차단, 취소 메일, 환불 차액, 메모리, 감시 세션, 미빌드 503 안내</td>
           </tr>
           <tr>
             <td class="k">run · judge · journey</td>
@@ -1399,7 +1399,7 @@
     <div class="content">
       <h1 class="page-title">재현 방법과 한계</h1>
       <p class="lead">
-        일반 실행(<span class="mono">python app.py</span>)에서 <span class="mono">.env</span>에 <span class="mono">GOOGLE_API_KEY</span>가 설정되어 있으면 실제 Gemini Deep Agents가 자동 활성화됩니다. 키가 없으면 로컬 규칙과 저장 기록으로 같은 흐름을 재현할 수 있습니다.
+        일반 실행(<span class="mono">python app.py</span>)에서 <span class="mono">.env</span>에 <span class="mono">GOOGLE_API_KEY</span>가 설정되어 있으면 신규 장부 생성·초기화·키 저장 시 실제 Gemini Deep Agents가 자동 활성화됩니다(기존 장부는 마지막 선택 엔진 유지). 키가 없으면 로컬 규칙과 저장 기록으로 재현합니다.
       </p>
 
       <table class="clean compact" style="margin-bottom:6px;">
@@ -1455,7 +1455,7 @@ npm.cmd ci --prefix frontend &amp;&amp; npm.cmd run build --prefix frontend
 # API 키 없이 격리된 임시 장부로 오프라인 재현
 .\.venv\Scripts\python.exe app.py --judge  # http://127.0.0.1:8767
 
-# 전체 자동 검증 (Python 회귀 223건, 40건 평가, Chrome E2E 3종)
+# 전체 자동 검증 (Python 회귀 225건, 40건 평가, Chrome E2E 3종)
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m evaluation.holdout --engine local
 node frontend/verify.mjs &amp;&amp; node frontend/verify-watch.mjs &amp;&amp; node frontend/verify-lab.mjs</pre>
@@ -1478,7 +1478,7 @@ node frontend/verify.mjs &amp;&amp; node frontend/verify-watch.mjs &amp;&amp; no
           </tr>
           <tr>
             <td class="k">대회 기간 구현</td>
-            <td>Deep Agents 약관 감사·메모리·HITL 영속 복구, 0원 프리게이트·Fail-Closed 안전 하네스, 6단계 안전 재예약·취소 메일·환불 정산, 가격 감시 대시보드·/review 재현실, 223개 테스트·40건 평가·Chrome E2E 3종</td>
+            <td>Deep Agents 약관 감사·메모리·HITL 승인 통제, 0원 프리게이트·Fail-Closed 안전 하네스, 6단계 안전 재예약·취소 메일·환불 정산, 가격 감시 대시보드·/review 재현실, 225개 테스트·40건 평가·Chrome E2E 3종</td>
           </tr>
         </tbody>
       </table>
@@ -1489,7 +1489,7 @@ node frontend/verify.mjs &amp;&amp; node frontend/verify-watch.mjs &amp;&amp; no
         <li><strong>합성 평가 세트의 해석 범위:</strong> 40건 평가 세트와 정답은 자체 작성한 합성 사례입니다. 최초 실연동(34/40)과 미공개 교토 4건(4/4) 외의 40/40 통과는 보완 후 회귀 검증 결과이며 실제 OTA 익명 메일 대규모 표본 정확도는 측정하지 않았습니다.</li>
         <li><strong>약관·선호 일반화 범위:</strong> 한국어·영문·주요 외화 현장비와 숫자 기반 선호(층수, 면적, 평점, 도보, 체크인) 위주로 검증했으며 처음 보는 자유 형식 약관에서는 과보류하거나 오판할 가능성이 남아 있습니다.</li>
         <li><strong>실사용자 비교 실험 미완료:</strong> 8문항 비교 실험 도구(<span class="mono">/review#study</span>)와 단일 사례 비교(40초 vs 5.69초)를 구현했으나 외부 다수 참가자 대상 실측은 수행하지 못했습니다.</li>
-        <li><strong>장부 미도착 변동과 메일 인증:</strong> 승인 직전 재검증은 장부에 반영된 최신 수신 내역 기준이므로 메일함에 아직 도착하지 않은 가격 변동은 감지할 수 없습니다. 메일 도메인 인증(SPF, DKIM)은 별도로 검사하지 않습니다.</li>
+        <li><strong>HITL 재시작 복구 범위와 메일 인증:</strong> 서버 재시작 복구는 Gemini 전체 체크포인트 영속화가 아니라 저장된 승인 요청 메타데이터로 로컬 HITL 그래프(<span class="mono">rehydrated_hitl_graph</span>)를 재구성하는 방식입니다. 장부 미도착 변동과 메일 도메인 인증(SPF, DKIM)은 별도로 검사하지 않습니다.</li>
       </ul>
     </div>
     <div class="footer">

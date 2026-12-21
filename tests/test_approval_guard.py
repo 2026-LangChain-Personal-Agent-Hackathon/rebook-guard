@@ -123,3 +123,159 @@ def test_index_returns_helpful_503_when_dist_missing(tmp_path, monkeypatch):
     assert "npm.cmd run build" in res.text
 
 
+def test_hitl_start_discards_previous_thread_and_blocks_old_recipient(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    import agent.executor as executor
+    import backend.main as main
+
+    monkeypatch.setattr(main, "DB", tmp_path / "hitl-supersede.sqlite")
+    monkeypatch.setattr(main, "JUDGE", False)
+    monkeypatch.setenv("REBOOK_WORKSPACE", str(tmp_path / "ws"))
+
+    sent = []
+
+    def fake_send_real_email(to_addr, subject, body):
+        sent.append((to_addr, subject, body))
+        return {"sent": True}
+
+    import services.email_service as email_service
+
+    monkeypatch.setattr(email_service, "send_real_email", fake_send_real_email)
+
+    s = main.read()
+    p = s["proposals"][0]
+    p["status"] = "REQUESTED"
+    p["receipt"] = {"number": "NEW-9001", "total": 660000, "at": s["now"]}
+    main.save(s, s["version"])
+
+    client = TestClient(main.app)
+    s1 = client.post(
+        "/api/commands",
+        json={
+            "action": "hitl_start",
+            "key": p["id"],
+            "recipient": "old@partner.org",
+            "version": client.get("/api/dashboard").json()["version"],
+        },
+    )
+    assert s1.status_code == 200
+    old_tid = s1.json()["proposals"][0]["hitl"]["threadId"]
+
+    s2 = client.post(
+        "/api/commands",
+        json={
+            "action": "hitl_start",
+            "key": p["id"],
+            "recipient": "new@partner.org",
+            "version": s1.json()["version"],
+        },
+    )
+    assert s2.status_code == 200
+    new_tid = s2.json()["proposals"][0]["hitl"]["threadId"]
+    assert old_tid != new_tid
+
+    # Old thread must be purged from both memory and disk immediately.
+    assert executor.get_hitl_thread(old_tid) is None
+
+    # Attempting to approve the old thread must fail without calling SMTP.
+    r_old = client.post(
+        "/api/commands",
+        json={
+            "action": "hitl_resume",
+            "key": old_tid,
+            "decision": "approve",
+            "version": s2.json()["version"],
+        },
+    )
+    assert r_old.status_code == 422
+    assert sent == []
+
+    # Current active thread still succeeds and sends ONLY to new@partner.org.
+    r_new = client.post(
+        "/api/commands",
+        json={
+            "action": "hitl_resume",
+            "key": new_tid,
+            "decision": "approve",
+            "version": client.get("/api/dashboard").json()["version"],
+        },
+    )
+    assert r_new.status_code == 200
+    assert len(sent) == 1
+    assert sent[0][0] == "new@partner.org"
+
+
+def test_hitl_resume_blocks_superseded_thread_even_if_present_on_disk(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    import agent.executor as executor
+    import backend.main as main
+
+    monkeypatch.setattr(main, "DB", tmp_path / "hitl-race.sqlite")
+    monkeypatch.setattr(main, "JUDGE", False)
+    monkeypatch.setenv("REBOOK_WORKSPACE", str(tmp_path / "ws"))
+
+    sent = []
+
+    def fake_send_real_email(to_addr, subject, body):
+        sent.append((to_addr, subject, body))
+        return {"sent": True}
+
+    import services.email_service as email_service
+
+    monkeypatch.setattr(email_service, "send_real_email", fake_send_real_email)
+
+    s = main.read()
+    p = s["proposals"][0]
+    p["status"] = "REQUESTED"
+    p["receipt"] = {"number": "NEW-9002", "total": 660000, "at": s["now"]}
+    main.save(s, s["version"])
+
+    client = TestClient(main.app)
+    s1 = client.post(
+        "/api/commands",
+        json={
+            "action": "hitl_start",
+            "key": p["id"],
+            "recipient": "old@partner.org",
+            "version": client.get("/api/dashboard").json()["version"],
+        },
+    )
+    old_tid = s1.json()["proposals"][0]["hitl"]["threadId"]
+    # Snapshot old thread disk payload before superseding it
+    old_disk_path = executor._hitl_store_path(old_tid)
+    old_disk_payload = old_disk_path.read_text(encoding="utf-8")
+
+    s2 = client.post(
+        "/api/commands",
+        json={
+            "action": "hitl_start",
+            "key": p["id"],
+            "recipient": "new@partner.org",
+            "version": s1.json()["version"],
+        },
+    )
+    new_tid = s2.json()["proposals"][0]["hitl"]["threadId"]
+    assert not old_disk_path.exists()
+
+    # Re-inject stale thread file on disk to simulate race/replay condition
+    old_disk_path.write_text(old_disk_payload, encoding="utf-8")
+
+    r_old = client.post(
+        "/api/commands",
+        json={
+            "action": "hitl_resume",
+            "key": old_tid,
+            "decision": "approve",
+            "version": s2.json()["version"],
+        },
+    )
+    assert r_old.status_code == 200
+    assert sent == []
+    state_after = r_old.json()
+    assert state_after["proposals"][0]["hitl"]["threadId"] == new_tid
+    assert state_after["proposals"][0].get("mailAttempted") is not True
+    assert any(h["action"] == "HITL_BLOCKED" and h.get("threadId") == old_tid for h in state_after["history"])
+    assert not old_disk_path.exists()
+
+
+
