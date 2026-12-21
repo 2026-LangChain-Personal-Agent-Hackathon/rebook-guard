@@ -80,7 +80,7 @@ def _rehydrate_hitl_entry(thread_id: str) -> dict[str, Any] | None:
         "offset": len(result.get("messages", [])),
         "agent": agent,
         "dispatched": dispatched,
-        "mode": saved.get("mode") or exec_mode,
+        "mode": "rehydrated_hitl_graph",
         "model": model_name,
         "proposalId": saved["proposalId"],
         "recipient": target,
@@ -523,7 +523,7 @@ def hitl_pending_threads() -> list[dict[str, Any]]:
     for path in sorted(_hitl_store_dir().glob("*.json")):
         try:
             info = json.loads(path.read_text(encoding="utf-8"))
-        except Exception:  # noqa: BLE001
+        except (OSError, ValueError):
             continue
         tid = info.get("threadId")
         if tid:

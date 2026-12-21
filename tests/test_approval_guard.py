@@ -104,8 +104,22 @@ def test_hitl_pending_survives_server_restart(demo):
     assert restored is not None and restored["proposalId"] == p["id"]
     resumed = resume_hitl_cancellation(tid, "approve")
     assert resumed["status"] == "RESUMED_APPROVED"
+    assert resumed["mode"] == "rehydrated_hitl_graph"
     assert resumed["executed"] is True
     assert executor.get_hitl_thread(tid) is None
     with pytest.raises(ValueError):
         resume_hitl_cancellation(tid, "approve")
+
+
+def test_index_returns_helpful_503_when_dist_missing(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from backend import main
+
+    monkeypatch.setattr(main, "DIST", tmp_path / "missing-dist")
+    client = TestClient(main.app)
+    res = client.get("/")
+    assert res.status_code == 503
+    assert "npm.cmd run build" in res.text
+
 

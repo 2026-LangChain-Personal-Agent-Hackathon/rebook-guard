@@ -138,8 +138,8 @@ def test_structured_notice_requires_exact_evidence(monkeypatch):
     body = "Booking AGD-123 has been cancelled. Contact us only if necessary."
     evidence = body.split(".")[0]
     for scope, phrase, accepted in [("FULL", evidence, True), ("FULL", "invented", False), ("PARTIAL", evidence, False)]:
-        def bind(schema):
-            output = schema(booking_id="AGD-123", scope=scope, status="CANCELLED", evidence=phrase)
+        def bind(schema, _scope=scope, _phrase=phrase):
+            output = schema(booking_id="AGD-123", scope=_scope, status="CANCELLED", evidence=_phrase)
             return Mock(invoke=Mock(return_value=output))
         model.with_structured_output.side_effect = bind
         assert _gemini_full_notice(body, "AGD-123", "hotel", evidence) is accepted

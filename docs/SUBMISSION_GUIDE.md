@@ -32,7 +32,7 @@ RebookGuard는 **LangChain Deep Agents의 자율 추론·메모리·HITL 제어*
 | 심사 기준 | 배점 | 핵심 구현 내용 | 재현 및 검증 근거 |
 | :--- | :---: | :--- | :--- |
 | **실제 유용성** | 30 | 한·영·외화(JPY/USD) 비정형 OTA 특가·약관 분석 및 원화 예상 순절약액 산출, 브리핑(`/briefings/*.md`)·취소 초안(`/drafts/cancel_*.txt`) 생성, 가격 감시 대시보드·공식 OTA 관리 페이지 연결, Gmail IMAP/SMTP 및 24/7 Cloud Watch 지원 | [단일 사례 비교(섹션 3)](#3-실제-유용성-동일-조건-단일-사례-비교-사람-직접-검토-vs-rebookguard), `python app.py`, [감시 대시보드 검증](WATCH_DASHBOARD.md) |
-| **판단 정확성** | 25 | Deep Agents `SKILL.md` 교차 독해 + 서버 단가·보증금 예외(C→B 차단)·환불충돌·부분취소 차단 이중 하네스 + 0원 중복·기거절 침묵 + 승인 직전 재검증(`HITL_BLOCKED`) | `pytest` (**222 passed**), `evaluation.run` (**19/19**), `evaluation.judge` (**16/16**), `evaluation.holdout` (**40/40**), 미공개 4건 라이브 (**4/4**) |
+| **판단 정확성** | 25 | Deep Agents `SKILL.md` 교차 독해 + 서버 단가·보증금 예외(C→B 차단)·환불충돌·부분취소 차단 이중 하네스 + 0원 중복·기거절 침묵 + 승인 직전 재검증(`HITL_BLOCKED`) | `pytest` (**223 passed**), `evaluation.run` (**19/19**), `evaluation.judge` (**16/16**), `evaluation.holdout` (**40/40**), 미공개 4건 라이브 (**4/4**) |
 | **작업 완수** | 20 | 특가 분석 → 브리핑 생성 → 변경 승인 → 신규 확정서 금액 대조 → 네이티브 `interrupt_on` 일시정지/재개 → 취소 확인 메일 교차 검증 → 실제 환불액 차액 정산(`COMPLETED`) 및 정정 철회(`WITHDRAWN`)·복구(`RECOVERED`) | `evaluation.journey` (**6/6**), `frontend/verify.mjs` (**11/11**), `verify-watch.mjs`, `verify-lab.mjs` |
 | **개인화** | 15 | 자연어 거절 사유 → `/memory/AGENTS.md` 학습 → 금기 조건 선택적 침묵(조용한 고층 대조군 통과) + 최소 절약액·일시 결제 한도(70만↔80만 경계 전환 B→A)·조식/무료취소/직항·우선순위 설정 | [빈 메모리 특이성 라이브(4/4)](../evaluation/records/memory_specificity_live.json), 대시보드 `AGENTS.md` 카드 |
 | **통제 및 추적** | 10 | `interrupt_on` 네이티브 중단/재개 + **서버 재시작 복구**, 승인 직전 재검증, `MAIL_ATTEMPT` 선기록 및 `DELIVERY_UNKNOWN` 중복 차단, 원문 근거(`BOOKING:n`/`OFFER:n`)·토큰/비용·`PRICE_RECHECK` SQLite 감사 로그, 심사용 장부 외부 발송 차단 | `판단 기록` 탭, [오프라인 숙소 비교 기록](HOTEL_REPLAY.html), [심사 재현실(`/review`)](REVIEW_LAB.md) |
@@ -104,7 +104,7 @@ RebookGuard는 **LangChain Deep Agents의 자율 추론·메모리·HITL 제어*
 | **기존 자산<br>(오픈소스 프레임워크)** | LangChain `deepagents`, `langgraph`, `langchain-google-genai`, FastAPI, React, Vite, SQLite, Playwright | `create_deep_agent`, `FilesystemBackend`, `MemoryMiddleware`, `SkillsMiddleware`, `interrupt_on` 그래프 제어, 웹 서버·UI 런타임, E2E 테스트 러너 |
 | **새로 구현한 범위<br>(직접 개발)** | **Deep Agents 에이전트 계층**<br>(`agent/review.py`, `agent/executor.py`, `agent/alternatives.py`, `agent/workspace.py`, `agent/usage.py`, `agent/skills/ota-terms-audit/SKILL.md`) | 한·영·외화 현장비 환산 도구(`convert_currency`), 조식/보증금 교차 검토, 자연어 거절 사유 → `AGENTS.md` 자율 학습, `interrupt_on` HITL 중단·재개 및 서버 재시작 영속 복구(`/hitl_pending/`), 토큰·비용 계측 |
 | **새로 구현한 범위<br>(직접 개발)** | **안전 하네스 · 상태 머신 · 감시 백엔드**<br>(`backend/pipeline.py`, `backend/terms.py`, `backend/alternatives.py`, `backend/hotel_memory.py`, `backend/mail.py`, `backend/followup.py`, `backend/onboarding.py`, `backend/main.py`) | 0원 중복/기거절 프리게이트, 보증금 차감 예외·환불 충돌 Fail-Closed 검증, 승인 직전 재검증·확정서 금액 대조·부분취소 메일 차단·실제 환불액 차액 정산, Gmail IMAP/SMTP 및 24/7 Cloud Watch |
-| **새로 구현한 범위<br>(직접 개발)** | **웹 UI · 오프라인 평가 · 회귀 테스트**<br>(`frontend/src/*`, `evaluation/*`, `tests/*`) | 가격 감시 대시보드(`WatchOverview`), 복수 숙소 비교(`HotelCompare`), 40건 심사 재현실(`/review`), 222개 `pytest` 회귀 테스트, 40건 평가 스위트(`holdout40.json`), 3종 Chrome 브라우저 E2E(`verify*.mjs`) |
+| **새로 구현한 범위<br>(직접 개발)** | **웹 UI · 오프라인 평가 · 회귀 테스트**<br>(`frontend/src/*`, `evaluation/*`, `tests/*`) | 가격 감시 대시보드(`WatchOverview`), 복수 숙소 비교(`HotelCompare`), 40건 심사 재현실(`/review`), 223개 `pytest` 회귀 테스트, 40건 평가 스위트(`holdout40.json`), 3종 Chrome 브라우저 E2E(`verify*.mjs`) |
 
 ---
 
@@ -123,7 +123,7 @@ npm.cmd run build --prefix frontend
 브라우저에서 `http://127.0.0.1:8765` (대시보드) 및 `http://127.0.0.1:8765/review` (40건 평가 재현실)을 엽니다. *(API 키 없이 격리된 임시 장부로만 테스트하려면 `.\.venv\Scripts\python.exe app.py --judge`로 `http://127.0.0.1:8767`에서 실행할 수 있습니다.)*
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q                                            # 222 passed
+.\.venv\Scripts\python.exe -m pytest -q                                            # 223 passed
 .\.venv\Scripts\python.exe -m evaluation.run --output local/evaluation/verify-local # 19/19
 .\.venv\Scripts\python.exe -m evaluation.judge                                      # 16/16 (4/4)
 .\.venv\Scripts\python.exe -m evaluation.journey                                    # 6/6

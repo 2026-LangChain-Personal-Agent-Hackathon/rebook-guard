@@ -11,7 +11,7 @@ from time import time
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
@@ -754,7 +754,7 @@ def command(cmd: Command):
                         )
                     except ValueError:
                         raise
-                    except Exception:
+                    except Exception:  # noqa: BLE001 - treat mid-flight SMTP/runtime failure as unknown delivery
                         discard_hitl_thread(cmd.key)
                         res = {
                             "threadId": cmd.key,
@@ -1044,6 +1044,16 @@ def save_env_config(req: EnvConfigRequest):
         "GITHUB_TOKEN": req.github_token.strip(),
     }
     _upsert_env_file(updates)
+    if (
+        updates["GOOGLE_API_KEY"]
+        and configured()
+        and not JUDGE
+        and not os.getenv("PYTEST_CURRENT_TEST")
+    ):
+        s = read()
+        if s.get("engine") != "live":
+            s["engine"] = "live"
+            save(s, s["version"])
     return get_env_config()
 
 
@@ -1197,7 +1207,7 @@ def lab_replay(case_id: str):
     try:
         result = subprocess.run(
             [sys.executable, "-X", "utf8", "-m", "evaluation.holdout", "--case", case_id],
-            cwd=ROOT, capture_output=True, timeout=35, encoding="utf8",
+            check=False, cwd=ROOT, capture_output=True, timeout=35, encoding="utf8",
             env={**os.environ, "REBOOK_JUDGE": "1"},
         )
         if result.returncode:
@@ -1215,7 +1225,19 @@ lab_lock = Lock()
 @app.get("/review")
 @app.get("/")
 def index():
-    return FileResponse(DIST / "index.html")
+    page = DIST / "index.html"
+    if not page.is_file():
+        return HTMLResponse(
+            "<!doctype html><meta charset='utf-8'><title>RebookGuard</title>"
+            "<body style='font-family:system-ui;padding:32px;max-width:640px;margin:auto'>"
+            "<h2>프론트엔드 빌드가 필요합니다</h2>"
+            "<p>프로젝트 루트에서 아래 명령을 실행한 뒤 서버를 다시 시작해 주세요.</p>"
+            "<pre style='background:#f3f6fa;padding:12px;border-radius:8px'>"
+            "npm.cmd ci --prefix frontend\nnpm.cmd run build --prefix frontend\n"
+            ".\\.venv\\Scripts\\python.exe app.py</pre></body>",
+            status_code=503,
+        )
+    return FileResponse(page)
 
 
 if DIST.exists():
