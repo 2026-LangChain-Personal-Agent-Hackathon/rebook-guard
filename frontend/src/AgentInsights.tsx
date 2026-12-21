@@ -210,18 +210,26 @@ export function HitlCancelPanel({
           <PauseCircle size={15} />
           취소 메일 발송 전 최종 승인
         </b>
-        <span className={`tag ${isPaused ? "amber" : hitl?.status === "BLOCKED" ? "amber" : "blue"}`}>
+        <span
+          className={`tag ${
+            isPaused || hitl?.status === "BLOCKED" || hitl?.status === "DELIVERY_UNKNOWN"
+              ? "amber"
+              : "blue"
+          }`}
+        >
           {isPaused
             ? "승인 대기 중"
-            : hitl?.status === "BLOCKED"
-              ? "재검증 발송 차단"
-              : hitl?.status === "RESUMED_APPROVED"
-                ? hitl?.dispatch?.mode === "gmail_smtp_sent"
-                  ? "승인 · 메일 발송 완료"
-                  : "승인 · 모의 보관함 저장"
-                : hitl?.status === "RESUMED_REJECTED"
-                  ? "발송 취소됨"
-                  : "발송 전 보호"}
+            : hitl?.status === "DELIVERY_UNKNOWN"
+              ? "발송 결과 확인 필요"
+              : hitl?.status === "BLOCKED"
+                ? "재검증 발송 차단"
+                : hitl?.status === "RESUMED_APPROVED"
+                  ? hitl?.dispatch?.mode === "gmail_smtp_sent"
+                    ? "승인 · 메일 발송 완료"
+                    : "승인 · 모의 보관함 저장"
+                  : hitl?.status === "RESUMED_REJECTED"
+                    ? "발송 취소됨"
+                    : "발송 전 보호"}
         </span>
       </div>
       {!isPaused ? (

@@ -344,3 +344,58 @@ def test_hitl_smtp_dispatch_approve_once_reject_and_correction_zero(tmp_path, mo
     assert any(h["action"] == "MAIL_ATTEMPT" for h in dash["history"])
 
 
+def test_hitl_smtp_disconnect_marks_delivery_unknown_and_blocks_resend(tmp_path, monkeypatch):
+    import services.email_service as email_service
+
+    monkeypatch.setenv("REBOOK_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.setattr(main, "DB", tmp_path / "hitl_disconnect.sqlite")
+    monkeypatch.setattr(main, "JUDGE", False)
+    reset_memory()
+
+    monkeypatch.setattr(email_service, "is_gmail_configured", lambda: True)
+
+    def broken_smtp(*, to_addr: str, subject: str, body: str):
+        raise ConnectionError("SMTP connection dropped mid-flight")
+
+    monkeypatch.setattr(email_service, "send_real_email", broken_smtp)
+
+    s = seed()
+    pipeline.replay(s, "deal")
+    pid = s["proposals"][0]["id"]
+    pipeline.act(s, pid, "approve")
+    pipeline.act(s, pid, "confirm")
+    s["proposals"][0]["receipt"] = {"id": "NEW-999", "total": 660000, "verified": True}
+    main.save(s, 0)
+
+    client = TestClient(main.app)
+    dash = client.get("/api/dashboard").json()
+
+    r_start = client.post(
+        "/api/commands",
+        json={"action": "hitl_start", "key": pid, "recipient": "hotel@example.com", "version": dash["version"]},
+    )
+    assert r_start.status_code == 200
+    dash = r_start.json()
+    tid = dash["proposals"][0]["hitl"]["threadId"]
+
+    r_resume = client.post(
+        "/api/commands",
+        json={"action": "hitl_resume", "key": tid, "decision": "approve", "version": dash["version"]},
+    )
+    assert r_resume.status_code == 200
+    dash = r_resume.json()
+    assert dash["proposals"][0]["hitl"]["status"] == "DELIVERY_UNKNOWN"
+    assert dash["proposals"][0]["hitl"]["executed"] is False
+    assert dash["proposals"][0]["mailAttempted"] is True
+    assert dash["history"][0]["action"] == "HITL_DELIVERY_UNKNOWN"
+    assert "보낸편지함" in dash["history"][0]["reason"]
+
+    # Retry must remain blocked to prevent duplicate send
+    r_retry = client.post(
+        "/api/commands",
+        json={"action": "hitl_start", "key": pid, "recipient": "hotel@example.com", "version": dash["version"]},
+    )
+    assert r_retry.status_code == 422
+
+
+

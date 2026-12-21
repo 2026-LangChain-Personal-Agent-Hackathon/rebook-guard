@@ -452,6 +452,10 @@ def get_hitl_thread(thread_id: str) -> dict[str, Any] | None:
     }
 
 
+def discard_hitl_thread(thread_id: str) -> None:
+    _HITL_AGENTS.pop(thread_id, None)
+
+
 def hitl_pending_threads() -> list[dict[str, Any]]:
     return [
         {

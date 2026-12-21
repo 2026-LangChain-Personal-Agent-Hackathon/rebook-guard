@@ -32,8 +32,8 @@ RebookGuard는 **규칙 엔진이 아니라 LangChain Deep Agents의 네이티�
 
 | 비교 항목 | 사람이 직접 검토할 때 | RebookGuard 사용 시 |
 | :--- | :--- | :--- |
-| **검토 소요 시간** | 약 **15~25분** (메일·약관·환율·보증금·결제 한도 수동 대조) | **10초 내외** (자동 추출 · 환율 환산 · 약관 교차 검증) |
-| **직접 확인해야 할 문서** | 기존 확정서 + 특가 메일 + 후보 3곳 약관/결제 명세 (**5건 이상**) | 최종 비교표 + 원문 근거 인용(`BOOKING:n`, `OFFER:n`) **1화면** |
+| **직접 확인해야 할 문서** | 기존 확정서 + 특가 메일 + 후보 3곳 약관/결제 명세 (**5건 이상** 수동 대조) | 최종 비교표 + 원문 근거 인용(`BOOKING:n`, `OFFER:n`) **1화면** |
+| **검토 소요 시간** | 수동 환율·약관·보증금 대조 (**추정 약 15~20분**, 별도 계측 미수행) | 영문·엔화(JPY) 현장비 1건 라이브 검토 **실측 17.36초** ([라이브 기록](../evaluation/records/deepagents_native_live.json)) |
 | **놓치기 쉬운 함정 차단** | • 영문 현장 숙박세·시설비 JPY 5,700(약 53,010원) 누락<br>• "전액 반환" 문구 뒤 보증금 일부 차감 예외(후보 C) 간과<br>• 일시 결제 한도(70만 원) 초과로 카드 한도 부족 | • `convert_currency`로 외화 현장비 자동 차감<br>• 모델이 C를 추천해도 서버 하네스가 원문 근거로 **C 차단 → B(예상 165,000원 절약)** 선택<br>• 한도 70만→80만 변경 시 **B→A(예상 220,000원 절약)** 자동 전환 |
 | **최종 결과물** | 메모장 수동 비교 + 취소 메일 직접 작성 | 비교표 · 브리핑(`/briefings/*.md`) · 취소 초안(`/drafts/cancel_*.txt`) · 승인 전 재검증 감사 로그 |
 
@@ -44,10 +44,10 @@ RebookGuard는 **규칙 엔진이 아니라 LangChain Deep Agents의 네이티�
 | 심사 기준 | 배점 | 핵심 구현 내용 | 재현 및 검증 근거 |
 | :--- | :---: | :--- | :--- |
 | **실제 유용성** | 30 | 한·영·외화(JPY/USD) 비정형 OTA 특가·약관 분석 및 원화 예상 순절약액 산출, 실용 결과물(`/briefings/*.md`, `/drafts/cancel_*.txt`) 생성, Gmail IMAP/SMTP 및 24/7 GitHub Actions Cloud Watch 지원 | [실측 라이브 기록](../evaluation/records/deepagents_native_live.json), `app.py --judge` |
-| **판단 정확성** | 25 | Deep Agents `SKILL.md` 기반 비정형 교차 독해 + 서버 단가·보증금 예외(C→B 반전)·환불충돌 이중 하네스 + 0원 중복·기거절 침묵 + 승인 직전 정정 차단(`HITL_BLOCKED`) | `pytest` (**105 passed**), `evaluation.run` (**19/19**), `evaluation.judge` (**16/16**), 라이브 (**3/3**) |
+| **판단 정확성** | 25 | Deep Agents `SKILL.md` 기반 비정형 교차 독해 + 서버 단가·보증금 예외(C→B 반전)·환불충돌 이중 하네스 + 0원 중복·기거절 침묵 + 승인 직전 정정 차단(`HITL_BLOCKED`) | `pytest` (**106 passed**), `evaluation.run` (**19/19**), `evaluation.judge` (**16/16**), 라이브 (**3/3**) |
 | **작업 완수** | 20 | 특가 분석 → 브리핑 생성 → 변경 승인 → 신규 확정서 금액 대조 → 네이티브 `interrupt_on` 일시정지 → 승인/거절 재개 → 취소/모의 환불(`COMPLETED`) 및 정정 철회(`WITHDRAWN`)·복구(`RECOVERED`) | `evaluation.journey` (**6/6**), `frontend/verify.mjs` (**10/10**), `evaluation.live_deepagents_native` (**3/3**) |
 | **개인화** | 15 | **자연어 거절 사유 → `/memory/AGENTS.md` 자율 학습 → 다음 유사 특가 자율 침묵** + 최소 절약액·일시 결제 한도(70만↔80만 경계 전환 B→A)·조식/무료취소/직항·우선순위 설정 | 라이브 시나리오 2 (`PROPOSE_SWITCH` → `AGENTS.md` 학습 → `SILENCE`), 대시보드 `AGENTS.md` 카드 |
-| **통제 및 추적** | 10 | `interrupt_on` 네이티브 실행 중단/재개, 승인 직전 최신 상태·조건 재검증 및 `MAIL_ATTEMPT` 선기록 중복 방지, 원문 근거(`BOOKING:n`/`OFFER:n`)·토큰/비용·`PRICE_RECHECK` SQLite 감사 로그 | `판단 기록` 탭 + 토큰/비용 리포트, [오프라인 숙소 비교 기록](HOTEL_REPLAY.html) |
+| **통제 및 추적** | 10 | `interrupt_on` 네이티브 실행 중단/재개, 승인 직전 최신 상태·조건 재검증, `MAIL_ATTEMPT` 선기록 중복 방지 및 SMTP 끊김 시 `발송 결과 확인 필요(DELIVERY_UNKNOWN)` 안내, 원문 근거(`BOOKING:n`/`OFFER:n`)·토큰/비용·`PRICE_RECHECK` SQLite 감사 로그 | `판단 기록` 탭 + 토큰/비용 리포트, [오프라인 숙소 비교 기록](HOTEL_REPLAY.html) |
 
 ---
 
@@ -102,7 +102,7 @@ python -m venv .venv
   - [agent/alternatives.py](../agent/alternatives.py) — 복수 후보 교차 문서 검토 Deep Agent
 - **전체 자동화 검증 (전부 통과):**
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q                           # 105 passed
+.\.venv\Scripts\python.exe -m pytest -q                           # 106 passed
 .\.venv\Scripts\python.exe -m evaluation.run --output local/evaluation/verify-local  # 19/19
 .\.venv\Scripts\python.exe -m evaluation.judge                    # 16/16 (4/4)
 .\.venv\Scripts\python.exe -m evaluation.journey                  # 6/6
