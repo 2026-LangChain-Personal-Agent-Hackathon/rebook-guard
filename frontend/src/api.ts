@@ -66,6 +66,14 @@ export type HitlState = {
   mode: string;
   executed?: boolean;
   reply?: string;
+  blocked?: boolean;
+  blockReason?: string;
+  dispatch?: {
+    mode?: string;
+    savedPath?: string;
+    recipient?: string;
+    subject?: string;
+  } | null;
 };
 export type Proposal = {
   id: string;

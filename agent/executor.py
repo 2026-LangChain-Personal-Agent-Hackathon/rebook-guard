@@ -223,8 +223,9 @@ def _build_hitl_agent(
             from services.email_service import is_gmail_configured, send_real_email
 
             if is_gmail_configured():
-                ok = send_real_email(to=recipient, subject=subject, body=body)
-                mode = "gmail_smtp_sent" if ok else "gmail_smtp_unknown"
+                res = send_real_email(to_addr=recipient, subject=subject, body=body)
+                sent = bool(res.get("sent")) if isinstance(res, dict) else bool(res)
+                mode = "gmail_smtp_sent" if sent else "gmail_smtp_unknown"
         dispatched.append(
             {
                 "recipient": recipient,

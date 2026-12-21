@@ -611,6 +611,18 @@ def command(cmd: Command):
                         usage=res.get("usage"),
                     )
                 else:
+                    if decision == "approve" and target_p:
+                        target_p["mailAttempted"] = True
+                        record(
+                            s,
+                            "MAIL_ATTEMPT",
+                            "HITL 승인 후 외부 발송 시도를 선기록했어요.",
+                            target_p["old"],
+                            proposalId=target_p["id"],
+                            threadId=cmd.key,
+                        )
+                        save(s, cmd.version)
+                        cmd.version = s["version"]
                     res = resume_hitl_cancellation(
                         cmd.key,
                         decision,
@@ -619,19 +631,24 @@ def command(cmd: Command):
                     p = next((item for item in s["proposals"] if item["id"] == res["proposalId"]), None)
                     if p:
                         p["hitl"] = res
-                        if res["decision"] == "approve" and res.get("executed"):
-                            p["mailAttempted"] = True
                         if res["decision"] == "approve" and p["status"] == "CONFIRMED":
                             act(s, p["id"], "request")
+                    is_sim = (res.get("dispatch") or {}).get("mode") == "simulated_outbox"
+                    default_approve_msg = (
+                        "사용자 승인 후 취소 초안을 모의 보관함에 저장했어요."
+                        if is_sim
+                        else "HITL 승인 후 취소 메일 발송을 완료했어요."
+                    )
                     record(
                         s,
                         "HITL_APPROVED" if res["decision"] == "approve" else "HITL_REJECTED",
-                        res["reply"] or ("HITL 승인 후 실행을 완료했어요." if res["decision"] == "approve" else "HITL 거절로 외부 발송을 중단했어요."),
+                        res["reply"] or (default_approve_msg if res["decision"] == "approve" else "HITL 거절로 외부 발송을 중단했어요."),
                         p["old"] if p else None,
                         proposalId=res["proposalId"],
                         threadId=res["threadId"],
                         hitlMode=res["mode"],
                         executed=res["executed"],
+                        dispatchMode=(res.get("dispatch") or {}).get("mode"),
                         usage=res.get("usage"),
                     )
             case _:
