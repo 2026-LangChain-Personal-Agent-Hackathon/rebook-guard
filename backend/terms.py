@@ -56,7 +56,9 @@ def refund_conflict(text, refundable):
         ) and not re.search(r"즉시|기한 내|결제 순간", clause):
             continue
         if re.search(
-            r"환불\s*불가|취소\s*불가|non[- ]?refundable|위약금.{0,12}(징수|부과)|반환.{0,8}제외|취소.{0,25}공제|환급.{0,6}불가",
+            r"환불\s*불가|취소\s*불가|non[- ]?refundable|위약금.{0,12}(징수|부과)|반환.{0,8}제외|취소.{0,25}공제|환급.{0,6}불가|"
+            r"(?:숙박비|예약금|결제액|요금).{0,18}(?:돌려드리|돌려주|반환하|환불하)지\s*않|"
+            r"no refunds? (?:are |will be )?(?:issued|allowed|given)",
             clause,
             re.IGNORECASE,
         ):
@@ -99,15 +101,19 @@ def inspect_terms(offer):
             result["items"].append({"source": line})
         if deposit and re.search(r"보증금|예치금|가승인", line):
             continue
-        if not ("현장" in line and ("필수" in line or "의무" in line)):
+        at_property = re.search(r"현장|체크인\s*(?:시|때)|도착\s*(?:시|후)", line)
+        required = re.search(r"필수|의무|반드시|납부해야|결제해야", line)
+        if not (at_property and required):
             continue
         if re.search(r"(?:추가 비용|결제|요금)\s*없음", line) and not re.search(
             r"\d+원", line
         ):
             continue
         amounts = re.findall(r"([0-9]+)\s*원", line.replace(",", ""))
+        unit_text = re.sub(
+            r"(?:투숙객당|인당|1인당|1인)\s*(?:매일|매박|1박당|하루당|박당)", "1인 1박당", line)
         units = [
-            u for u in ("1인 1박당", "객실 1박당", "숙박 전체", "1인당") if u in line
+            u for u in ("1인 1박당", "객실 1박당", "숙박 전체", "1인당") if u in unit_text
         ]
         if (
             len(amounts) != 1

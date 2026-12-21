@@ -84,6 +84,10 @@ def verify(folder, booking_id):
     state = seed()
     state.update(engine="live", bookings=[])
     sync_mail(state)
+    if any(h.get("error") == "GoogleRateLimitError" for h in state["history"]):
+        from time import sleep
+        sleep(60)
+        sync_mail(state)
     checks = {
         "registered": any(b["id"] == booking_id for b in state["bookings"]),
         "no_proposal": not state["proposals"],

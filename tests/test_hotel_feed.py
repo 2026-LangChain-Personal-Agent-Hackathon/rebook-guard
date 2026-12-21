@@ -21,11 +21,7 @@ def test_discover_honest_meta_and_rejected_filtering():
     quotes = discovered["search"]["quotes"]
     assert len(quotes) == 4
 
-    # Real hotel gets a real Google Hotels search URL; synthetic demo hotels have no fake OTA link
-    assert discovered["meta"]["A"]["isSynthetic"] is False
-    assert discovered["meta"]["A"]["sourceUrl"].startswith(
-        "https://www.google.com/travel/hotels?q="
-    )
+    assert all(m["isSynthetic"] and m["sourceUrl"] is None for m in discovered["meta"].values())
     assert discovered["meta"]["B"]["isSynthetic"] is True
     assert discovered["meta"]["B"]["sourceUrl"] is None
 
@@ -122,6 +118,7 @@ def test_hotel_discover_recheck_audit_and_proposal_recheck(tmp_path, monkeypatch
             "search": example(seed()["bookings"][0]).model_dump(),
         },
     ).json()
+    assert "history" in s_compare, s_compare.get("detail")
     review_id = s_compare["history"][0]["id"]
 
     # Unchanged recheck logs PRICE_RECHECK and allows select_hotel
@@ -233,3 +230,90 @@ def test_flight_replay_scenarios():
     assert s["proposals"][0]["gain"] == 120000
     assert s["proposals"][0]["fee"] == 100000
 
+
+
+def test_current_booking_snapshot_can_select_eligible_alternative():
+    import pytest
+
+    from backend.alternatives import Search
+
+    s = seed()
+    old = s["bookings"][0]
+    old["id"] = "NEW-previous"
+    old["total"] = 660000
+    snapshot = discover_hotel_quotes(old, s["profile"], s["now"])
+    review_hotels(s, old["id"], Search.model_validate(snapshot["search"]), "snapshot")
+    assert "B" not in s["history"][0]["ranking"]
+    with pytest.raises(ValueError):
+        select_hotel(s, s["comparison"], "D")
+    select_hotel(s, s["comparison"], "B")
+    proposal = s["proposals"][0]
+    assert proposal["offer"]["title"] == snapshot["search"]["quotes"][1]["title"]
+    assert proposal["gain"] == 95000
+    assert proposal["manualChoice"]
+    assert s["profile"]["minimum"] == 100000
+    from backend import main
+    rendered = main.view(s)["proposals"][0]
+    assert rendered["ceiling"] == proposal["ceiling"] == old["total"] - 1
+    assert rendered["ceiling"] >= proposal["offer"]["total"] + (proposal["offer"].get("extra") or 0)
+    from backend.pipeline import act
+    act(s, proposal["id"], "approve")
+    assert proposal["status"] == "APPROVED"
+    act(s, proposal["id"], "confirm")
+    act(s, proposal["id"], "request")
+    assert proposal["status"] == "REQUESTED"
+
+
+def test_rejected_hotel_disappears_from_recommendations(tmp_path, monkeypatch):
+    from backend.alternatives import Search, rejected_for
+    from backend.pipeline import act
+
+    monkeypatch.setenv("REBOOK_WORKSPACE", str(tmp_path))
+    s = seed()
+    old = s["bookings"][0]
+    snapshot = discover_hotel_quotes(old, s["profile"], s["now"])
+    review_hotels(s, old["id"], Search.model_validate(snapshot["search"]), "snapshot")
+    select_hotel(s, s["comparison"], "B")
+    proposal = s["proposals"][0]
+    rejected_title = proposal["offer"]["title"]
+    act(s, proposal["id"], "reject")
+    updated = discover_hotel_quotes(old, s["profile"], s["now"], rejected=rejected_for(s, old))
+    assert rejected_title not in [row["quote"]["title"] for row in updated["rankedRows"]]
+    assert "B" not in updated["ranking"]
+    assert "C" in updated["ranking"]
+
+
+def test_rejection_memory_applies_to_other_hotel_and_respects_boundary(tmp_path, monkeypatch):
+    from agent.workspace import learned_rules
+    from backend.alternatives import Search, rejected_for
+    from backend.hotel_memory import hotel_memory_conflict
+    from backend.pipeline import act
+
+    monkeypatch.setenv("REBOOK_WORKSPACE", str(tmp_path))
+    s = seed()
+    old = s["bookings"][0]
+    snapshot = discover_hotel_quotes(old, s["profile"], s["now"])
+    review_hotels(s, old["id"], Search.model_validate(snapshot["search"]), "snapshot")
+    select_hotel(s, s["comparison"], "B")
+    act(s, s["proposals"][0]["id"], "reject", reason="22㎡ 미만 객실은 거절한다")
+    assert learned_rules()
+    updated = discover_hotel_quotes(old, s["profile"], s["now"], rejected=rejected_for(s, old))
+    assert "A" not in updated["ranking"]
+    assert "C" in updated["ranking"]
+    assert any(row.get("beforeMemoryRank") for row in updated["memoryExcluded"])
+    assert s["history"][0]["learnedConditions"][0]["limit"] == 22
+    assert any(row["quote"]["code"] == "A" and "22㎡" in row["memoryRuleTriggered"] for row in updated["memoryExcluded"])
+    candidate = dict(snapshot["search"]["quotes"][0], title="새 숙소", size=22)
+    assert hotel_memory_conflict(candidate) is None
+    candidate["size"] = 21
+    assert hotel_memory_conflict(candidate)["evidence"] == "객실 면적 21㎡"
+
+
+def test_vague_rejection_does_not_generalize(tmp_path, monkeypatch):
+    from agent.executor import learn_from_rejection
+    from agent.workspace import learned_rules
+    monkeypatch.setenv("REBOOK_WORKSPACE", str(tmp_path))
+    result = learn_from_rejection({}, {}, "맘에 안듬", live=False)
+    assert not result["learned"]
+    assert result["mode"] == "specific_only"
+    assert not learned_rules()

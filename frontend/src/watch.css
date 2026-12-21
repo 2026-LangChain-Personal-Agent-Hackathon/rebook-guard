@@ -1,0 +1,85 @@
+.hero.tripBanner.tripPlan{min-height:150px;align-items:center;flex-direction:row;gap:18px;margin:18px 0 16px;padding:24px 30px;border-radius:18px;background-color:#12355d;isolation:isolate;overflow-wrap:anywhere}
+.tripBanner:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#071c3b85,transparent 55%,#071c3b8a);z-index:-1}
+.tripBanner .tripIntro{min-width:0}
+.hero.tripBanner h1{margin:6px 0;font-size:30px;line-height:1.22}
+.tripBanner .heroLabel,.tripBanner .tripMeta{font-size:14px;line-height:1.4;color:#fff;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.tripButtons,.watchControls,.watchHead,.watchCaption,.watchHead h2,.watchLink,.watchCounts button span,.watchReasons,.watchReasons button,.watchRows>button,.settlement button{display:flex;align-items:center;gap:8px}
+.tripButtons{flex-direction:column;flex-shrink:0;gap:3px}
+.tripButtons button{display:flex;align-items:center;justify-content:center;min-height:40px;font-size:14px;background:white;color:#1349ae;border-radius:10px;padding:0 14px;font-weight:700}
+.tripButtons button+button{background:#10203a88;color:#fff;min-height:32px;font-size:13px}
+.watch.card{padding:18px 22px;margin:0 0 22px;border-radius:16px;overflow-wrap:anywhere}
+.watchHead,.watchCaption{justify-content:space-between}
+.watchHead{flex-wrap:wrap;gap:10px}
+.watchHead h2{font-size:17px;letter-spacing:-.04em;flex-wrap:wrap}
+.watchHead h2 svg{color:#235cdf}
+.watch p,.watchCaption,.settlement p{color:#57677c;font-size:13px;line-height:1.5}
+.watchHead p,.watchLead p,.settlement p{margin:4px 0 0}
+.watch .watchWarn,.watchConfirm{margin:10px 0;color:#904306;background:#fff6e5;padding:12px;border-radius:10px}
+.watchConfirm button{padding:8px 12px;font-weight:700;text-decoration:underline}
+.watchControls button{font-size:13px;min-height:38px;min-width:70px}
+.watchControls button+button{color:#5b6778}
+.watchBody{display:grid;grid-template-columns:1fr 1.1fr;gap:24px;align-items:center;border-top:1px solid #e5ebf2;padding-top:14px;margin-top:14px}
+.watchLead strong{font-size:20px;line-height:1.35;letter-spacing:-.04em}
+.watch .watchLink{color:#144ec3;min-height:40px;font-size:15px;text-align:left;letter-spacing:-.02em}
+.watchCaption b{color:#243853}
+.watchCounts{display:grid;gap:8px;grid-template-columns:repeat(3,1fr);margin-top:7px}
+.watchCounts button{padding:10px 12px;border-radius:10px;text-align:left;background:#f3f6fa;color:#475970;border:1px solid transparent;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px}
+.watchCounts button:not(:disabled):hover,.watchCounts button[aria-expanded=true]{border-color:currentColor}
+.watchCounts button b{font-size:17px;font-variant-numeric:tabular-nums}
+.watchCounts button span{font-size:13px;gap:5px}
+.watchCounts .watchPROPOSE_SWITCH{color:#007153;background:#e5f7f1}
+.watchCounts .watchHOLD{color:#915016;background:#fff4e4}
+.watchCounts button:disabled{opacity:.7;cursor:default}
+.watchReasons{flex-wrap:wrap;margin-top:12px}
+.watchReasons button{padding:7px 10px;background:#f1f5fc;border-radius:9px;color:#285394;font-size:13px}
+.watchRows{margin-top:14px;padding-top:12px;border-top:1px solid #dce4ee}
+.watchRows>button,.settlement button{width:100%;font-size:14px;text-align:left;justify-content:space-between;padding:12px 0;border-top:1px solid #edf1f6;gap:15px}
+.watchRows>button span{flex:1;min-width:0;font-weight:400}
+.watchRows>button b{display:block;margin-bottom:3px}
+.watchRows time{color:#57677c;font-size:13px}
+.watchRows p{margin:6px 0 10px}
+.settlement.card{padding:18px;margin:16px 0;background:#f3fbf8}
+.settlement strong{display:block;color:#007153;font-size:21px;margin:8px 0}
+.settlement summary{margin-top:10px;cursor:pointer;font-size:14px}
+.watchRows button:focus-visible,.watch button:focus-visible,.tripBanner button:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #598aea;outline-offset:3px}
+.card.empty .textbtn{margin:10px auto 0}
+.hotelOpportunity strong.neutralAmount{color:#536177;font-size:13px}
+.hotelOpportunity .candidateAction{min-height:36px}
+.modal .modalHead button{min-width:40px;min-height:40px;display:grid;place-items:center}
+.modal .modalHead{z-index:6}
+@media(max-width:900px){
+.watchBody{grid-template-columns:1fr 1.3fr;gap:14px}
+.watchCounts button{flex-direction:column;justify-content:center;padding:9px 4px}
+}
+@media(max-width:680px){
+.hero.tripBanner.tripPlan{min-height:0;display:block;padding:16px 17px;margin:12px 0;border-radius:15px}
+.hero.tripBanner h1{font-size:23px;margin:5px 0}
+.tripBanner .heroLabel,.tripBanner .tripMeta{font-size:12px}
+.tripButtons{flex-direction:row;flex-wrap:wrap;gap:6px;margin-top:12px}
+.tripButtons button,.tripButtons button+button{font-size:13px;padding:0 10px;min-height:36px}
+.watch.card{padding:15px;margin-bottom:18px}
+.watchHead h2{font-size:16px}
+.watchHead p,.watch p,.watchCaption{font-size:12px}
+.watchBody{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding-top:12px;margin-top:10px}
+.watchLead strong{font-size:17px}
+.watch .watchLink{font-size:14px;min-height:34px}
+.watchCounts button span{font-size:12px}
+.watchCounts button{padding:6px 1px}
+.watchCounts button b{font-size:16px}
+.watchCounts{gap:5px}
+.watchRows>button{gap:8px}
+.watchRows time{width:45px}
+.watchRows>button span{font-size:13px}
+.watchControls{width:100%;justify-content:space-between}
+.watchControls .secondary{flex:1}
+.hotelOpportunity .pair{flex-wrap:wrap;gap:5px}
+.hotelOpportunity .hotelCandidate,.hotelOpportunity .snapshotCandidate{grid-template-columns:minmax(0,1fr) auto}
+.hotelOpportunity .candidateIcon{display:none}
+.hotelOpportunity .hotelCandidate strong,.hotelOpportunity .snapshotCandidate strong{max-width:100px;text-align:right}
+}
+@media(prefers-reduced-motion:no-preference){.spinning{animation:watchSpin 1s linear infinite}}
+@keyframes watchSpin{to{transform:rotate(360deg)}}
+.card.empty.idleProposals{padding:16px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px}
+.card.empty.idleProposals svg{margin:0;width:19px;height:19px}
+.card.empty.idleProposals .textbtn{margin:0;min-height:30px}
+@media(max-width:480px){.card.empty.idleProposals{padding:10px 12px;font-size:13px}}

@@ -20,12 +20,21 @@ def run_once(*, notify=False):
     state["clock"] = "real"
     before_ids = {p["id"] for p in state.get("proposals", [])}
     check_deadlines(state, datetime.now(ZoneInfo("Asia/Seoul")))
-    sync_mail(state)
+    scope = state.get("watchIds")
+    if scope is None and "monitor" in state:
+        monitor = state.get("monitor") or {}
+        scope = monitor.get("bookingIds", []) if monitor.get("active") and monitor.get("mode") == "live" else []
+    if scope is None:
+        sync_mail(state)
+    elif scope:
+        sync_mail(state, booking_ids=set(scope), include_confirmations=False)
     save(state, state["version"])
 
     if not notify:
         return
     for p in state.get("proposals", []):
+        if scope is not None and p["old"]["id"] not in scope:
+            continue
         if p["id"] not in before_ids and p.get("status") == "PROPOSED":
             import os
 
@@ -33,7 +42,7 @@ def run_once(*, notify=False):
                 summary=f"{p['old'].get('title', '예약')} 갈아타기 기회 (+{p.get('gain', 0):,}원)",
                 reasoning=p.get("reason", ""),
                 net_gain_krw=int(p.get("gain", 0)),
-                booking_url=os.getenv("REBOOK_APP_URL", "http://127.0.0.1:8501"),
+                booking_url=os.getenv("REBOOK_APP_URL", "http://127.0.0.1:8765"),
             )
 
 

@@ -17,7 +17,7 @@ def gmail_alert(monkeypatch):
         "raw_email_subject": "숙소 가격 하락",
         "raw_email_body": offer["source"],
     }
-    monkeypatch.setattr(mail, "fetch_gmail_booking_confirmations", lambda: [])
+    monkeypatch.setattr(mail, "fetch_gmail_booking_confirmations", list)
     monkeypatch.setattr(mail, "fetch_gmail_price_alerts", lambda: [raw_alert])
     monkeypatch.setattr(mail, "extract", lambda _: dict(offer))
     monkeypatch.setattr(

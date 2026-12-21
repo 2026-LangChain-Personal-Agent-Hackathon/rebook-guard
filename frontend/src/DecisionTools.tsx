@@ -97,7 +97,7 @@ export function CheckReceipt({
   const expected = (p.offer.total ?? 0) + (p.offer.extra ?? 0);
   return (
     <details className="guardbox receipt">
-      <summary>신규 확정서 직접 대조</summary>
+      <summary>실제 신규 예약을 완료했다면 확정서 등록</summary>
       <p>판매처 확정서에 적힌 번호와 추가 비용을 포함한 금액을 기록합니다.</p>
       <form
         onSubmit={(e) => {
@@ -149,7 +149,7 @@ export function CheckReceipt({
             중단됩니다.
           </p>
         )}
-        <button className="secondary">확정서 대조 결과 기록</button>
+        <button className="primary">신규 예약 확정 · 다음 단계</button>
       </form>
     </details>
   );

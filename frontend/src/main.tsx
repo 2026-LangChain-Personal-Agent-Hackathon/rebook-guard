@@ -1,3 +1,5 @@
+import { WatchOverview } from "./WatchOverview";
+import ReviewLab from "./ReviewLab";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -27,7 +29,6 @@ import {
   BellOff,
   Pause,
   CheckCircle2,
-  CircleAlert,
   Copy,
   RotateCcw,
 } from "lucide-react";
@@ -54,6 +55,7 @@ import "./style.css";
 import { HotelCompare, ComparisonResult } from "./HotelCompare";
 import {
   AgentMemoryAndCostCard,
+  announceLearnedRule,
   HitlCancelPanel,
   LogTelemetry,
 } from "./AgentInsights";
@@ -64,7 +66,7 @@ import {
   Inquiry,
   ProfileEffect,
 } from "./DecisionTools";
-import { assessProposal } from "./proposalAssessment";
+import { ProposalHighlights } from "./ProposalHighlights";
 
 const client = new QueryClient();
 const tabs = ["대시보드", "내 예약", "변경 제안", "판단 기록"];
@@ -93,6 +95,7 @@ type Panel = {
     | "detail"
     | "booking";
   id?: string;
+  candidateCode?: string;
   version?: number;
 };
 
@@ -156,6 +159,14 @@ function Dashboard() {
     );
     return () => clearTimeout(timer);
   }, [queue, mutation.isPending, s?.version, panel]);
+  const panelStage = panel?.type === "setup" ? s?.setup?.step :
+    panel?.type === "detail" ? s?.proposals.find((p) => p.id === panel.id)?.status : undefined;
+  useEffect(() => {
+    if (panel) document.querySelector(".modal")?.scrollTo({ top: 0, behavior: "instant" });
+  }, [panel?.type, panel?.id, panelStage]);
+  useEffect(()=>{
+    if(panel && issue) document.querySelector(".modal")?.scrollTo({top:0,behavior:"instant"});
+  },[issue]);
   if (!s)
     return (
       <div className="center">
@@ -166,11 +177,14 @@ function Dashboard() {
         )}
       </div>
     );
-  const open = (type: Panel["type"], id?: string) => {
+  const onRecheck = (version: number) =>
+    set((current) => current && current === panel && current.version !== undefined && version === current.version + 1
+      ? { ...current, version } : current);
+  const open = (type: Panel["type"], id?: string, candidateCode?: string) => {
     setQueue([]);
     tell("");
     showIssue("");
-    set({ type, id, version: s.version });
+    set({ type, id, candidateCode, version: s.version });
   };
   const send: Send = (cmd, close = true) => {
     if (mutation.isPending) return;
@@ -185,6 +199,10 @@ function Dashboard() {
         onSuccess: (data) => {
           const last = data.history[0];
           const msg =
+            cmd.action === "monitor_check"
+            ? data.monitor?.status === "retry" ? "확인이 지연됐어요. 연결 상태를 확인하세요."
+              : data.monitor?.lastDecisions ? "가격 판단 "+data.monitor.lastDecisions+"건을 기록했어요." : "확인을 마쳤어요. 새 가격 알림이 없어요."
+            : cmd.action === "monitor_stop" ? "자동 감시를 중지했어요." :
             cmd.action === "manual_gmail" &&
             cmd.key &&
             !data.manualGmail?.completed.includes(cmd.key)
@@ -211,34 +229,35 @@ function Dashboard() {
                                 ? last?.reason
                                 : "이벤트가 반영됐어요.";
           tell(msg || "완료했어요.");
-          if (close) set(null);
+          if (cmd.action === "select_hotel" && data.proposals[0]?.status === "PROPOSED") {
+            set({ type: "detail", id: data.proposals[0].id, version: data.version });
+            nav(2);
+          } else if (close) set(null);
           else set((p) => (p ? { ...p, version: data.version } : null));
           if (cmd.action === "reject" && last?.learnedRule) {
-            nav(3);
-            window.setTimeout(() => {
-              window.dispatchEvent(
-                new CustomEvent("rebook:memory-learned", {
-                  detail: last.learnedRule,
-                }),
-              );
-            }, 80);
+            announceLearnedRule(last.learnedRule);
+            tell("거절 사유를 저장했어요. 다음 추천에 반영할게요.");
           }
         },
       },
     );
   };
-  const selectedIds = s.setup && s.setup.step >= 3 ? s.setup.selected : [];
+  const selectedIds = s.monitor?.active ? s.monitor.bookingIds : s.setup && s.setup.step >= 3 ? s.setup.selected : [];
   const inTrip = (id: string) =>
     !selectedIds.length || selectedIds.includes(id);
   const tripBookings = s.bookings.filter((b) => inTrip(b.id));
-  const current = s.proposals.filter((p) => active(p) && inTrip(p.old.id)),
+  const urgency = ["ON_HOLD","REQUESTED","CANCELLED","CONFIRMED","APPROVED","PROPOSED"];
+  const current = s.proposals.filter((p) => active(p) && inTrip(p.old.id)).sort((a,b)=>
+    urgency.indexOf(a.status)-urgency.indexOf(b.status) ||
+    (a.old.until??"").localeCompare(b.old.until??"") || b.gain-a.gain),
     completedProposals = s.proposals.filter((p) => p.status === "COMPLETED"),
-    saved = completedProposals.reduce((sum, p) => sum + p.gain, 0);
+    saved = completedProposals.filter(p => p.refundMethod === "user_confirmed").reduce((sum, p) => sum + p.gain, 0);
+  const simulated = completedProposals.filter(p => p.refundMethod !== "user_confirmed").reduce((n,p) => n+p.gain,0);
   const trip = tripBookings.find((b) => b.kind === "hotel") ?? tripBookings[0];
-  const nights = trip
-    ? (Date.parse(trip.end) - Date.parse(trip.start)) / 86400000
-    : 0;
-  const inquiry = s.history.find((h) => h.id === s.openInquiry);
+  const sampleTrip = !!trip && ["AGD-2026-88412","TRP-2026-55190"].includes(trip.id);
+  const tripName = s.profile.destination || (sampleTrip ? "도쿄, 일본" : trip?.title || "여행을 등록하세요");
+  const hasSettlement = completedProposals.some(p=>p.refundMethod==="user_confirmed");
+  const inquiry = s.history.find((h) => h.id === s.openInquiry && (!h.bookingId || inTrip(h.bookingId)));
   const canCorrect = current.some(
     (p) =>
       p.status === "APPROVED" &&
@@ -269,7 +288,7 @@ function Dashboard() {
               {p.old.platform} <ArrowRight size={12} /> {p.offer.platform}
             </small>
           </div>
-          <h3>{p.old.title}</h3>
+          <h3>{p.old.title}{p.alternative && p.old.title!==p.offer.title && <> → {p.offer.title}</>}</h3>
           <p>
             {period(p.old)} · {p.old.guests}명 · {p.old.room}
           </p>
@@ -292,12 +311,12 @@ function Dashboard() {
           </strong>
         </div>
         <div className="saving">
-          <small>예상 절약액</small>
-          <strong>{won(p.gain)}</strong>
+          <small>{p.status==="COMPLETED" ? (p.refundMethod==="user_confirmed"?"확인한 순절약액":"모의 정산") : "예상 절약액"}</small>
+          <strong>{p.status==="ON_HOLD"?"검증 대기":won(p.gain)}</strong>
         </div>
       </div>
       <ProposalHighlights proposal={p} compact />
-      {active(p) &&
+      {active(p) && p.status !== "CANCELLED" &&
         p.old.until &&
         Date.parse(p.old.until) > Date.parse(s.now) &&
         Date.parse(p.old.until) - Date.parse(s.now) <= 10800000 && (
@@ -308,7 +327,7 @@ function Dashboard() {
       <div className="offerBottom">
         <span>
           <Clock3 size={15} />
-          {p.old.until && Date.parse(p.old.until) > Date.parse(s.now)
+          {p.status==="CANCELLED" || p.status==="COMPLETED" ? "기존 예약 취소 확인 완료" : p.old.until && Date.parse(p.old.until) > Date.parse(s.now)
             ? "무료 취소 " +
               date(p.old.until) +
               " " +
@@ -317,32 +336,20 @@ function Dashboard() {
             : "취소 정책 확인 필요"}
         </span>
         <button className="primary" onClick={() => open("detail", p.id)}>
-          {p.status === "PROPOSED" ? "조건 비교하기" : "진행 상황 보기"}{" "}
+          {p.status === "PROPOSED" ? "조건 비교하기" : active(p) ? "진행 상황 보기" : "처리 내역 보기"}{" "}
           <ArrowRight size={16} />
         </button>
       </div>
     </article>
   );
-  const SEED_IDS = new Set(["AGD-2026-88412", "TRP-2026-55190"]);
-  const selectedSet = new Set(selectedIds);
-  const dedupeBookings = (list: Booking[]) => {
-    const byKey = new Map<string, Booking>();
-    for (const b of list) {
-      const k = `${b.kind}|${b.title.trim()}|${b.start}|${b.end}|${b.guests}`;
-      const prev = byKey.get(k);
-      if (!prev) {
-        byKey.set(k, b);
-      } else {
-        const prevScore =
-          (selectedSet.has(prev.id) ? 2 : 0) + (SEED_IDS.has(prev.id) ? 0 : 1);
-        const curScore =
-          (selectedSet.has(b.id) ? 2 : 0) + (SEED_IDS.has(b.id) ? 0 : 1);
-        if (curScore > prevScore) byKey.set(k, b);
-      }
+  const visibleBookings = tab === 1 ? s.bookings : tripBookings;
+  const refreshPanel = async () => {
+    const latest = await refetch();
+    if (latest.data && !latest.error) {
+      set(previous=>previous && {...previous,version:latest.data.version});
+      showIssue("");
     }
-    return [...byKey.values()];
   };
-  const visibleBookings = dedupeBookings(tab === 1 ? s.bookings : tripBookings);
   const monitorBar = s.monitor && (
     <section
       className="card monitorCard"
@@ -383,7 +390,7 @@ function Dashboard() {
             </button>
             <button
               className="textbtn"
-              onClick={() => send({ action: "monitor_stop" }, false)}
+              onClick={() => { if(window.confirm("가격 감시와 자동 알림을 중지할까요? 예약과 기존 기록은 유지돼요.")) send({ action: "monitor_stop" }, false) }}
               disabled={mutation.isPending}
             >
               감시 중지
@@ -399,6 +406,7 @@ function Dashboard() {
   );
   const bookings = (
     <div className="bookings">
+      {!visibleBookings.length && <div className="card empty"><p>등록된 예약이 없어요.</p><button className="secondary" onClick={()=>open("setup")}>첫 예약 등록하기</button></div>}
       {visibleBookings.map((b) => (
         <button
           className="card booking"
@@ -412,8 +420,9 @@ function Dashboard() {
               {b.platform}
             </small>
             <h3>{b.title}</h3>
+            <small>예약번호 {b.id}</small>
             <p>
-              {period(b)} · {b.guests}명
+              {period(b)} · {b.guests}명 · {won(b.total)}
             </p>
             {b.kind === "flight" && (b.depart_time || b.return_time) && (
               <small style={{ display: "block", marginTop: "3px", color: "var(--muted)" }}>
@@ -437,6 +446,7 @@ function Dashboard() {
     "MAIL_ATTEMPT",
     "MAIL_SENT",
     "MAIL_UNKNOWN",
+    "ALERT_SENT",
     "PRICE_RECHECK",
     "HITL_INTERRUPT",
   ]);
@@ -522,59 +532,33 @@ function Dashboard() {
         </div>
       </header>
       <main className="wrap">
+        {error && <div role="alert" className="watchConfirm">서버 연결이 끊겼어요. 마지막으로 확인한 정보를 표시합니다. <button onClick={()=>refetch()}>다시 연결</button></div>}
+        {issue && !panel && (!s.manualGmail || tab!==0) && <div className="watchConfirm" role="alert">{issue}<button onClick={()=>showIssue("")}>닫기</button></div>}
         {tab === 0 && (
-          <section className="tripPlan card">
-            <div>
-              <span className="tripEyebrow">
-                <CalendarDays size={15} /> 내 여행 계획
-              </span>
-              <h2>{s.profile.destination || "어떤 여행을 계획하고 있나요?"}</h2>
-              <p>
+          <section className={"tripPlan hero tripBanner "+(!/도쿄|신주쿠|Tokyo/i.test(tripName)?"hero-neutral":"")}>
+            <div className="tripIntro">
+              <div className="heroLabel">
+                {s.judge?"심사 재현 · 합성 예약":s.manualGmail?"Gmail 테스트":sampleTrip?"예시 여행":s.engine==="live"?"Gemini 분석":"로컬 분석"}
+                <span className="sep"/>{tripBookings.length}건 등록
+              </div>
+              <h1>{tripName}</h1>
+              <div className="tripMeta"><CalendarDays size={15}/>
                 {s.profile.trip_start && s.profile.trip_end
-                  ? period({
-                      ...trip,
-                      start: s.profile.trip_start,
-                      end: s.profile.trip_end,
-                    } as Booking)
-                  : trip
-                    ? period(trip)
-                    : "여행 일정 설정"}{" "}
-                · {s.profile.travelers ?? trip?.guests ?? "미설정"}명
-                {s.profile.hotel_area ? " · " + s.profile.hotel_area : ""}
-              </p>
-              <div className="tripChips">
-                <span>{won(s.profile.minimum)} 이상 절약</span>
-                {s.profile.payment_limit && (
-                  <span>결제 한도 {won(s.profile.payment_limit)}</span>
-                )}
-                {s.profile.breakfast && <span>조식 필수</span>}
-                {s.profile.refundable && <span>무료 취소</span>}
-                <span>
-                  {s.profile.hotel_priority === "quality"
-                    ? "높은 평점 우선"
-                    : s.profile.hotel_priority === "walk"
-                      ? "역 접근성 우선"
-                      : "절약액 우선"}
-                </span>
+                  ? s.profile.trip_start+" – "+s.profile.trip_end
+                  : trip ? trip.start+" – "+trip.end : "여행 일정 설정"}
+                {(s.profile.travelers || trip?.guests) && <><UsersRound size={15}/>{s.profile.travelers??trip?.guests}명</>}
               </div>
             </div>
-            <div className="tripActions">
-              <button
-                className="primary"
-                onClick={() => open(s.monitor?.active ? "prefs" : "setup")}
-              >
-                <SlidersHorizontal size={16} />{" "}
-                {s.monitor?.active ? "여행 계획 수정" : "여행 시작 설정"}
+            <div className="tripButtons">
+              <button onClick={()=>open(s.monitor?.active?"prefs":"setup")}>
+                {s.monitor?.active?"여행 계획 수정":s.setup?.step===2?"예약 등록 이어서 하기":s.setup?.step===3?"감시 설정 계속하기":"여행 시작 설정"}
+                <ChevronRight size={16}/>
               </button>
-              {!s.monitor?.active && (
-                <button className="textbtn" onClick={() => open("prefs")}>
-                  여행 선호만 수정
-                </button>
-              )}
+              {!s.monitor?.active&&<button onClick={()=>open("prefs")}>여행 선호만 수정</button>}
             </div>
           </section>
         )}
-        {s.manualGmail && (
+        {s.manualGmail && tab===0 && (
           <section className="card manualGmail">
             <div className="sectionTitle">
               <h2>실제 Gmail · 단계별 테스트</h2>
@@ -631,10 +615,11 @@ function Dashboard() {
                   Gmail 수신 및 Gemini 분석 중입니다. 잠시 기다려 주세요.
                 </p>
               )}
-            {issue && (
-              <p role="alert" className="error">
+            {issue && !panel && (
+              <div role="alert" className="error flow-feedback">
                 {issue}
-              </p>
+                <button className="secondary" onClick={refreshPanel}>최신 상태 확인</button>
+              </div>
             )}
             <div
               style={{
@@ -666,63 +651,10 @@ function Dashboard() {
         )}
         {tab === 0 ? (
           <>
-            <section
-              className={
-                "hero " +
-                (s.profile.destination &&
-                !/도쿄|신주쿠|Tokyo/i.test(s.profile.destination)
-                  ? "hero-neutral"
-                  : "")
-              }
-            >
-              <div className="intro">
-                <div className="heroLabel">
-                  <span className="dot" />{" "}
-                  {s.judge
-                    ? "심사 재현 · 합성 예약"
-                    : s.engine === "live"
-                      ? "Deep Agents"
-                      : "로컬 데모"}
-                  <span className="sep" />{" "}
-                  {s.now.slice(5, 10).replace("-", ".")} {s.now.slice(11, 16)}{" "}
-                  기준
-                </div>
-                <h1>
-                  {s.profile.destination ||
-                    (trip
-                      ? /도쿄|신주쿠/.test(trip.title)
-                        ? "도쿄, 일본"
-                        : trip.title
-                      : "여행 예약 대기 중")}
-                </h1>
-                {trip && (
-                  <div className="dates">
-                    <CalendarDays />
-                    {trip.start} – {trip.end}
-                    <span />
-                    {nights}박 {nights + 1}일 <UsersRound />
-                    {trip.guests}명
-                  </div>
-                )}
-              </div>
-              <div className="summary">
-                <div>
-                  <small>관리 중인 예약</small>
-                  <strong>{tripBookings.length}건</strong>
-                </div>
-                <div>
-                  <small>예상 절약액</small>
-                  <strong>
-                    {won(
-                      current.reduce(
-                        (x, p) => x + (p.status === "ON_HOLD" ? 0 : p.gain),
-                        0,
-                      ),
-                    )}
-                  </strong>
-                </div>
-              </div>
-            </section>
+            <WatchOverview key={s.monitor?.sessionId??"preview"} state={s} current={current}
+              busy={mutation.isPending} checking={mutation.isPending&&mutation.variables?.action==="monitor_check"}
+              check={()=>send({action:"monitor_check"},false)} stop={()=>send({action:"monitor_stop"},false)}
+              setup={()=>open("setup")} openLog={id=>open("log",id)} openPlan={id=>open("detail",id)}/>
             <div className="columns">
               <section>
                 {inbox.length > 0 && (
@@ -781,138 +713,9 @@ function Dashboard() {
                     </div>
                   </article>
                 )}
-                <article
-                  className="card"
-                  style={{
-                    padding: "20px 22px",
-                    marginBottom: "20px",
-                    background:
-                      "linear-gradient(135deg, #f0fdf4 0%, #f8fafc 100%)",
-                    border: "1px solid #bbf7d0",
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: "12px",
-                      flexWrap: "wrap",
-                    }}
-                  >
-                    <div style={{ display: "grid", gap: "6px" }}>
-                      <div>
-                        <span className="tag green">
-                          누적 절약 현황 · {completedProposals.length}건 완료
-                        </span>
-                      </div>
-                      <div
-                        style={{
-                          fontSize: "24px",
-                          fontWeight: 800,
-                          color: "#15803d",
-                          letterSpacing: "-0.02em",
-                          lineHeight: 1.25,
-                        }}
-                      >
-                        총 {won(saved)} 절약
-                      </div>
-                    </div>
-                    {completedProposals.length > 0 && (
-                      <button
-                        type="button"
-                        className="textbtn"
-                        onClick={() => nav(2)}
-                      >
-                        제안 내역 보기 <ChevronRight size={15} />
-                      </button>
-                    )}
-                  </div>
-                  {completedProposals.length === 0 ? (
-                    <p
-                      style={{
-                        margin: "10px 0 0",
-                        fontSize: "13px",
-                        lineHeight: 1.5,
-                        color: "var(--muted)",
-                      }}
-                    >
-                      예약 변경을 완료하면 지금까지 아낀 금액과 상세 절약 내역이
-                      여기에 자동으로 기록돼요.
-                    </p>
-                  ) : (
-                    <div
-                      style={{
-                        marginTop: "14px",
-                        paddingTop: "12px",
-                        borderTop: "1px solid #dcfce7",
-                        display: "grid",
-                        gap: "8px",
-                      }}
-                    >
-                      <div
-                        style={{
-                          fontSize: "12px",
-                          fontWeight: 700,
-                          color: "#166534",
-                        }}
-                      >
-                        절약 내역 ({completedProposals.length}건)
-                      </div>
-                      {completedProposals.map((p) => (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => open("detail", p.id)}
-                          style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            gap: "12px",
-                            width: "100%",
-                            textAlign: "left",
-                            padding: "10px 12px",
-                            borderRadius: "10px",
-                            border: "1px solid #dcfce7",
-                            background: "#ffffff",
-                            cursor: "pointer",
-                          }}
-                        >
-                          <div style={{ minWidth: 0 }}>
-                            <b
-                              style={{
-                                display: "block",
-                                fontSize: "14px",
-                                color: "#0f172a",
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                whiteSpace: "nowrap",
-                              }}
-                            >
-                              {p.old.title}
-                            </b>
-                            <small style={{ color: "var(--muted)" }}>
-                              {period(p.old)} · {won(p.old.total)} →{" "}
-                              {won(p.offer.total)}
-                            </small>
-                          </div>
-                          <strong
-                            style={{
-                              color: "#15803d",
-                              fontSize: "14px",
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            +{won(p.gain)}
-                          </strong>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </article>
                 <div className="sectionTitle">
                   <h2>
-                    예약 변경 기회 <em>{current.length}</em>
+                    {current.some(p=>p.status!=="PROPOSED")?"진행 중인 변경":"예약 변경 기회"} <em>{current.length}</em>
                   </h2>
                   {seeAll(2)}
                 </div>
@@ -932,74 +735,32 @@ function Dashboard() {
                 {current.length ? (
                   current.map(offerCard)
                 ) : inquiry ? null : (
-                  <div className="card empty">
+                  <div className="card empty idleProposals">
                     <ShieldCheck />
-                    지금 확인할 변경 제안이 없어요.
-                    <div
-                      style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        gap: "8px",
-                        justifyContent: "center",
-                        marginTop: "6px",
-                      }}
-                    >
-                      <button
-                        type="button"
-                        className="secondary"
-                        disabled={mutation.isPending}
-                        onClick={() =>
-                          send({ action: "replay", key: "deal" }, false)
-                        }
-                      >
-                        호텔 특가 받기
-                      </button>
-                      <button
-                        type="button"
-                        className="secondary"
-                        disabled={mutation.isPending}
-                        onClick={() =>
-                          send({ action: "replay", key: "flight_deal" }, false)
-                        }
-                      >
-                        항공권 특가 받기
-                      </button>
-                      <button
-                        type="button"
-                        className="secondary"
-                        onClick={() =>
-                          setInbox([
-                            "flight_deal",
-                            "flight_layover",
-                            "deal",
-                            "breakfast",
-                            "increase",
-                            "better",
-                          ])
-                        }
-                      >
-                        이벤트 목록 생성
-                      </button>
-                    </div>
-                    <button className="textbtn" onClick={() => open("demo")}>
-                      새 이벤트 재생
-                    </button>
+                    <span>지금 확인할 변경 제안이 없어요.</span>
+                    {!s.monitor?.active && <button className="textbtn" onClick={()=>open("demo")}>새 이벤트 재생</button>}
                   </div>
                 )}
+                <HotelOpportunities state={s} open={open} />
                 <div className="sectionTitle next">
                   <h2>내 예약</h2>
                   {seeAll(1)}
                 </div>
-                {monitorBar}
                 {bookings}
-                <HotelOpportunities state={s} open={open} />
               </section>
               <section>
                 <div className="sectionTitle">
                   <h2>최근 판단 기록</h2>
                   {seeAll(3)}
                 </div>
-                {history(keyHistory.slice(0, 5))}
+                {history(keyHistory.filter(h=>!h.bookingId||inTrip(h.bookingId)).slice(0,5))}
+                {!!completedProposals.length && <section className="card settlement">
+                  <h3>누적 정산 · {completedProposals.length}건</h3>
+                  {hasSettlement && <strong>{saved<0?"추가 지출":"입금 확인 후 절약"} {won(Math.abs(saved))}</strong>}
+                  {completedProposals.some(p=>p.refundMethod!=="user_confirmed")&&<p>모의 정산 {won(simulated)}</p>}
+                  <details><summary>정산 내역 보기</summary>{completedProposals.map(p=>
+                    <button key={p.id} onClick={()=>open("detail",p.id)}>{p.old.title} · {p.refundMethod==="user_confirmed"?"확인":"모의"} {won(p.gain)}<ChevronRight size={14}/></button>)}</details>
+                </section>}
                 <button className="prefs" onClick={() => open("prefs")}>
                   <SlidersHorizontal size={19} />
                   <div>
@@ -1016,6 +777,7 @@ function Dashboard() {
                 </button>
               </section>
             </div>
+            {s.judge && <a className="reviewEntry" href="/review">심사 재현실 · 평가 40건과 사용자 실험 <ArrowRight size={16}/></a>}
             <button className="caseLink" onClick={() => open("cases")}>
               <Activity size={18} />
               <span>실행 기록 7건 살펴보기</span>
@@ -1033,7 +795,7 @@ function Dashboard() {
                   예약 등록
                 </button>
               )}
-              {tab === 2 && <span>모의 절약 확정 {won(saved)}</span>}
+              {tab === 2 && <span>확인한 순절약액 {won(saved)} · 모의 {won(simulated)}</span>}
             </div>
             {tab === 1 ? (
               <>
@@ -1102,9 +864,7 @@ function Dashboard() {
           </section>
         )}
         <footer>
-          {s.judge
-            ? "심사용 임시 장부 · 서버 종료 시 초기화"
-            : "RebookGuard · 모의 예약 환경 · 실제 메일 발송은 별도 확인"}
+          {s.judge ? "심사용 임시 장부 · 서버 종료 시 초기화" : "판매처의 예약 변경과 취소는 사용자가 직접 진행합니다."}
         </footer>
       </main>
       <Dialog.Root
@@ -1144,6 +904,9 @@ function Dashboard() {
                 <X />
               </Dialog.Close>
             </div>
+            {issue && <div role="alert" className="error flow-feedback">{issue}
+              <button type="button" className="secondary" onClick={refreshPanel}>최신 상태 확인</button>
+            </div>}
             <fieldset disabled={mutation.isPending}>
               {panel?.type === "setup" && (
                 <Onboarding
@@ -1155,15 +918,17 @@ function Dashboard() {
               )}
               {panel?.type === "cases" && <DecisionCases />}
               {panel?.type === "compare" && (
-                <HotelCompare state={s} send={send} bookingId={panel.id} />
+                <HotelCompare onRecheck={onRecheck} onPreferences={() => open("prefs")} state={s} send={send} bookingId={panel.id} candidateCode={panel.candidateCode} />
               )}
               {panel?.type === "detail" && selected && (
                 <>
                   <Detail
                     key={selected.id}
+                    onRecheck={onRecheck}
                     p={selected}
                     send={send}
                     testSession={!!s.manualGmail || !!s.judge}
+                    judgeMode={!!s.judge}
                   />
                   {s.history.find((h) => h.id === selected.id) && (
                     <button
@@ -1247,11 +1012,7 @@ function Dashboard() {
                 처리 중…
               </p>
             )}
-            {issue && (
-              <p role="alert" className="error">
-                {issue}
-              </p>
-            )}
+
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
@@ -1262,78 +1023,6 @@ function Dashboard() {
         </div>
       )}
     </>
-  );
-}
-
-function ProposalHighlights({
-  proposal,
-  compact = false,
-}: {
-  proposal: Proposal;
-  compact?: boolean;
-}) {
-  const { benefits, tradeoffs } = assessProposal(proposal);
-
-  if (compact) {
-    const advantage =
-      benefits.find((item) => item.title.startsWith("무료 취소 기한")) ??
-      benefits[1] ??
-      benefits[0];
-    return (
-      <div className="assessment-preview" aria-label="변경 장단점 요약">
-        {advantage && (
-          <div className="assessment-preview-item advantage">
-            <CheckCircle2 size={16} />
-            <b>장점</b>
-            <span>{advantage.title}</span>
-          </div>
-        )}
-        {tradeoffs[0] && (
-          <div className="assessment-preview-item caution">
-            <CircleAlert size={16} />
-            <b>주의</b>
-            <span>{tradeoffs[0].title}</span>
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <section className="assessment" aria-label="변경 시 장단점">
-      <h3>변경 시 장단점</h3>
-      <div className="assessment-grid">
-        {[
-          {
-            title: "장점",
-            items: benefits,
-            tone: "advantage",
-            Icon: CheckCircle2,
-          },
-          {
-            title: "단점 및 주의사항",
-            items: tradeoffs,
-            tone: "caution",
-            Icon: CircleAlert,
-          },
-        ].map(({ title, items, tone, Icon }) => (
-          <div key={title} className={"assessment-box " + tone}>
-            <h4>
-              <Icon size={18} />
-              {title}
-            </h4>
-            <ul>
-              {items.map((item) => (
-                <li key={item.title}>
-                  <strong>{item.title}</strong>
-                  <p>{item.detail}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-    </section>
   );
 }
 
@@ -1384,18 +1073,25 @@ function platformManageUrl(platform: string): { label: string; url: string } {
 }
 
 function Detail({
+  onRecheck,
   p,
   send,
   testSession,
+  judgeMode,
 }: {
   p: Proposal;
   send: Send;
+  onRecheck: (version: number) => void;
   testSession: boolean;
+  judgeMode: boolean;
 }) {
   const a = p.old,
     b = p.offer;
   const [copied, setCopied] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
+  const [refundText, setRefundText] = useState("");
+  const actualRefund = !!p.receipt && p.cancellationProof?.method !== "simulated_notice";
+  const validRefund = /^\d+$/.test(refundText) && Number(refundText) <= (a.total ?? 0);
   const [showRejectBox, setShowRejectBox] = useState(false);
   const [rechecking, setRechecking] = useState(false);
   const [recheckInfo, setRecheckInfo] = useState<{
@@ -1416,15 +1112,19 @@ function Detail({
           proposal_id: p.id,
         }),
       });
-      if (!res.ok) return;
+      if (!res.ok) throw Error();
       const data = (await res.json()) as {
+        version: number;
         message: string;
         sourceUrl: string | null;
         checkedAt: string;
         changed: boolean;
       };
+      onRecheck(data.version);
       setRecheckInfo(data);
       void queryClient.invalidateQueries({ queryKey: ["state"] });
+    } catch {
+      setRecheckInfo({message: "검토 실패 · 새로고침해 주세요.", sourceUrl: null, checkedAt: "실패", changed: true});
     } finally {
       setRechecking(false);
     }
@@ -1479,29 +1179,30 @@ function Detail({
   ].indexOf(p.status);
   const actions = [
     ["approve", "변경 계획 승인"],
-    ["confirm", "신규 예약 확정 재생"],
-    ["request", "기존 예약 취소 요청 승인"],
-    ["cancelled", "취소 확인 재생"],
-    ["refund", "환불 확인 재생"],
+    ["confirm", "신규 예약 확정"],
+    ["request", "취소 조건 재검증"],
+    [judgeMode || !p.receipt ? "simulate_cancellation" : "check_cancellation", judgeMode || !p.receipt ? "취소 확인" : "Gmail 취소 확인 메일 검증"],
+    ["refund", actualRefund ? "입금액 확인 및 정산" : "환불 확인"],
   ];
   const info = [
-    "최종 결제 가격을 확인한 뒤 새 예약을 진행하세요.",
-    "새 예약 확정 전까지 기존 예약은 유지돼요.",
-    "새 예약이 확정됐어요. 이 단계에서는 취소 초안만 저장돼요.",
-    "기존 예약의 취소 확인을 기다리고 있어요.",
-    "취소가 확인됐어요. 환불 확인 후 절약액에 반영돼요.",
-    "모의 환불과 예약 변경이 완료됐어요.",
+    "가격과 약관을 비교하고 변경 계획을 승인하세요.",
+    "신규 예약을 확정한 뒤 다음 단계로 진행하세요.",
+    "새 예약이 확정됐어요. 기존 예약 취소 조건을 다시 검증하세요.",
+    judgeMode || !p.receipt ? "관리 링크의 위치를 확인한 뒤 아래에서 취소 확인을 재생하세요. 실제 예약은 취소하지 마세요." : "예약 관리 페이지에서 직접 취소하고 Gmail 취소 확인 메일을 검증하세요.",
+    actualRefund ? "입금 내역을 확인하고 최종 환불 금액을 입력하세요." : "취소 확인을 마쳤어요. 다음 단계에서 환불을 재생해요.",
+    "예약 변경이 완료됐어요.",
   ];
   function go(action: string) {
     send(
       {
         action,
         key: p.id,
+        ...(action === "refund" && actualRefund ? {refund_amount: Number(refundText)} : {}),
         ...(action === "reject" && rejectReason.trim()
           ? { reason: rejectReason.trim() }
           : {}),
       },
-      ["reject", "refund", "fail", "resolve_new_cancelled"].includes(action),
+      ["reject", "fail", "resolve_new_cancelled"].includes(action),
     );
   }
   return (
@@ -1510,15 +1211,40 @@ function Detail({
         <h3>{a.title}</h3>
         {status(p.status)}
       </div>
+      {stage >= 0 && (
+        <>
+          <div className="steps">
+            {info.map((text, i) => (
+              <span key={i} className={i <= stage ? "filled" : ""} />
+            ))}
+          </div>
+          <div className="stage-heading">
+            <small>{stage + 1} / 6</small>
+            <h3>{["변경 제안 검토", "신규 예약 확정", "취소 조건 확인", "기존 예약 취소", "환불 확인", "변경 완료"][stage]}</h3>
+            <p>{info[stage]}</p>
+          </div>
+        </>
+      )}
       <div className="soft">
         <div className="pair">
-          <b>{stage === 5 ? "모의 절약액" : "제안 시 예상 절약액"}</b>
-          <strong>{won(p.gain)}</strong>
+          <b>{stage === 5 ? (p.refundMethod === "user_confirmed" ? (p.gain < 0 ? "추가 지출" : "확인한 순절약액") : "모의 절약액") : "제안 시 예상 절약액"}</b>
+          <strong>{won(stage === 5 ? Math.abs(p.gain) : p.gain)}</strong>
         </div>
-        <p>
-          기존 취소 수수료 {won(p.fee)} · 추가 비용 {won(b.extra)}
-        </p>
+        {stage === 5 && p.refundMethod === "user_confirmed"
+          ? <p>예상 절약액 {won(p.expectedGain ?? 0)} · 최종 환불액 {won(p.refund ?? 0)} · 신규 결제액 {won(p.receipt?.total ?? 0)}</p>
+          : <p>예상 취소 수수료 {won(p.fee)} · 추가 비용 {won(b.extra)}</p>}
       </div>
+      {stage === 4 && actualRefund && (
+        <div className="guardbox">
+          <label>최종 환불 입금액 (원)
+            <input inputMode="numeric" placeholder="입금 내역을 확인한 뒤 입력" value={refundText}
+              onChange={e => setRefundText(e.target.value.replace(/,/g,"").trim())} />
+          </label>
+          <p>예상 환불액 {won((a.total ?? 0)-p.fee)} · 신규 결제액 {won(p.receipt?.total ?? 0)}</p>
+          {validRefund ? <strong>예상 대비 {won(Number(refundText)-(a.total ?? 0)+p.fee)} · 순절약액 {won(Number(refundText)-(p.receipt?.total ?? 0))}</strong>
+            : <small>분할 환불은 모두 입금된 뒤 합계를 입력하세요. 최대 {won(a.total)}까지 가능해요.</small>}
+        </div>
+      )}
       {!!b.deposit && (
         <div className="guardbox">
           <b>반환 보증금 {won(b.deposit)}</b>
@@ -1534,107 +1260,9 @@ function Detail({
           신규 확정서 · {p.receipt.number} · {won(p.receipt.total)}
         </p>
       )}
-      <ProposalHighlights proposal={p} />
-      <h3 className="comparison-heading">예약 조건 상세 비교</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>조건</th>
-            <th>기존 예약</th>
-            <th>새 예약</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([name, get]) => (
-            <tr key={name}>
-              <td>{name}</td>
-              <td>{get(a)}</td>
-              <td>{get(b)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {stage >= 0 && stage < 3 && (
-        <section className="guardbox">
-          <div className="pair">
-            <b>변경 전 체크리스트</b>
-            <span className="tag blue">직접 확인</span>
-          </div>
-          <p>
-            추가 비용 포함 결제 상한 <strong>{won(p.ceiling)}</strong>
-          </p>
-          <p>
-            예상 지출 {won((b.total ?? 0) + (b.extra ?? 0))} · 기존 예약 예상
-            환불 {won((a.total ?? 0) - p.fee)}
-          </p>
-          {[
-            "판매처에서 최종 가격과 재고 확인",
-            "날짜 · 객실 · 인원 · 필수 조건 대조",
-            "신규 확정서와 기존 무료 취소 시각 확인",
-          ].map((item) => (
-            <label key={item}>
-              <input type="checkbox" /> {item}
-            </label>
-          ))}
-          {stage === 0 && a.kind === "hotel" && (
-            <div style={{ marginTop: "8px", display: "grid", gap: "6px" }}>
-              <button
-                type="button"
-                className="secondary"
-                disabled={rechecking}
-                onClick={() => void recheckProposalPrice()}
-              >
-                {rechecking ? "최신 가격 확인 중…" : "승인 전 가격 다시 확인"}
-              </button>
-              {recheckInfo && (
-                <small>
-                  <b>{recheckInfo.message}</b> · 조회 {recheckInfo.checkedAt}
-                  {recheckInfo.sourceUrl && (
-                    <>
-                      {" · "}
-                      <a
-                        href={recheckInfo.sourceUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        구글 호텔 검색
-                      </a>
-                    </>
-                  )}
-                </small>
-              )}
-            </div>
-          )}
-          <small>
-            이 화면에서만 쓰는 메모입니다. 실시간 가격 조회나 결제는 하지
-            않아요.
-          </small>
-        </section>
-      )}
-      <details>
-        <summary>예약 원문 및 판단 근거</summary>
-        <p>{a.source}</p>
-        <p>{b.source}</p>
-        <p>{p.reason}</p>
-        {p.plan.map((step, i) => (
-          <p key={i}>
-            {i + 1}. {step}
-          </p>
-        ))}
-      </details>
-      {stage >= 0 && (
-        <>
-          <div className="steps">
-            {info.map((text, i) => (
-              <span key={i} className={i <= stage ? "filled" : ""} />
-            ))}
-          </div>
-          <b>
-            {stage + 1} / 6 · {info[stage]}
-          </b>
-        </>
-      )}
-      {stage >= 1 && stage <= 4 && (
+      <section className="stage-task" aria-label="현재 단계 실행">
+
+      {stage === 3 && (
         <div
           className="guardbox"
           style={{
@@ -1646,13 +1274,11 @@ function Detail({
           }}
         >
           <div>
-            <b>기존 예약 취소·관리 바로가기</b>
+            <b>기존 예약 관리 페이지 열기</b>
             <p style={{ margin: "2px 0 0" }}>
               <small>
                 {a.platform} · 예약번호 {a.id}
-                {stage === 1
-                  ? " (새 예약 확정 후 기존 예약을 취소하세요)"
-                  : ""}
+                {judgeMode || !p.receipt ? " · 테스트 진행 중" : " · 예약번호와 실제 환불액을 확인한 뒤 직접 취소하세요."}
               </small>
             </p>
           </div>
@@ -1676,9 +1302,9 @@ function Detail({
           </a>
         </div>
       )}
-      {p.draft && p.status !== "ON_HOLD" && (
+      {p.draft && p.status === "REQUESTED" && (
         <details>
-          <summary>취소 요청 초안</summary>
+          <summary>고객센터 문의 메일 (선택)</summary>
           <p className="letter">{p.draft}</p>
           <button
             className="textbtn"
@@ -1698,20 +1324,23 @@ function Detail({
           {p.status === "REQUESTED" && (!p.receipt || testSession) && (
             <small>모의 확정 및 테스트 장부에서는 초안 복사만 지원해요.</small>
           )}
-          {p.status === "REQUESTED" &&
-            !!p.receipt &&
-            !testSession &&
-            !p.mailAttempted && (
-              <SendDraftEmailButton
-                proposalId={p.id}
-                subject={`[예약 취소 요청] ${p.old.title} (${p.old.id})`}
-                body={p.draft!}
-              />
-            )}
+          {p.status === "REQUESTED" && <HitlCancelPanel proposal={p} send={send} />}
         </details>
       )}
-      {(stage === 2 || stage === 3) && (
-        <HitlCancelPanel proposal={p} send={send} />
+      {p.cancelCheckMessage && <p className="error">{p.cancelCheckMessage}</p>}
+      {p.cancellationProof && (
+        <section className="guardbox">
+          <b>{p.cancellationProof.method === "simulated_notice" ? "취소 확인 완료 · 테스트 기록" : "Gmail 취소 확인 메일 대조 완료"}</b>
+          <p>{p.cancellationProof.subject}</p>
+          {p.cancellationProof.evidence && <p>{p.cancellationProof.geminiVerified ? "Gemini 교차 검증" : "원문 대조"} · {p.cancellationProof.evidence}</p>}
+          <small>{p.cancellationProof.sender} · 예약번호 {p.cancellationProof.bookingId}</small>
+
+        </section>
+      )}
+      {p.status === "ON_HOLD" && p.receipt && p.cancelCheckSince && !testSession && (
+        <button className="secondary" onClick={() => go("check_cancellation")}>
+          이미 취소했다면 Gmail 확인 메일 검증
+        </button>
       )}
       {active(p) && stage >= 0 && stage < 2 && showRejectBox && (
         <section
@@ -1720,14 +1349,15 @@ function Detail({
         >
           <div className="pair" style={{ alignItems: "center" }}>
             <b style={{ fontSize: "14px" }}>거절 이유 남기기 (다음부터 자동 반영)</b>
-            <span className="tag blue">여행 기준 기억</span>
+            <button type="button" className="textbtn" onClick={()=>setShowRejectBox(false)}>검토로 돌아가기</button>
           </div>
           <small style={{ color: "var(--muted)", lineHeight: 1.45 }}>
-            왜 거절하는지 한 줄만 남기면 AI가 기억해 두고, 다음부터 비슷한 특가는 알아서 알림을 건너뜁니다.
+            구체적인 조건을 남기면 다음 추천에 반영해요. 이유를 남기지 않아도 이번 제안은 다시 알리지 않아요.
           </small>
           <input
             type="text"
             autoFocus
+            aria-label="거절 사유"
             value={rejectReason}
             onChange={(e) => setRejectReason(e.target.value)}
             placeholder="예: 3층 이하 저층이나 엘리베이터 인접 객실은 소음 때문에 17만 원 싸도 거절"
@@ -1777,26 +1407,7 @@ function Detail({
           </div>
         </section>
       )}
-      {active(p) && stage >= 0 && (
-        <div className="actions">
-          {stage < 2 && !showRejectBox && (
-            <button
-              className="secondary"
-              onClick={() => setShowRejectBox(true)}
-            >
-              {stage === 0 ? "기존 예약 유지 (거절 · 학습)" : "변경 중단"}
-            </button>
-          )}
-          {stage === 1 && (
-            <button className="secondary" onClick={() => go("fail")}>
-              실패 재생
-            </button>
-          )}
-          <button className="primary" onClick={() => go(actions[stage][0])}>
-            {actions[stage][1]}
-          </button>
-        </div>
-      )}
+      </section>
       {p.status === "ON_HOLD" && (
         <p className="error">
           기존 예약 취소를 중단했어요. 두 예약의 현재 상태를 먼저 확인하세요.
@@ -1844,6 +1455,123 @@ function Detail({
       )}
       {p.status === "RECOVERED" && (
         <p>신규 예약 취소 확인을 기록했어요. 기존 예약을 유지합니다.</p>
+      )}
+      {p.plan.length > 0 && (
+        <details className="guardbox stage-plan">
+          <summary>단계별 변경 계획</summary>
+          <ol>{p.plan.map((step, i) => <li key={i}>{step}</li>)}</ol>
+        </details>
+      )}
+      {stage >= 0 && stage < 3 && (
+        <section className="guardbox">
+          <div className="pair">
+            <b>변경 전 체크리스트</b>
+            <span className="tag blue">직접 확인</span>
+          </div>
+          <p>
+            추가 비용 포함 결제 상한 <strong>{won(p.ceiling)}</strong>
+          </p>
+          <p>
+            예상 지출 {won((b.total ?? 0) + (b.extra ?? 0))} · 기존 예약 예상
+            환불 {won((a.total ?? 0) - p.fee)}
+          </p>
+          {[
+            "판매처에서 최종 가격과 재고 확인",
+            "날짜 · 객실 · 인원 · 필수 조건 대조",
+            "신규 확정서와 기존 무료 취소 시각 확인",
+          ].map((item) => (
+            <label key={item}>
+              <input type="checkbox" /> {item}
+            </label>
+          ))}
+          {stage === 0 && a.kind === "hotel" && (
+            <div style={{ marginTop: "8px", display: "grid", gap: "6px" }}>
+              <button
+                type="button"
+                className="secondary"
+                disabled={rechecking}
+                onClick={() => void recheckProposalPrice()}
+              >
+                {rechecking ? "저장 조건 검토 중…" : "저장 견적·수수료 재검토 (외부 조회 없음)"}
+              </button>
+              {recheckInfo && (
+                <small>
+                  <b>{recheckInfo.message}</b> · 조회 {recheckInfo.checkedAt}
+                  {recheckInfo.sourceUrl && (
+                    <>
+                      {" · "}
+                      <a
+                        href={recheckInfo.sourceUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        구글 호텔 검색
+                      </a>
+                    </>
+                  )}
+                </small>
+              )}
+            </div>
+          )}
+          <small>
+            이 화면에서만 쓰는 메모입니다. 실시간 가격 조회나 결제는 하지
+            않아요.
+          </small>
+        </section>
+      )}
+      <details className="guardbox stage-evidence" open={stage === 0} key={`compare-${stage}`}>
+        <summary>예약 조건과 판단 상세</summary>
+      <ProposalHighlights proposal={p} />
+      <h3 className="comparison-heading">예약 조건 상세 비교</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>조건</th>
+            <th>기존 예약</th>
+            <th>새 예약</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([name, get]) => (
+            <tr key={name}>
+              <td>{name}</td>
+              <td>{get(a)}</td>
+              <td>{get(b)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      </details>
+      <details>
+        <summary>예약 원문 및 판단 근거</summary>
+        <p>{a.source}</p>
+        <p>{b.source}</p>
+        <p>{p.reason}</p>
+      </details>
+      {active(p) && stage >= 0 && stage < actions.length && !showRejectBox && (
+        <div className="actions flow-actions">
+          {stage < 2 && !showRejectBox && (
+            <button
+              className="secondary"
+              onClick={() => setShowRejectBox(true)}
+            >
+              {stage === 0 ? "기존 예약 유지 (거절 · 학습)" : "변경 중단"}
+            </button>
+          )}
+          {stage === 1 && (
+            <button className="secondary" onClick={() => go("fail")}>
+              예약 실패
+            </button>
+          )}
+          <button className="primary" disabled={stage === 4 && actualRefund && !validRefund} onClick={() => go(actions[stage][0])}>
+            {actions[stage][1]}
+          </button>
+        </div>
+      )}
+      {p.status === "COMPLETED" && (
+        <div className="actions flow-actions">
+          <Dialog.Close className="primary">완료</Dialog.Close>
+        </div>
       )}
     </>
   );
@@ -2095,7 +1823,7 @@ function Onboarding({
               </article>
             );
           })}
-          <div className="actions">
+          <div className="actions flow-actions">
             <button
               className="secondary"
               onClick={() => send({ action: "setup_back" }, false)}
@@ -2158,7 +1886,7 @@ function Onboarding({
               저장하세요.
             </p>
           )}
-          <div className="actions">
+          <div className="actions flow-actions">
             <button
               className="secondary"
               onClick={() => send({ action: "setup_back" }, false)}
@@ -2184,16 +1912,16 @@ function Onboarding({
           <h2>여행 예약 감시 준비 완료</h2>
           <p>
             {selected.length}건의 예약을{" "}
-            {state.monitor?.mode === "demo" ? "모의 감시" : "실제 Gmail 감시"}
+            {state.monitor?.mode === "demo" ? "모의 감시" : state.monitor?.mode === "test" ? "Gmail 테스트 라벨에서 감시" : "실제 Gmail 감시"}
             합니다.
           </p>
-          <button
-            className="secondary"
-            onClick={() => send({ action: "monitor_check" }, false)}
-          >
-            지금 가격 확인
-          </button>
-          <Dialog.Close className="primary">대시보드로 이동</Dialog.Close>
+          {state.monitor?.lastAt && <p role="status">{state.monitor.status==="retry"?"연결 지연 · 5분 후 재시도": "확인 완료 · 새 판단 "+(state.monitor.lastDecisions??0)+"건"}</p>}
+          <div className="actions flow-actions">
+            <button className="secondary" onClick={() => send({ action: "monitor_check" }, false)}>
+              지금 가격 확인
+            </button>
+            <Dialog.Close className="primary">대시보드로 이동</Dialog.Close>
+          </div>
         </div>
       )}
     </section>
@@ -2209,6 +1937,10 @@ type SnapshotCandidateRow = {
     total: number;
   };
   decision: string;
+  manualSelectable?: boolean;
+  beforeMemoryRank?: number;
+  memoryRuleTriggered?: string;
+  memoryEvidence?: string;
   gain: number | null;
   reason: string;
 };
@@ -2217,6 +1949,7 @@ type SnapshotDiscoverResponse = {
   snapshotAt: string;
   ranking: string[];
   rankedRows: SnapshotCandidateRow[];
+  memoryExcluded?: SnapshotCandidateRow[];
   meta: Record<
     string,
     {
@@ -2231,26 +1964,33 @@ type SnapshotDiscoverResponse = {
 function HotelOpportunityCard({
   booking,
   profile,
-  comparison,
+  rejectedTitles,
+  version,
   open,
 }: {
   booking: Booking;
   profile: Profile;
-  comparison?: NonNullable<State["hotelRecommendations"]>[number];
-  open: (type: Panel["type"], id?: string) => void;
+  rejectedTitles: string[];
+  version: number;
+  open: (type: Panel["type"], id?: string, candidateCode?: string) => void;
 }) {
-  const suggestions =
-    comparison?.rows.filter((row) => row.quote.title !== booking.title) ?? [];
+  const isVisible = (title: string) => title !== booking.title && !rejectedTitles.includes(title.trim().toLowerCase());
+  const [failed, setFailed] = useState(false);
+  const [reload, setReload] = useState(0);
   const [snapshot, setSnapshot] = useState<SnapshotDiscoverResponse | null>(
     null,
   );
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
+    setSnapshot(null);
+    setFailed(false);
     void (async () => {
       try {
         const res = await fetch("/api/hotels/discover", {
           method: "POST",
+          signal: controller.signal,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             booking_id: booking.id,
@@ -2259,18 +1999,22 @@ function HotelOpportunityCard({
             max_walk: profile.hotel_max_walk ?? 12,
           }),
         });
-        if (!res.ok || cancelled) return;
+        if (cancelled) return;
+        if (!res.ok) throw Error();
         const data = (await res.json()) as SnapshotDiscoverResponse;
         if (!cancelled) setSnapshot(data);
       } catch {
-        // Keep existing comparison preview fallback
+        if (!cancelled) setFailed(true);
       }
     })();
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [
     booking.id,
+    version,
+    reload,
     profile.hotel_priority,
     profile.hotel_min_rating,
     profile.hotel_max_walk,
@@ -2278,20 +2022,27 @@ function HotelOpportunityCard({
 
   const displayRows =
     snapshot?.rankedRows
-      .filter((row) => row.quote.title !== booking.title)
+      .filter((row) => isVisible(row.quote.title))
       .slice(0, 4) ?? [];
 
   return (
     <article className="card hotelOpportunity">
       <div className="pair">
-        <b>{booking.title}</b>
+        <b>{booking.title} · {booking.id}</b>
         <small>
           {snapshot
-            ? `저장한 여행 조건 기준 · ${snapshot.snapshotAt.slice(5, 10).replace("-", ".")} ${snapshot.snapshotAt.slice(11, 16)}`
-            : comparison?.source || "숙소 후보를 불러오는 중…"}
+            ? `모의 견적 · 저장한 여행 조건 기준 · ${snapshot.snapshotAt.slice(5, 10).replace("-", ".")} ${snapshot.snapshotAt.slice(11, 16)}`
+            : failed ? "조회 지연" : "숙소 후보를 불러오는 중…"}
         </small>
       </div>
-      {displayRows.length
+      {failed && <div className="watchConfirm" role="alert">추천을 불러오지 못했어요. <button onClick={()=>setReload(n=>n+1)}>다시 시도</button></div>}
+      {snapshot?.memoryExcluded?.length ? (
+        <details className="guardbox"><summary>개인 선호를 반영해 {snapshot.memoryExcluded.length}개 후보 제외</summary>
+          {displayRows.map(row => row.beforeMemoryRank && snapshot.ranking.includes(row.quote.code) && <p key={row.quote.code}>{row.quote.title} · {row.beforeMemoryRank}순위 → {snapshot.ranking.indexOf(row.quote.code)+1}순위</p>)}
+          {snapshot.memoryExcluded.map(row => <p key={row.quote.code}><b>{row.quote.title}</b> · {row.beforeMemoryRank ? row.beforeMemoryRank+"순위" : "직접 선택"} → 제외 · {row.memoryEvidence}<br />{row.memoryRuleTriggered}</p>)}
+        </details>
+      ) : null}
+      {snapshot
         ? displayRows.map((row, idx) => {
             const meta = snapshot?.meta[row.quote.code];
             const isAltRecommended = row.decision === "PROPOSE_SWITCH";
@@ -2301,7 +2052,7 @@ function HotelOpportunityCard({
                 : `대안 ${idx + 1}`
               : row.decision === "EXCLUDE"
                 ? "조건 미충족"
-                : "확인 보류";
+                : row.decision === "SILENCE" ? "변경 기준 미달" : "확인 보류";
             return (
               <div
                 className={
@@ -2315,7 +2066,7 @@ function HotelOpportunityCard({
                 <div>
                   <small>
                     {badge} · 평점 {row.quote.rating} · 역 도보 {row.quote.walk}
-                    분{meta ? ` · ${meta.vendor}` : ""}
+                    분{meta && !meta.isSynthetic ? ` · ${meta.vendor}` : ""}
                     {meta?.sourceUrl && (
                       <>
                         {" · "}
@@ -2330,38 +2081,27 @@ function HotelOpportunityCard({
                     )}
                   </small>
                   <b>{row.quote.title}</b>
+                  {!isAltRecommended && <small className="muted">{row.reason}</small>}
+                  {(isAltRecommended || row.manualSelectable) && (
+                    <button className="textbtn candidateAction" onClick={() => open("compare", booking.id, row.quote.code)}>이 숙소 선택 <ChevronRight size={14} /></button>
+                  )}
                 </div>
-                <strong>
-                  {row.gain !== null
-                    ? `${won(row.gain)} 절약`
-                    : won(row.quote.total)}
+                <strong className={isAltRecommended || row.manualSelectable ? "" : "neutralAmount"}>
+                  {(isAltRecommended || row.manualSelectable) && row.gain != null
+                    ? won(row.gain)+" 절약" : "표시가 "+won(row.quote.total)}
                 </strong>
               </div>
             );
           })
-        : suggestions.slice(0, 3).map((row, i) => (
-            <div className="hotelCandidate" key={row.quote.code}>
-              <span className="candidateIcon">
-                <Hotel size={23} />
-              </span>
-              <div>
-                <small>
-                  {i === 0 ? "우선 추천" : "대안 " + (i + 1)} · 평점{" "}
-                  {row.quote.rating} · 역 도보 {row.quote.walk}분
-                </small>
-                <b>{row.quote.title}</b>
-              </div>
-              <strong>{won(row.gain)} 절약</strong>
-            </div>
-          ))}
-      {comparison && !suggestions.length && !displayRows.length && (
+        : null}
+      {snapshot && !displayRows.length && (
         <p>현재 여행 조건에 맞는 대안이 없어요.</p>
       )}
       <button
         className="secondary"
         onClick={() => open("compare", booking.id)}
       >
-        약관 · 보증금 교차 비교 열기 <ChevronRight size={16} />
+        추천 숙소 비교 · 변경하기 <ChevronRight size={16} />
       </button>
     </article>
   );
@@ -2372,23 +2112,15 @@ function HotelOpportunities({
   open,
 }: {
   state: State;
-  open: (type: Panel["type"], id?: string) => void;
+  open: (type: Panel["type"], id?: string, candidateCode?: string) => void;
 }) {
   const selectedIds =
-    state.setup && state.setup.step >= 3 ? state.setup.selected : [];
+    state.monitor?.active ? state.monitor.bookingIds : state.setup && state.setup.step >= 3 ? state.setup.selected : [];
   const rawHotels = state.bookings.filter(
     (b) =>
       b.kind === "hotel" && (!selectedIds.length || selectedIds.includes(b.id)),
   );
-  const hotelMap = new Map<string, Booking>();
-  for (const b of rawHotels) {
-    const k = `${b.title.trim()}|${b.start}|${b.end}|${b.guests}`;
-    const prev = hotelMap.get(k);
-    if (!prev || (prev.id === "AGD-2026-88412" && b.id !== "AGD-2026-88412")) {
-      hotelMap.set(k, b);
-    }
-  }
-  const hotels = [...hotelMap.values()];
+  const hotels = rawHotels;
   if (!hotels.length) return null;
   return (
     <section className="hotelOpportunities">
@@ -2401,9 +2133,9 @@ function HotelOpportunities({
           key={booking.id}
           booking={booking}
           profile={state.profile}
-          comparison={state.hotelRecommendations?.find(
-            (item) => item.bookingId === booking.id,
-          )}
+          version={state.version}
+          rejectedTitles={state.proposals.filter((p) => p.alternative && p.status === "REJECTED" && p.old.id === booking.id).map((p) => p.offer.title.trim().toLowerCase())}
+
           open={open}
         />
       ))}
@@ -2617,7 +2349,7 @@ function Settings({
         동일한 숙소와 객실을 비교해요. 저장하면 최근 특가와 진행 중인 제안을
         다시 확인합니다.
       </p>
-      <div className="actions">
+      <div className="actions flow-actions">
         <button
           className="primary"
           onClick={() =>
@@ -2761,7 +2493,7 @@ function Demo({
 }) {
   const featuredKeys = new Set(featuredScenarios.map(([k]) => k));
   const extraScenarios = scenarios.filter(([k]) => !featuredKeys.has(k));
-  const [mirrorGmail, setMirrorGmail] = useState(Boolean(!s.judge && s.gmailAvailable));
+  const [mirrorGmail, setMirrorGmail] = useState(false);
   return (
     <>
       <div className="pair">
@@ -2770,6 +2502,7 @@ function Demo({
           {s.engine === "live" ? "Deep Agents" : "로컬 규칙"}
         </span>
       </div>
+      <a className="reviewEntry" href="/review">심사 재현실 · 평가 40건과 사용자 실험 <ArrowRight size={16}/></a>
       {!s.judge && (
         <div
           className="guardbox"
@@ -2792,7 +2525,7 @@ function Demo({
           <button
             type="button"
             className={s.engine === "live" ? "secondary" : "primary"}
-            disabled={!s.liveAvailable || pending}
+            disabled={!s.liveAvailable || pending || (s.engine==="live" && !!s.monitor?.active)}
             onClick={() =>
               send(
                 { action: "engine", key: s.engine === "live" ? "local" : "live" },
@@ -2802,7 +2535,7 @@ function Demo({
           >
             {s.liveAvailable
               ? s.engine === "live"
-                ? "로컬로 전환"
+                ? s.monitor?.active ? "감시 중 · Gemini 사용" : "로컬로 전환"
                 : "Gemini 켜기"
               : "API 키 필요"}
           </button>
@@ -3747,65 +3480,8 @@ function EmailRegisterPanel() {
   );
 }
 
-function SendDraftEmailButton({
-  proposalId,
-  subject,
-  body,
-}: {
-  proposalId: string;
-  subject: string;
-  body: string;
-}) {
-  const [msg, setMsg] = useState("");
-  const [sending, setSending] = useState(false);
-
-  const sendMail = async () => {
-    setSending(true);
-    setMsg("");
-    try {
-      const to = window
-        .prompt("취소 요청을 보낼 실제 수신 주소를 입력하세요.")
-        ?.trim();
-      if (
-        !to ||
-        !window.confirm(to + " 주소로 취소 요청 메일을 실제 발송할까요?")
-      )
-        return;
-      const res = await fetch("/api/send-email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          to,
-          subject,
-          body,
-          kind: "cancel",
-          proposal_id: proposalId,
-        }),
-      });
-      const data = await res.json();
-      setMsg(res.ok ? `발송 완료 (${data.to})` : data.detail || "발송 실패");
-    } catch {
-      setMsg("발송 오류");
-    } finally {
-      void client.invalidateQueries({ queryKey: ["state"] });
-      setSending(false);
-    }
-  };
-
-  return (
-    <button
-      className="textbtn"
-      type="button"
-      disabled={sending}
-      onClick={sendMail}
-    >
-      ✉️ {sending ? "발송 중..." : msg || "실제 메일 발송"}
-    </button>
-  );
-}
-
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
-    <Dashboard />
+    {location.pathname === "/review" ? <ReviewLab /> : <Dashboard />}
   </QueryClientProvider>,
 );

@@ -16,7 +16,7 @@ BOOKING_PARSE_PROMPT = """아래는 사용자의 호텔 또는 항공권 예약 
 ## 중요 추출 규칙
 - **퍼센트(%) 취소 수수료 계산**: "예약 요금의 67%가 취소 요금으로 부과"처럼 비율로 적혀 있으면 `total_price_krw * 0.67`을 반올림한 **정수(KRW)**로 `fee_after_deadline_krw`에 반드시 계산해서 넣으세요.
 - **부분 환불 / 환불 불가**: "부분 환불 가능"이거나 "환불 불가"라면 `current_cancellation_fee_krw`에도 해당 취소 수수료 금액을 넣으세요. 무료취소 가능 기간이 남아 있을 때만 `0`입니다.
-- **고객센터/숙소 이메일**: 본문에 숙소나 고객센터 이메일(예: `hamza@heims.ca`)이 있으면 그대로 `support_email`에 넣으세요.
+- **고객센터/숙소 이메일**: 본문에 숙소나 고객센터 이메일(예: `support@hotel-example.com`)이 있으면 그대로 `support_email`에 넣으세요.
 
 ```json
 {

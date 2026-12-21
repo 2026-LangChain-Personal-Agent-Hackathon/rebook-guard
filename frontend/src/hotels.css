@@ -160,3 +160,9 @@
     font-size: 12px;
   }
 }
+
+.selected-hotel-controls { display: grid; gap: 12px; margin: 12px 0 20px; }
+.selected-hotel-review { border: 1px solid #dce4ec; border-radius: 14px; padding: 14px; }
+.selected-hotel-review table { margin: 12px 0; }
+.selected-hotel-review td { vertical-align: top; }
+.selected-hotel-review > small { display: block; color: #64748b; margin-bottom: 12px; }

@@ -1,0 +1,121 @@
+{
+  "capturedAt": "2026-12-20T21:37:29",
+  "model": "gemini-3.5-flash-lite",
+  "tokenSummary": {
+    "measuredSteps": 7,
+    "totalInputTokens": 58690,
+    "totalOutputTokens": 1508,
+    "totalTokens": 60198,
+    "totalEstimatedKrw": 29.93,
+    "avgTokensPerStep": 8600,
+    "avgKrwPerStep": 4.28
+  },
+  "allPassed": true,
+  "terms": {
+    "action": "PROPOSE_SWITCH",
+    "gain": 176990,
+    "usage": {
+      "model": "gemini-3.5-flash-lite",
+      "llmCalls": 3,
+      "inputTokens": 18327,
+      "outputTokens": 412,
+      "totalTokens": 18739,
+      "estimatedUsd": 0.006528,
+      "estimatedKrw": 9.14
+    },
+    "passed": true
+  },
+  "memory": {
+    "beforeAction": "PROPOSE_SWITCH",
+    "beforeUsage": {
+      "model": "gemini-3.5-flash-lite",
+      "llmCalls": 2,
+      "inputTokens": 11349,
+      "outputTokens": 311,
+      "totalTokens": 11660,
+      "estimatedUsd": 0.004182,
+      "estimatedKrw": 5.86
+    },
+    "learnUsage": null,
+    "afterAction": "SILENCE",
+    "afterUsage": {
+      "model": "gemini-3.5-flash-lite",
+      "llmCalls": 2,
+      "inputTokens": 12243,
+      "outputTokens": 294,
+      "totalTokens": 12537,
+      "estimatedUsd": 0.004408,
+      "estimatedKrw": 6.17
+    },
+    "passed": true
+  },
+  "approvePath": {
+    "paused": {
+      "status": "INTERRUPTED",
+      "mode": "live_deep_agent",
+      "executed": null,
+      "usage": {
+        "model": "gemini-3.5-flash-lite",
+        "llmCalls": 1,
+        "inputTokens": 4086,
+        "outputTokens": 155,
+        "totalTokens": 4241,
+        "estimatedUsd": 0.001613,
+        "estimatedKrw": 2.26
+      },
+      "dispatch": null
+    },
+    "resumed": {
+      "status": "RESUMED_APPROVED",
+      "mode": "live_deep_agent",
+      "executed": true,
+      "usage": {
+        "model": "gemini-3.5-flash-lite",
+        "llmCalls": 1,
+        "inputTokens": 4317,
+        "outputTokens": 140,
+        "totalTokens": 4457,
+        "estimatedUsd": 0.001645,
+        "estimatedKrw": 2.3
+      },
+      "dispatch": {
+        "recipient": "support@agoda-demo.example",
+        "subject": "[취소 요청] 호텔 그레이서리 신주쿠 (AGD-2026-88412)",
+        "mode": "simulated_outbox",
+        "savedPath": "/drafts/cancel_a909031474484dc4a0c47fb376d4745b.txt"
+      }
+    }
+  },
+  "rejectPath": {
+    "paused": {
+      "status": "INTERRUPTED",
+      "mode": "live_deep_agent",
+      "executed": null,
+      "usage": {
+        "model": "gemini-3.5-flash-lite",
+        "llmCalls": 1,
+        "inputTokens": 4086,
+        "outputTokens": 155,
+        "totalTokens": 4241,
+        "estimatedUsd": 0.001613,
+        "estimatedKrw": 2.26
+      },
+      "dispatch": null
+    },
+    "resumed": {
+      "status": "RESUMED_REJECTED",
+      "mode": "live_deep_agent",
+      "executed": false,
+      "usage": {
+        "model": "gemini-3.5-flash-lite",
+        "llmCalls": 1,
+        "inputTokens": 4282,
+        "outputTokens": 41,
+        "totalTokens": 4323,
+        "estimatedUsd": 0.001387,
+        "estimatedKrw": 1.94
+      },
+      "dispatch": null
+    }
+  }
+}

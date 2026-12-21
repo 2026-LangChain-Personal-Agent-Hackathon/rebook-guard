@@ -1,12 +1,14 @@
-# 📘 RebookGuard 개발 과정 및 아키텍처 총정리
+# 📘 RebookGuard 초기 프로토타입(v1) 개발 기록 아카이브
 
-> 나중에 다시 보더라도 **“무엇을, 왜, 어떻게 연결해서 구현했는지”** 한눈에 이해할 수 있도록 정리한 개발 기록 문서입니다.
+> [!NOTE]
+> 이 문서는 초기 프로토타입(v1, Streamlit 기반) 개발 과정 기록입니다.
+> 현재 최종 제출 아키텍처(React + FastAPI + LangChain Deep Agents 네이티브 4종)는 [README.md](../README.md) 및 [작품 설명서](SUBMISSION_GUIDE.md)를 기준으로 확인해 주세요.
 
 ---
 
 ## 1. 프로젝트 개요
 - **목표**: 2026 LangChain Personal Agent Hackathon 출품작 — *"내가 매번 묻지 않아도 가격 역전을 알아차리고, 취소 수수료와 내 선호를 따져 진짜 이득일 때만 갈아타기 실행을 준비하는 퍼스널 AI 에이전트"*
-- **저장소**: `https://github.com/jihun18/rebook-guard`
+- **저장소**: `https://github.com/2026-LangChain-Personal-Agent-Hackathon/rebook-guard`
 - **핵심 철학**: **“새 이득이 없으면 조용히 있는다 (Silence by Default)”** + **“외부 실행은 반드시 사용자 승인 후 (Human-in-the-loop)”**
 
 ---
@@ -61,7 +63,7 @@ flowchart LR
 
 ### ② 예약 확인서 AI 자동 파서 (`agent/booking_parser.py`)
 - **연결**: Gmail IMAP 또는 사용자 붙여넣기 텍스트 → Gemini API → `data/bookings.json` 자동 등록
-- **실전 튜닝 포인트**: 실제 아고다 원본 HTML 메일(128KB)로 테스트하면서 발견한 **"예약 요금의 67% 취소 수수료"**를 정확히 `round(total_price * 0.67)` 정수로 계산하도록 프롬프트를 보강했고, 숙소 실제 이메일(`hamza@heims.ca`)과 **원본 이메일(`raw_email`)**까지 함께 장부에 보관합니다.
+- **실전 튜닝 포인트**: 실제 아고다 원본 HTML 메일(128KB)로 테스트하면서 발견한 **"예약 요금의 67% 취소 수수료"**를 정확히 `round(total_price * 0.67)` 정수로 계산하도록 프롬프트를 보강했고, 숙소 고객센터 이메일(예: `support@hotel-example.com`)과 **원본 이메일(`raw_email`)**까지 함께 장부에 보관합니다.
 
 ### ③ 실제 Gmail 양방향 연동 (`services/email_service.py`)
 - **연결**: Python 내장 `imaplib`(수신) + `smtplib`(발송) + **Google 앱 비밀번호(16자리)**

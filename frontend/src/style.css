@@ -1158,3 +1158,31 @@ input[type="range"] {
 @media(max-width:600px){.tripActions{width:100%;justify-items:stretch}.setupOptions{grid-template-columns:1fr}.setupCheck{grid-template-columns:auto auto minmax(0,1fr)}.setupCheck strong{grid-column:3}.monitorCard{flex-direction:column;align-items:flex-start}}
 
 .hero.hero-neutral{background:linear-gradient(120deg,#102746,#215b78);}
+
+/* Keep the next step in view while reading long reservation details. */
+.modal .flow-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  background: white;
+  border-top: 1px solid #e5eaf0;
+  padding: 12px 0 8px;
+  margin-top: 22px;
+}
+.modal .flow-actions .primary { min-width: 148px; }
+.modal .flow-feedback { position: sticky; bottom: 0; z-index: 4; background: #fff3f2; padding: 12px; border-radius: 10px; }
+.modal .flow-feedback button { margin-left: 8px; }
+@media (max-width: 540px) {
+  .modal .flow-actions { gap: 8px; }
+  .modal .flow-actions .primary { flex: 1 1 100%; }
+}
+
+.stage-heading { margin: 10px 0 16px; }
+.stage-heading small { color: var(--muted); font-weight: 600; }
+.modal .stage-heading h3 { font-size: 21px; margin: 4px 0 0; }
+.modal .stage-heading p { margin: 4px 0 0; }
+.stage-task:empty { display: none; }
+.stage-task > details { margin: 10px 0; }
+.stage-plan ol { padding-left: 20px; margin: 10px 0 0; }
+.stage-plan li { margin: 6px 0; line-height: 1.6; }
+.stage-evidence { margin: 12px 0; }

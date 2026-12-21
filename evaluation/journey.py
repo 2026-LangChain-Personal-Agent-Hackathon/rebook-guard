@@ -90,7 +90,7 @@ def exercise(live):
         state, pid, Receipt(number="DEMO-NEW", total=750000, terms_checked=True)
     )
     for action in ["request", "cancelled", "refund"]:
-        act(state, pid, action)
+        act(state, pid, action, refund_amount=840000 if action == "refund" else None)
     assert (
         state["bookings"][0]["id"] == "DEMO-NEW"
         and bid in opened["draft"]

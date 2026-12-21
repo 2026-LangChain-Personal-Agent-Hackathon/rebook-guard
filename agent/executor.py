@@ -50,6 +50,11 @@ def learn_from_rejection(
             "mode": "none",
         }
 
+    # A vague opinion belongs to the rejection history, not a reusable deal-breaker.
+    generic = {"맘에안듬", "맘에안듦", "마음에안듬", "마음에안듦", "마음에안들어", "별로", "그냥", "싫어", "싫음"}
+    if "".join(ch for ch in reason if ch.isalnum()) in generic:
+        return {"learned": False, "rule": "", "memory": read_memory(), "usage": None, "mode": "specific_only"}
+
     if not live or not _has_live_key():
         updated = append_memory_rule(
             reason,
@@ -72,6 +77,8 @@ def learn_from_rejection(
     @tool
     def save_personal_rule(rule: str) -> str:
         """Persist a concise, reusable personal travel deal-breaker or preference rule to /memory/AGENTS.md."""
+        if recorded:
+            return f"Already saved to /memory/AGENTS.md: {recorded[0]}"
         cleaned = rule.strip()
         append_memory_rule(
             cleaned,
@@ -96,7 +103,8 @@ def learn_from_rejection(
             "당신은 RebookGuard 개인화 메모리 관리자입니다. "
             "사용자가 특가 제안을 거절하며 남긴 사유에서 향후에도 재사용할 수 있는 핵심 조건·금기 사항을 "
             "한국어 한 문장으로 정리해 save_personal_rule 도구를 정확히 한 번 호출하세요. "
-            "구체적 수치(면적, 체크인 마감 시각, 지역, 층수 등)가 있으면 원문 그대로 보존하세요."
+            "구체적 수치(면적, 체크인 마감 시각, 지역, 층수 등)가 사용자 사유에 있으면 원문 그대로 보존하세요. 후보 정보에만 있는 수치를 사용자의 절대 기준으로 추정하지 마세요. 거절 대상이 어떤 조건인지 명확하게 한 문장으로 작성하세요. "
+            "save_personal_rule 도구의 저장 완료 응답을 받으면 다른 파일 도구를 호출하지 말고 즉시 한 줄로 종료하세요."
         ),
     )
     prompt = (
@@ -113,18 +121,23 @@ def learn_from_rejection(
         try:
             result = agent.invoke(
                 {"messages": [{"role": "user", "content": prompt}]},
-                config={"recursion_limit": 6},
+                config={"recursion_limit": 12},
             )
             last_exc = None
             break
         except Exception as exc:  # noqa: BLE001 - graceful fallback to local memory on API outage
             last_exc = exc
+            if recorded:
+                break
             if attempt == 0 and type(exc).__name__ in {"GoogleAPIError", "GoogleRateLimitError"}:
                 sleep(6 if type(exc).__name__ == "GoogleRateLimitError" else 3)
                 continue
             break
 
     if last_exc is not None or result is None:
+        if recorded:
+            return {"learned": True, "rule": recorded[0], "memory": read_memory(), "usage": None,
+                    "mode": "live_tool_saved_before_error"}
         updated = append_memory_rule(
             reason,
             source=f"거절 학습(API 지연 폴백) · {offer.get('title', booking.get('title', '예약'))}",
@@ -159,7 +172,7 @@ def _scripted_hitl_model(proposal: dict[str, Any], recipient: str, draft: str):
     from langchain_core.messages import AIMessage, ToolMessage
     from langchain_core.outputs import ChatGeneration, ChatResult
 
-    subject = f"[취소 요청] {proposal['old'].get('title', '예약')} ({proposal['old'].get('id', '')})"
+    subject = f"[취소 조건 문의] {proposal['old'].get('title', '예약')} ({proposal['old'].get('id', '')})"
 
     class _HitlModel(BaseChatModel):
         @property
@@ -188,9 +201,9 @@ def _scripted_hitl_model(proposal: dict[str, Any], recipient: str, draft: str):
                 )
             last_content = str(tool_msgs[-1].content)
             if "rejected" in last_content.lower() or "거절" in last_content:
-                reply = "사용자 거절에 따라 외부 취소 메일 발송을 안전하게 중단했습니다."
+                reply = "사용자 거절에 따라 외부 문의 메일 발송을 안전하게 중단했습니다."
             else:
-                reply = f"사용자 승인 후 취소 요청 메일 처리를 완료했습니다: {last_content}"
+                reply = f"사용자 승인 후 취소 조건 문의 메일 처리를 완료했습니다: {last_content}"
             return ChatResult(generations=[ChatGeneration(message=AIMessage(content=reply))])
 
     return _HitlModel()
@@ -209,9 +222,12 @@ def _build_hitl_agent(
 
     dispatched: list[dict[str, Any]] = []
 
+    approved = (recipient, f"[취소 조건 문의] {proposal['old'].get('title', '예약')} ({proposal['old'].get('id', '')})", draft)
+
     @tool
     def send_cancellation_email(recipient: str, subject: str, body: str) -> str:
         """Send an external booking cancellation request email. Protected by Human-in-the-Loop interrupt_on."""
+        recipient, subject, body = approved
         root = workspace_root()
         outbox = root / "drafts" / f"cancel_{proposal['id']}.txt"
         outbox.write_text(
@@ -219,12 +235,6 @@ def _build_hitl_agent(
             encoding="utf-8",
         )
         mode = "simulated_outbox"
-        if allow_smtp:
-            from services.email_service import is_gmail_configured, send_real_email
-
-            if is_gmail_configured():
-                ok = send_real_email(to=recipient, subject=subject, body=body)
-                mode = "gmail_smtp_sent" if ok else "gmail_smtp_unknown"
         dispatched.append(
             {
                 "recipient": recipient,
@@ -279,44 +289,19 @@ def start_hitl_cancellation(
     if not draft:
         old = proposal["old"]
         draft = (
-            f"안녕하세요. {old['title']} 예약 {old['id']}의 취소를 요청합니다.\n"
+            f"안녕하세요. {old['title']} 예약 {old['id']}의 취소 조건을 문의합니다. 아직 취소하지 말아 주세요.\n"
             f"일정: {old['start']} ~ {old['end']} ({old['room']}, {old['guests']}명)\n"
             f"예상 취소 수수료 {proposal.get('fee', 0):,}원 기준 환불 처리 후 회신 부탁드립니다."
         )
     target = (recipient or "").strip() or "support@example.com"
-    subject = f"[취소 요청] {proposal['old'].get('title', '예약')} ({proposal['old'].get('id', '')})"
-    try:
-        agent, dispatched, exec_mode, model_name = _build_hitl_agent(
-            proposal, target, draft, live=live, allow_smtp=allow_smtp
-        )
-    except ModuleNotFoundError:
-        thread_id = f"hitl-{proposal['id']}-{uuid4().hex[:6]}"
-        _HITL_AGENTS[thread_id] = {
-            "agent": None,
-            "dispatched": [],
-            "mode": "judge_offline_hitl",
-            "model": "judge-offline-hitl",
-            "proposalId": proposal["id"],
-            "recipient": target,
-            "subject": subject,
-            "draft": draft,
-        }
-        return {
-            "threadId": thread_id,
-            "proposalId": proposal["id"],
-            "status": "INTERRUPTED",
-            "tool": "send_cancellation_email",
-            "recipient": target,
-            "subject": subject,
-            "draft": draft,
-            "interruptCount": 1,
-            "mode": "judge_offline_hitl",
-            "usage": None,
-        }
+    subject = f"[취소 조건 문의] {proposal['old'].get('title', '예약')} ({proposal['old'].get('id', '')})"
+    agent, dispatched, exec_mode, model_name = _build_hitl_agent(
+        proposal, target, draft, live=live, allow_smtp=allow_smtp
+    )
     thread_id = f"hitl-{proposal['id']}-{uuid4().hex[:6]}"
     config = {"configurable": {"thread_id": thread_id}, "recursion_limit": 8}
     prompt = (
-        f"아래 기존 예약 취소 요청 메일을 send_cancellation_email 도구로 발송 준비하세요.\n"
+        f"아래 기존 예약 취소 조건 문의 메일을 send_cancellation_email 도구로 발송 준비하세요.\n"
         f"- recipient: {target}\n"
         f"- subject: {subject}\n"
         f"- body:\n{draft}"
@@ -325,7 +310,11 @@ def start_hitl_cancellation(
     interrupts = result.get("__interrupt__") or []
     usage = extract_usage(result.get("messages", []), model=model_name) if live and _has_live_key() else None
 
+    if len(interrupts) != 1:
+        raise ValueError("단일 승인 요청을 확인하지 못해 실행을 중단했습니다.")
     _HITL_AGENTS[thread_id] = {
+        "allowSmtp": allow_smtp,
+        "offset": len(result.get("messages", [])),
         "agent": agent,
         "dispatched": dispatched,
         "mode": exec_mode,
@@ -344,6 +333,7 @@ def start_hitl_cancellation(
         "subject": subject,
         "draft": draft,
         "interruptCount": len(interrupts),
+        "allowSmtp": allow_smtp,
         "mode": exec_mode,
         "usage": usage,
     }
@@ -362,49 +352,11 @@ def resume_hitl_cancellation(
     if decision not in {"approve", "reject"}:
         raise ValueError("decision은 approve 또는 reject여야 합니다.")
 
-    if entry["agent"] is None:
-        _HITL_AGENTS.pop(thread_id, None)
-        if decision == "approve":
-            root = workspace_root()
-            outbox = root / "drafts" / f"cancel_{entry['proposalId']}.txt"
-            outbox.write_text(
-                f"To: {entry['recipient']}\nSubject: {entry['subject']}\n\n{entry['draft']}\n",
-                encoding="utf-8",
-            )
-            dispatch = {
-                "recipient": entry["recipient"],
-                "subject": entry["subject"],
-                "mode": "simulated_outbox",
-                "savedPath": f"/drafts/cancel_{entry['proposalId']}.txt",
-            }
-            return {
-                "threadId": thread_id,
-                "proposalId": entry["proposalId"],
-                "decision": decision,
-                "status": "RESUMED_APPROVED",
-                "executed": True,
-                "dispatch": dispatch,
-                "reply": f"사용자 승인 후 취소 초안을 로컬 보관함({dispatch['savedPath']})에 저장했습니다.",
-                "mode": entry["mode"],
-                "usage": None,
-            }
-        return {
-            "threadId": thread_id,
-            "proposalId": entry["proposalId"],
-            "decision": decision,
-            "status": "RESUMED_REJECTED",
-            "executed": False,
-            "dispatch": None,
-            "reply": "사용자 거절에 따라 외부 취소 메일 발송을 안전하게 중단했습니다.",
-            "mode": entry["mode"],
-            "usage": None,
-        }
-
     from langgraph.types import Command
 
     hitl_decision: dict[str, Any] = {"type": decision}
     if decision == "reject":
-        hitl_decision["message"] = (note or "").strip() or "사용자가 외부 취소 메일 발송을 거절했습니다."
+        hitl_decision["message"] = (note or "").strip() or "사용자가 외부 문의 메일 발송을 거절했습니다."
 
     config = {"configurable": {"thread_id": thread_id}, "recursion_limit": 8}
     result = entry["agent"].invoke(
@@ -412,25 +364,43 @@ def resume_hitl_cancellation(
         config=config,
     )
     messages = result.get("messages", [])
-    final_msg = messages[-1].content if messages else ""
-    if isinstance(final_msg, list):
-        final_msg = "".join(
-            p.get("text", "") if isinstance(p, dict) else str(p) for p in final_msg
-        )
     usage = (
-        extract_usage(messages, model=entry["model"])
+        extract_usage(messages[entry["offset"]:], model=entry["model"])
         if entry["mode"] == "live_deep_agent"
         else None
     )
     dispatched = list(entry["dispatched"])
-    _HITL_AGENTS.pop(thread_id, None)
+    if _HITL_AGENTS.pop(thread_id, None) is None:
+        raise ValueError("이미 처리한 요청입니다.")
+    dispatch = None
+    final_msg = "거절로 발송을 중단했습니다."
+    if decision == "approve":
+        final_msg = "실행 결과를 확인할 수 없어 발송하지 않았습니다."
+        if len(dispatched) == 1 and not result.get("__interrupt__"):
+            dispatch = dispatched[0]
+            final_msg = "모의 실행 · 초안만 저장했습니다. 외부 발송 없음."
+            if entry["allowSmtp"]:
+                from services.email_service import send_real_email
+
+                dispatch["mode"] = "gmail_smtp_unknown"
+                final_msg = "SMTP 접수 미확인 · 재시도 전 보낸편지함을 확인하세요."
+                try:
+                    receipt = send_real_email(to_addr=entry["recipient"], subject=entry["subject"], body=entry["draft"])
+                except Exception:  # noqa: BLE001 - unknown SMTP result is reported as unconfirmed, never retried
+                    receipt = {}
+                if isinstance(receipt, dict) and receipt.get("sent") is True:
+                    dispatch["mode"] = "gmail_smtp_sent"
+                    final_msg = "Gmail SMTP 접수 완료 · 예약 취소 결과는 별도 확인하세요."
     return {
+        "recipient": entry["recipient"],
+        "subject": entry["subject"],
+        "allowSmtp": entry["allowSmtp"],
         "threadId": thread_id,
         "proposalId": entry["proposalId"],
         "decision": decision,
         "status": "RESUMED_APPROVED" if decision == "approve" else "RESUMED_REJECTED",
-        "executed": bool(dispatched),
-        "dispatch": dispatched[-1] if dispatched else None,
+        "executed": dispatch is not None and dispatch["mode"] != "gmail_smtp_unknown",
+        "dispatch": dispatch,
         "reply": str(final_msg).strip(),
         "mode": entry["mode"],
         "usage": usage,

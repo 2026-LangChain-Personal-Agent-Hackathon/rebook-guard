@@ -1,48 +1,14 @@
 """Local snapshot-based hotel price discovery and state-backed pre-approval recheck."""
 
 import json
-from urllib.parse import quote_plus
 
 from .alternatives import Quote, Search, example, rank, saved_search
 from .domain import ROOT, compare
 
-_SYNTHETIC_TITLES = {
-    "신주쿠 하루 가든",
-    "요츠바 스테이",
-    "미나미 테라스",
-}
 
-_VENDORS = {
-    "A": "Agoda",
-    "B": "Booking.com",
-    "C": "Expedia",
-    "D": "Hotels.com",
-    "E": "Trip.com",
-    "F": "Rakuten Travel",
-}
-
-
-def _build_source_meta(
-    code: str, title: str, area: str, start: str, end: str, guests: int, now: str
-) -> dict:
-    vendor = _VENDORS.get(code, "Agoda")
-    is_synthetic = title in _SYNTHETIC_TITLES or title.endswith(
-        ("가든 스테이", "프리미엄 스위트", "세이브 테라스")
-    )
-    if is_synthetic:
-        return {
-            "vendor": f"{vendor} (모의 스냅샷)",
-            "sourceUrl": None,
-            "isSynthetic": True,
-            "checkedAt": now,
-        }
-    query = quote_plus(f"{title} {area} {start} {end} {guests}명".strip())
-    return {
-        "vendor": vendor,
-        "sourceUrl": f"https://www.google.com/travel/hotels?q={query}",
-        "isSynthetic": False,
-        "checkedAt": now,
-    }
+def _build_source_meta(code, title, area, start, end, guests, now):
+    return {"vendor": "모의 견적 · 외부 조회 없음", "sourceUrl": None,
+            "isSynthetic": True, "checkedAt": now}
 
 
 def _custom_snapshot_search(old: dict, profile: dict) -> Search:
@@ -190,7 +156,10 @@ def discover_hotel_quotes(
         "search": payload,
         "meta": meta,
         "ranking": ranked["ranking"],
-        "rankedRows": ranked_rows,
+        "rankedRows": [row for row in ranked_rows if not row.get("rejected") and not row.get("memoryRuleTriggered")],
+        "memoryExcluded": [row for row in ranked_rows if row.get("memoryRuleTriggered")],
+        "review": report["review"],
+        "trace": report.get("trace", []),
     }
 
 
@@ -200,6 +169,7 @@ def recheck_hotel_quote(
     now: str,
     *,
     profile: dict | None = None,
+    reviewed_row: dict | None = None,
     latest_offer: dict | None = None,
     simulate_change: bool = False,
 ) -> dict:
@@ -220,6 +190,8 @@ def recheck_hotel_quote(
     if (
         latest_offer
         and latest_offer.get("title") == quote["title"]
+        and all(latest_offer.get(k, old[k]) == old[k] for k in ("start", "end", "guests"))
+        and latest_offer.get("room", quote["room"]) == quote["room"]
         and latest_offer.get("total")
         and int(latest_offer["total"]) != previous_total
     ):
@@ -242,6 +214,8 @@ def recheck_hotel_quote(
         until=old["until"] if quote["refundable"] else None,
         penalty=None,
     )
+    if reviewed_row and reviewed_row.get("offer"):
+        offer = dict(reviewed_row["offer"], total=current_total)
     verdict = compare(
         old,
         offer,
@@ -249,6 +223,8 @@ def recheck_hotel_quote(
         now,
         alternative=quote["title"] != old["title"],
     )
+    if reviewed_row and reviewed_row["decision"] != "PROPOSE_SWITCH":
+        verdict.update(decision="HOLD", reason=reviewed_row["reason"])
     if verdict["decision"] != "PROPOSE_SWITCH":
         reasons.append(verdict["reason"])
 
@@ -279,29 +255,13 @@ def recheck_hotel_quote(
 
 
 def recheck_proposal(state: dict, proposal: dict) -> dict:
-    """Re-verify an existing proposal directly against live booking, deadline, and profile state."""
-    old = next(
-        (b for b in state["bookings"] if b["id"] == proposal["old"]["id"]),
-        proposal["old"],
-    )
+    from .pipeline import approval_verdict
+
     offer = proposal["offer"]
     now = state["now"]
-    verdict = compare(
-        old,
-        offer,
-        state["profile"],
-        now,
-        alternative=bool(proposal.get("alternative")),
-    )
-    meta = _build_source_meta(
-        offer["id"][-1] if offer["id"].startswith("quote-") else "A",
-        offer["title"],
-        state["profile"].get("hotel_area") or state["profile"].get("destination") or "",
-        old["start"],
-        old["end"],
-        int(old["guests"]),
-        now,
-    )
+    verdict = approval_verdict(state, proposal)
+    meta = {"vendor": verdict["source"] + " · 외부 조회 없음", "sourceUrl": None,
+            "isSynthetic": True if offer["id"].startswith("quote-") else None}
     fee_changed = verdict["fee"] != proposal.get("fee")
     gain_changed = verdict["gain"] != proposal.get("gain")
     blocked = verdict["decision"] != "PROPOSE_SWITCH"
@@ -315,7 +275,7 @@ def recheck_proposal(state: dict, proposal: dict) -> dict:
         )
     else:
         message = (
-            f"{meta['vendor']} 최신 조건 재확인 완료 · 변동 없음 "
+            f"{meta['vendor']} 조건 재검토 완료 · 변동 없음 "
             f"(예상 절약 {verdict['gain']:,}원 · 기존 수수료 {verdict['fee']:,}원)"
         )
     return {
@@ -324,7 +284,7 @@ def recheck_proposal(state: dict, proposal: dict) -> dict:
         "sourceUrl": meta["sourceUrl"],
         "isSynthetic": meta["isSynthetic"],
         "previousTotal": int(offer.get("total") or 0),
-        "currentTotal": int(offer.get("total") or 0),
+        "currentTotal": verdict["currentTotal"],
         "netGain": verdict["gain"],
         "fee": verdict["fee"],
         "decision": verdict["decision"],

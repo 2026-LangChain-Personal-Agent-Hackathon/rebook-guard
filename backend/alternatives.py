@@ -8,8 +8,10 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 from agent.alternatives import investigate, pop_last_meta
+from agent.workspace import learned_rules
 
 from .domain import ROOT, compare, fingerprint, record, seed
+from .hotel_memory import hotel_memory_conflict
 from .terms import refund_conflict, refundable_deposit
 
 
@@ -127,8 +129,21 @@ def quote_key(old, offer):
     return old["id"] + fingerprint(dict(offer, platform="비교 견적"))
 
 
+def rejected_hotel_key(old, title):
+    return "hotel-choice:" + old["id"] + ":" + " ".join(title.casefold().split())
+
+
+def rejected_for(state, old):
+    """Include earlier explicit hotel rejections, even when a price changes."""
+    return list(state["rejected"]) + [
+        rejected_hotel_key(old, p["offer"]["title"])
+        for p in state["proposals"]
+        if p.get("alternative") and p["status"] == "REJECTED" and p["old"]["id"] == old["id"]
+    ]
+
+
 def rejected_quote(old, offer, rejected):
-    if quote_key(old, offer) in rejected:
+    if rejected_hotel_key(old, offer["title"]) in rejected or quote_key(old, offer) in rejected:
         return True
     # Earlier records used the screen letter as part of the vendor name.
     return (
@@ -248,6 +263,7 @@ def rank(old, profile, now, search, review, rejected=()):
     }:
         raise ValueError("후보 누락 또는 중복")
     rows = []
+    memory_rules = learned_rules()
     for q in search.quotes:
         assessment = findings[q.code]
         row = {
@@ -258,6 +274,9 @@ def rank(old, profile, now, search, review, rejected=()):
             "fees": [],
         }
         rows.append(row)
+        if rejected_hotel_key(old, q.title) in rejected:
+            row.update(decision="EXCLUDE", reason="이미 거절한 숙소", rejected=True)
+            continue
         if refund_conflict(q.ad + "\n" + q.policy + "\n" + q.bill, q.refundable):
             row["reason"] = (
                 "무료 취소 안내와 환불 제한이 충돌해요. 판매처 확인이 필요합니다."
@@ -304,7 +323,12 @@ def rank(old, profile, now, search, review, rejected=()):
         ):
             row.update(decision="EXCLUDE", reason="지역, 평점 또는 도보 조건 미달")
         if rejected_quote(old, offer, rejected):
-            row.update(decision="EXCLUDE", reason="이미 거절한 견적")
+            row.update(decision="EXCLUDE", reason="이미 거절한 견적", rejected=True)
+        # Manual selection may relax only the automatic minimum-saving rule.
+        if row["decision"] == "SILENCE" and q.title != old["title"] and row["gain"] is not None and 0 < row["gain"] < profile["minimum"]:
+            manual = compare(old, offer, dict(profile, minimum=0), now, alternative=True)
+            if manual["decision"] == "PROPOSE_SWITCH":
+                row["manualSelectable"] = True
 
     def score(row):
         q = row["quote"]
@@ -312,6 +336,18 @@ def rank(old, profile, now, search, review, rejected=()):
             search.priority
         ]
         return (first, row["gain"], q["size"], -q["walk"])
+
+    baseline = sorted((r for r in rows if r["decision"] == "PROPOSE_SWITCH"), key=score, reverse=True)
+    for position, row in enumerate(baseline, 1):
+        row["beforeMemoryRank"] = position
+    for row in rows:
+        if row["decision"] != "PROPOSE_SWITCH" and not row.get("manualSelectable"):
+            continue
+        memory = hotel_memory_conflict(row["quote"], memory_rules, findings[row["quote"]["code"]])
+        if memory:
+            row.pop("manualSelectable", None)
+            row.update(decision="EXCLUDE", reason="기억한 거절 조건에 해당해요.",
+                       memoryRuleTriggered=memory["rule"], memoryEvidence=memory["evidence"])
 
     eligible = sorted(
         (r for r in rows if r["decision"] == "PROPOSE_SWITCH"), key=score, reverse=True
@@ -397,7 +433,7 @@ def comparison_preview(state):
             continue
         search = saved_search(search, profile)
         ranked = rank(
-            old, profile, state["now"], search, report["review"], state["rejected"]
+            old, profile, state["now"], search, report["review"], rejected_for(state, old)
         )
         rows = sorted(
             (r for r in ranked["rows"] if r["decision"] == "PROPOSE_SWITCH"),
@@ -434,7 +470,18 @@ def review_hotels(state, booking_id, search, mode):
     pending = active(state, booking_id)
     if pending and pending["status"] != "PROPOSED":
         raise ValueError("진행 중인 변경을 먼저 확인하세요.")
-    if mode == "saved":
+    if mode == "snapshot":
+        from .hotel_feed import discover_hotel_quotes
+
+        snapshot = discover_hotel_quotes(old, state["profile"], state["now"], rejected=rejected_for(state, old))
+        if search.model_dump()["quotes"] != snapshot["search"]["quotes"]:
+            raise ValueError("추천 견적이 변경됐어요. 새 추천 견적을 불러와 주세요.")
+        report = {
+            "review": snapshot["review"],
+            "trace": snapshot["trace"],
+            **rank(old, state["profile"], state["now"], search, snapshot["review"], rejected_for(state, old)),
+        }
+    elif mode == "saved":
         saved = next(
             (
                 h
@@ -457,7 +504,7 @@ def review_hotels(state, booking_id, search, mode):
                 state["now"],
                 search,
                 report["review"],
-                state["rejected"],
+                rejected_for(state, old),
             )
         )
     elif mode == "archive":
@@ -490,7 +537,7 @@ def review_hotels(state, booking_id, search, mode):
                 state["now"],
                 search,
                 report["review"],
-                state["rejected"],
+                rejected_for(state, old),
             )
         )
     elif mode == "live" and state["engine"] == "live":
@@ -500,7 +547,7 @@ def review_hotels(state, booking_id, search, mode):
             raise ValueError(
                 "기본 예시 견적을 모두 지우거나 선택한 예약에 맞게 수정하세요."
             )
-        report = run(old, state["profile"], state["now"], search, state["rejected"])
+        report = run(old, state["profile"], state["now"], search, rejected_for(state, old))
     else:
         raise ValueError("데모 재생에서 Gemini 검토를 활성화하세요.")
     result = report["ranking"]
@@ -524,7 +571,7 @@ def review_hotels(state, booking_id, search, mode):
                 state["now"],
                 search,
                 report["review"],
-                state["rejected"],
+                rejected_for(state, old),
             )["ranking"]
             choices.append(ranking[0] if ranking else None)
         if choices[0] != choices[1]:
@@ -538,6 +585,7 @@ def review_hotels(state, booking_id, search, mode):
         old,
         engine="archive" if mode == "saved" else mode,
         limitChanges=boundaries,
+        memoryRules=learned_rules(),
         reviewedLimit=report.get("context", {})
         .get("preferences", {})
         .get("payment_limit"),
@@ -554,7 +602,7 @@ def review_hotels(state, booking_id, search, mode):
     state["comparison"] = entry["id"]
 
 
-def select_hotel(state, review_id):
+def select_hotel(state, review_id, candidate_code=""):
     from .pipeline import active, ceiling
 
     if state.get("comparison") != review_id:
@@ -573,20 +621,24 @@ def select_hotel(state, review_id):
         raise ValueError("새로운 정보가 있어요. 다시 비교해 주세요.")
     old = entry["original"]
     if (
-        not entry["ranking"]
+        not entry.get("review")
+        or entry.get("error")
         or entry["profile"] != state["profile"]
         or old not in state["bookings"]
     ):
         raise ValueError("예약이나 선호가 변경됐어요. 다시 비교해 주세요.")
     search = Search.model_validate(entry["search"])
     current = rank(
-        old, state["profile"], state["now"], search, entry["review"], state["rejected"]
+        old, state["profile"], state["now"], search, entry["review"], rejected_for(state, old)
     )
     if current != {"rows": entry["rows"], "ranking": entry["ranking"]}:
         raise ValueError("시간 경과로 조건이 바뀌었어요. 다시 비교해 주세요.")
-    best = next(
-        r for r in current["rows"] if r["quote"]["code"] == current["ranking"][0]
-    )
+    chosen_code = candidate_code or next(iter(current["ranking"]), None)
+    best = next((r for r in current["rows"] if r["quote"]["code"] == chosen_code), None)
+    if not best or (chosen_code not in current["ranking"] and not best.get("manualSelectable")):
+        raise ValueError("필수 예약 조건을 충족하는 숙소만 선택할 수 있어요.")
+    manual_choice = chosen_code not in current["ranking"]
+    effective_profile = dict(state["profile"], minimum=0) if manual_choice else state["profile"]
     pending = active(state, old["id"])
     if pending:
         if pending["status"] != "PROPOSED":
@@ -600,7 +652,9 @@ def select_hotel(state, review_id):
             proposalId=pending["id"],
         )
     offer = best["offer"]
-    reason = entry["reason"]
+    reason = f"{best['quote']['title']} 선택 · 예상 절약 {best['gain']:,}원"
+    if manual_choice:
+        reason += " · 최소 절약액 미달로 사용자 직접 선택"
     event = record(
         state,
         "PROPOSE_SWITCH",
@@ -611,21 +665,23 @@ def select_hotel(state, review_id):
         gain=best["gain"],
         fee=best["fee"],
         reviewId=review_id,
+        manualChoice=manual_choice,
     )
     state["proposals"].insert(
         0,
         {
             "id": event["id"],
-            "old": old,
-            "offer": offer,
+            "old": dict(old),
+            "offer": dict(offer),
             "alternative": True,
+            "manualChoice": manual_choice,
             "key": quote_key(old, offer),
             "status": "PROPOSED",
             "at": state["now"],
             "gain": best["gain"],
             "fee": best["fee"],
             "reason": reason,
-            "ceiling": ceiling(old, best["fee"], state["profile"], offer),
+            "ceiling": ceiling(old, best["fee"], effective_profile, offer),
             "reviewId": review_id,
             "quote": best["quote"],
             "plan": [

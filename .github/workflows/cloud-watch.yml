@@ -38,6 +38,10 @@ jobs:
           CANCEL_RECIPIENT_EMAIL: ${{ secrets.CANCEL_RECIPIENT_EMAIL }}
           REBOOK_STATE_KEY: ${{ secrets.REBOOK_STATE_KEY }}
           REBOOK_NOTIFY: ${{ vars.REBOOK_NOTIFY }}
+          REBOOK_SCOPE_ENC: ${{ vars.REBOOK_SCOPE_ENC }}
+          REBOOK_REQUIRE_SCOPE: "1"
+          REBOOK_PROFILE_JSON: ${{ vars.REBOOK_PROFILE_JSON }}
+          REBOOK_MEMORY_MD: ${{ vars.REBOOK_MEMORY_MD }}
         run: python cloud_watch.py
       - uses: actions/cache/save@v4
         with:

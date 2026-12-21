@@ -18,6 +18,7 @@ if __name__ == "__main__":
     if args.judge:
         with TemporaryDirectory(prefix="rebook-judge-") as folder:
             os.environ["REBOOK_DB"] = str(Path(folder) / "judge.sqlite")
+            os.environ["REBOOK_WORKSPACE"] = str(Path(folder) / "workspace")
             os.environ["REBOOK_JUDGE"] = "1"
             uvicorn.run("backend.main:app", host="127.0.0.1", port=8767)
     else:

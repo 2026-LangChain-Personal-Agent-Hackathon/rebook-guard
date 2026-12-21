@@ -102,8 +102,9 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
         return record(
             s,
             "SILENCE",
-            "이미 제안했거나 거절한 동일 특가예요.",
+            "이미 거절한 특가예요." if rejected else "이미 제안한 동일 특가예요.",
             old,
+            suppression="rejected" if rejected else "duplicate",
             offer=offer,
             eventId=event_id,
             proposalId=p["id"]
@@ -193,8 +194,8 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
             reason="영문·외화 현장 비용 약관은 Deep Agents(Gemini) 실시간 환산 검토가 필요해요.",
             gain=None,
         )
-    elif s["engine"] != "live" and mem_rules and outcome["decision"] == "PROPOSE_SWITCH":
-        matched_rule = _match_local_memory_rule(offer.get("source", ""), mem_rules)
+    elif mem_rules and outcome["decision"] == "PROPOSE_SWITCH":
+        matched_rule = _match_local_memory_rule(offer.get("room", "") + "\n" + offer.get("source", ""), mem_rules)
         if matched_rule:
             outcome.update(
                 decision="SILENCE",
@@ -255,8 +256,9 @@ def evaluate(s, booking_id, offer, event_id=None, force_error=False, update=Fals
             0,
             dict(
                 id=entry["id"],
-                old=old,
-                offer=offer,
+                old=dict(old),
+                offer=dict(offer),
+                reviewedInput=dict(raw_offer),
                 key=key,
                 status="PROPOSED",
                 reason=reason,
@@ -304,11 +306,18 @@ def pause_cancellation(s, p, reason):
     record(s, "HOLD", reason, p["old"], proposalId=p["id"])
 
 
-def recheck(s, p):
+def approval_verdict(s, p):
+    """Compare reviewed inputs before trusting an AI-adjusted amount."""
+    booking = next((b for b in s["bookings"] if b["id"] == p["old"]["id"]), None)
+    reviewed = p.get("reviewedInput", p["offer"])
+    latest = s.get("offers", {}).get(p["old"]["id"])
+    if p.get("alternative") and latest and latest.get("id") != reviewed.get("id"):
+        latest = None
+    approval_profile = dict(s["profile"], minimum=0) if p.get("alternative") and p.get("manualChoice") else s["profile"]
     result = compare(
         p["old"],
         p["offer"],
-        s["profile"],
+        approval_profile,
         s["now"],
         alternative=p.get("alternative", False),
     )
@@ -328,6 +337,11 @@ def recheck(s, p):
                     None,
                 )
         prefs = s["profile"]
+        if quote:
+            from .hotel_memory import hotel_memory_conflict
+            memory = hotel_memory_conflict(quote)
+            if memory:
+                result.update(decision="HOLD", reason="기억한 거절 조건과 충돌해요. " + memory["rule"])
         if quote and (
             (prefs.get("hotel_area") and quote["area"] != prefs["hotel_area"])
             or (
@@ -343,7 +357,25 @@ def recheck(s, p):
                 decision="HOLD",
                 reason="저장한 숙박 지역, 평점 또는 도보 조건에 맞지 않아요.",
             )
-    if result["decision"] != "PROPOSE_SWITCH" or result["gain"] != p["gain"]:
+    elif p["old"]["kind"] == "hotel":
+        offer = p["offer"]
+        match = _match_local_memory_rule(offer.get("room", "") + "\n" + offer.get("source", ""), learned_rules())
+        if match:
+            result.update(decision="HOLD", reason="기억한 거절 조건과 충돌해요. " + match)
+    if booking != p["old"]:
+        result.update(decision="HOLD", reason="기존 예약이 변경되었거나 장부에 없어요.")
+    elif latest is not None and latest != reviewed:
+        result.update(decision="HOLD", reason="수신 견적 금액 또는 약관이 변경되어 새 분석이 필요해요.")
+    elif result["gain"] != p["gain"] or result["fee"] != p["fee"]:
+        result.update(decision="HOLD", reason="수수료 또는 순절약액이 바뀌었어요.")
+    return dict(result, currentTotal=(latest if latest != reviewed and latest else p["offer"]).get("total"),
+                source="저장 견적과 수신 내역 대조" if latest else "저장 견적 기준")
+
+
+def recheck(s, p):
+    result = approval_verdict(s, p)
+    p["approvalCheck"] = dict(result, checkedAt=s["now"], externalLookup=False)
+    if result["decision"] != "PROPOSE_SWITCH":
         if p["status"] in {"CONFIRMED", "REQUESTED"}:
             pause_cancellation(s, p, "예약 조건이 달라졌어요. " + result["reason"])
             return False
@@ -356,7 +388,7 @@ def recheck(s, p):
             proposalId=p["id"],
         )
         return False
-    p["ceiling"] = ceiling(p["old"], result["fee"], s["profile"], p["offer"])
+    p["ceiling"] = ceiling(p["old"], result["fee"], dict(s["profile"], minimum=0) if p.get("manualChoice") else s["profile"], p["offer"])
     return True
 
 
@@ -429,7 +461,7 @@ STEPS = {
         "CONFIRMED",
         "새 예약이 확정됐어요. 기존 예약을 확인해 주세요.",
     ),
-    "request": ("CONFIRMED", "REQUESTED", "취소 요청을 로컬 보관함에 저장했어요."),
+    "request": ("CONFIRMED", "REQUESTED", "예약 관리 페이지에서 기존 예약을 직접 취소하고 확인 메일을 대조하세요."),
     "cancelled": (
         "REQUESTED",
         "CANCELLED",
@@ -440,41 +472,12 @@ STEPS = {
 }
 
 
-def _match_local_memory_rule(source: str, rules: list[str]) -> str | None:
-    """Lightweight offline matcher for AGENTS.md rules when live Gemini is disabled."""
-    src = source.lower()
-    src_sqm = re.search(r"(\d+)\s*(?:㎡|m2|제곱미터)", src)
-    src_floor = re.search(r"(\d+)\s*층", src)
-    src_checkin = re.search(r"체크인\s*(\d{1,2})\s*(?::00|시)\s*마감", src)
-    for rule in rules:
-        low = rule.lower()
-        rule_sqm = re.search(r"(\d+)\s*(?:㎡|m2|제곱미터)", low)
-        if rule_sqm and src_sqm and int(src_sqm.group(1)) < int(rule_sqm.group(1)):
-            return rule
-        rule_floor = re.search(r"(\d+)\s*층\s*(?:이하|미만)", low)
-        if rule_floor and src_floor and int(src_floor.group(1)) <= int(rule_floor.group(1)):
-            return rule
-        if any(k in low for k in ("저층", "엘리베이터")) and any(
-            k in src for k in ("저층", "엘리베이터")
-        ):
-            return rule
-        if any(k in low for k in ("좁은", "초소형", "콤팩트")) and any(
-            k in src for k in ("초소형", "콤팩트", "15㎡", "14㎡", "13㎡")
-        ):
-            return rule
-        if ("21시" in low or "체크인" in low) and src_checkin and int(src_checkin.group(1)) <= 21:
-            return rule
-        tokens = [
-            t
-            for t in re.findall(r"[가-힣a-z0-9]{2,}", low)
-            if t not in {"거절", "학습", "안감", "안가", "제외", "싫음", "금지", "미만", "이상", "숙소", "호텔", "특가", "원", "만원", "deep", "agents"}
-        ]
-        if len(tokens) >= 2 and sum(1 for t in tokens if t in src) >= 2:
-            return rule
-    return None
+def _match_local_memory_rule(source, rules):
+    from .hotel_memory import match_source
+    return match_source(source, rules)
 
 
-def act(s, pid, action, *, reason: str = ""):
+def act(s, pid, action, *, reason: str = "", refund_amount=None):
     p = next((p for p in s["proposals"] if p["id"] == pid), None)
     if not p or p["status"] not in ACTIVE:
         raise ValueError("이미 처리되었거나 만료된 제안이에요.")
@@ -500,9 +503,13 @@ def act(s, pid, action, *, reason: str = ""):
         s["rejected"].append(p["key"])
         learned = None
         if reason and reason.strip():
+            learning_offer = dict(p["offer"])
+            if p.get("quote"):
+                q = p["quote"]
+                learning_offer["source"] += f"\n평점 {q['rating']}점 · 역 도보 {q['walk']}분 · 객실 {q['size']}㎡ · 지역 {q['area']}"
             learned = learn_from_rejection(
                 old,
-                p["offer"],
+                learning_offer,
                 reason.strip(),
                 live=(s.get("engine") == "live"),
             )
@@ -511,14 +518,18 @@ def act(s, pid, action, *, reason: str = ""):
             if learned and learned.get("learned")
             else "변경을 중단하고 같은 특가의 재알림을 껐어요."
         )
+        from .hotel_memory import conditions
         return record(
             s,
             "REJECTED",
+
             msg,
             old,
             proposalId=pid,
             rejectionReason=reason.strip() or None,
+            learnedConditions=conditions(learned["rule"]) if learned and learned.get("learned") else [],
             learnedRule=learned["rule"] if learned and learned.get("learned") else None,
+            learningMode=learned.get("mode") if learned else None,
             usage=learned.get("usage") if learned else None,
         )
     if action not in STEPS or STEPS[action][0] != p["status"]:
@@ -527,13 +538,26 @@ def act(s, pid, action, *, reason: str = ""):
         return
     _, status, message = STEPS[action]
     if action == "request":
+        from time import time
+
+        p["cancelCheckSince"] = time()
         p["draft"] = (
-            f"안녕하세요. {old['title']} 예약 {old['id']}의 취소를 요청합니다.\n"
+            f"안녕하세요. {old['title']} 예약 {old['id']}의 취소 조건을 문의합니다.\n"
             f"이용 일정은 {old['start']} ~ {old['end']}이며 {old['room']}, {old['guests']}명입니다.\n"
             f"예상 취소 수수료 {p['fee']:,}원, 예상 환불액 {old['total'] - p['fee']:,}원입니다. "
-            "실제 수수료나 환불액이 다르면 처리 전에 알려 주세요. 해당 예약 번호만 취소하고 처리 결과와 환불 예정일을 회신해 주세요."
+            "실제 수수료나 환불액이 다르면 처리 전에 알려 주세요. 아직 취소하지 말고 취소 가능 여부와 환불 예정일을 알려 주세요."
         )
     if action == "refund":
+        expected = old["total"] - p["fee"]
+        actual = bool(p.get("receipt")) and (p.get("cancellationProof") or {}).get("method") != "simulated_notice"
+        if actual:
+            if type(refund_amount) is not int or not 0 <= refund_amount <= old["total"]:
+                raise ValueError("기존 예약 결제액 범위 안에서 실제 입금된 최종 환불액을 입력하세요.")
+            p.update(expectedGain=p["gain"], expectedRefund=expected,
+                     gain=refund_amount - p["receipt"]["total"], refundMethod="user_confirmed")
+            message = f"직접 확인한 환불액 {refund_amount:,}원으로 정산했어요. 예상과의 차액 {refund_amount-expected:+,}원"
+        else:
+            p["refundMethod"] = "simulation"
         new = dict(
             p["offer"], id=p.get("receipt", {}).get("number") or "NEW-" + pid[:8]
         )
@@ -546,9 +570,11 @@ def act(s, pid, action, *, reason: str = ""):
                 tracking[field] = [
                     new["id"] if bid == old["id"] else bid for bid in tracking[field]
                 ]
-        p["refund"] = old["total"] - p["fee"]
+        p["refund"] = refund_amount if actual else expected
     p["status"] = status
     entry = record(s, status, message, old, proposalId=pid)
+    if p.get("approvalCheck"):
+        entry["approvalCheck"] = p["approvalCheck"]
     if action == "confirm":
         entry["simulation"] = True
     if action == "request":
@@ -556,7 +582,7 @@ def act(s, pid, action, *, reason: str = ""):
             draft=p["draft"], fee=p["fee"], expectedRefund=old["total"] - p["fee"]
         )
     if action == "refund":
-        entry.update(refund=p["refund"], gain=p["gain"], replacementId=new["id"])
+        entry.update(refundMethod=p["refundMethod"], expectedRefund=expected, refund=p["refund"], gain=p["gain"], replacementId=new["id"])
 
 
 def replay(s, key):

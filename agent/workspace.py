@@ -6,6 +6,7 @@ import os
 import shutil
 from datetime import datetime
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 from backend.domain import ROOT
@@ -41,7 +42,15 @@ def workspace_root(custom_root: Path | None = None) -> Path:
     return root
 
 
+_workspace_lock = Lock()
+
+
 def ensure_workspace(root: Path) -> Path:
+    with _workspace_lock:
+        return _initialize_workspace(root)
+
+
+def _initialize_workspace(root: Path) -> Path:
     for rel in ("memory", "skills", "trips", "inbox", "briefings", "drafts"):
         (root / rel).mkdir(parents=True, exist_ok=True)
     mem_path = root / "memory" / "AGENTS.md"
@@ -54,7 +63,9 @@ def ensure_workspace(root: Path) -> Path:
                 dst.mkdir(parents=True, exist_ok=True)
                 for src_file in skill_dir.glob("*"):
                     if src_file.is_file():
-                        shutil.copy2(src_file, dst / src_file.name)
+                        target = dst / src_file.name
+                        if not target.exists() or target.read_bytes() != src_file.read_bytes():
+                            shutil.copy2(src_file, target)
     return root
 
 

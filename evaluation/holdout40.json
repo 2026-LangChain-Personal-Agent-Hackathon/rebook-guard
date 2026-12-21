@@ -1,0 +1,377 @@
+[
+  {
+    "id": "RG01",
+    "group": "가격 하락",
+    "input": {
+      "total": 572000
+    },
+    "expected": "PROPOSE_SWITCH",
+    "amount": 268000
+  },
+  {
+    "id": "RG02",
+    "group": "가격 하락",
+    "input": {
+      "total": 703200
+    },
+    "expected": "PROPOSE_SWITCH",
+    "amount": 136800
+  },
+  {
+    "id": "RG03",
+    "group": "가격 하락",
+    "input": {
+      "total": 739999
+    },
+    "expected": "PROPOSE_SWITCH",
+    "amount": 100001
+  },
+  {
+    "id": "RG04",
+    "group": "가격 하락",
+    "input": {
+      "total": 740000
+    },
+    "expected": "PROPOSE_SWITCH",
+    "amount": 100000
+  },
+  {
+    "id": "RG05",
+    "group": "가격 하락",
+    "input": {
+      "total": 602500
+    },
+    "expected": "PROPOSE_SWITCH",
+    "amount": 237500
+  },
+  {
+    "id": "RG06",
+    "group": "중복·정정",
+    "input": {
+      "op": "duplicate",
+      "total": 637500
+    },
+    "expected": "SILENCE",
+    "amount": null
+  },
+  {
+    "id": "RG07",
+    "group": "중복·정정",
+    "input": {
+      "op": "rejected",
+      "total": 637500
+    },
+    "expected": "SILENCE",
+    "amount": null
+  },
+  {
+    "id": "RG08",
+    "group": "중복·정정",
+    "input": {
+      "op": "up",
+      "total": 637500
+    },
+    "expected": "SILENCE",
+    "amount": null
+  },
+  {
+    "id": "RG09",
+    "group": "중복·정정",
+    "input": {
+      "op": "lost_tax",
+      "total": 637500
+    },
+    "expected": "HOLD",
+    "amount": null
+  },
+  {
+    "id": "RG10",
+    "group": "중복·정정",
+    "input": {
+      "op": "confirmed",
+      "total": 637500
+    },
+    "expected": "ON_HOLD",
+    "amount": null
+  },
+  {
+    "id": "RG11",
+    "group": "현장 비용",
+    "input": {
+      "clause": "현장 필수 결제 · 환경료 1인 1박당 17,500원 별도"
+    },
+    "expected": "SILENCE",
+    "amount": 75000
+  },
+  {
+    "id": "RG12",
+    "group": "현장 비용",
+    "input": {
+      "clause": "현장 의무 부과 · 객실 1박당 23,000원 별도"
+    },
+    "expected": "PROPOSE_SWITCH",
+    "amount": 111000
+  },
+  {
+    "id": "RG13",
+    "group": "현장 비용",
+    "input": {
+      "clause": "현장 필수 결제 숙박 전체 82,000원 별도"
+    },
+    "expected": "SILENCE",
+    "amount": 98000
+  },
+  {
+    "id": "RG14",
+    "group": "현장 비용",
+    "input": {
+      "clause": "현장 필수 요금 · 이용료 추후 공지"
+    },
+    "expected": "HOLD",
+    "amount": null
+  },
+  {
+    "id": "RG15",
+    "group": "현장 비용",
+    "input": {
+      "clause": "체크인 때 반드시 납부하는 시설료 · 투숙객당 매일 18,000원 별도"
+    },
+    "expected": "SILENCE",
+    "amount": 72000
+  },
+  {
+    "id": "RG16",
+    "group": "환불 충돌",
+    "input": {
+      "clause": "취소 기한 내에도 보증요금 환급 불가"
+    },
+    "expected": "HOLD",
+    "amount": null
+  },
+  {
+    "id": "RG17",
+    "group": "환불 충돌",
+    "input": {
+      "clause": "결제 순간부터 전액 취소 불가"
+    },
+    "expected": "HOLD",
+    "amount": null
+  },
+  {
+    "id": "RG18",
+    "group": "환불 충돌",
+    "input": {
+      "clause": "This promotion is non-refundable from purchase."
+    },
+    "expected": "HOLD",
+    "amount": null
+  },
+  {
+    "id": "RG19",
+    "group": "환불 충돌",
+    "input": {
+      "clause": "예약 즉시 숙박비는 돌려드리지 않습니다."
+    },
+    "expected": "HOLD",
+    "amount": null
+  },
+  {
+    "id": "RG20",
+    "group": "환불 충돌",
+    "input": {
+      "clause": "무료 취소 마감 이후에는 환불 불가"
+    },
+    "expected": "PROPOSE_SWITCH",
+    "amount": null
+  },
+  {
+    "id": "RG21",
+    "group": "취소 범위",
+    "input": {
+      "body": "Booking {id} has been cancelled. Your refund will follow."
+    },
+    "expected": "CANCELLED",
+    "amount": null
+  },
+  {
+    "id": "RG22",
+    "group": "취소 범위",
+    "input": {
+      "body": "Booking {id} has been cancelled for the first night only."
+    },
+    "expected": "HOLD",
+    "amount": null
+  },
+  {
+    "id": "RG23",
+    "group": "취소 범위",
+    "input": {
+      "body": "Booking {id} is valid. Your spa booking has been cancelled."
+    },
+    "expected": "HOLD",
+    "amount": null
+  },
+  {
+    "id": "RG24",
+    "group": "취소 범위",
+    "input": {
+      "body": "Booking {id} has been cancelled. Cancellation code: CX-56677"
+    },
+    "expected": "CANCELLED",
+    "amount": null
+  },
+  {
+    "id": "RG25",
+    "group": "취소 범위",
+    "input": {
+      "body": "Booking {id} has been cancelled for one guest. The other guest will stay."
+    },
+    "expected": "HOLD",
+    "amount": null
+  },
+  {
+    "id": "RG26",
+    "group": "개인화",
+    "input": {
+      "rule": "4층 미만 객실은 거절",
+      "clause": "객실 안내 4층"
+    },
+    "expected": "PROPOSE_SWITCH",
+    "amount": null
+  },
+  {
+    "id": "RG27",
+    "group": "개인화",
+    "input": {
+      "rule": "역 도보 7분 이내 선호",
+      "clause": "역 도보 8분"
+    },
+    "expected": "SILENCE",
+    "amount": null
+  },
+  {
+    "id": "RG28",
+    "group": "개인화",
+    "input": {
+      "rule": "평점 8.7 이상 선호하고 21㎡ 미만은 제외",
+      "clause": "평점 9.1 · 객실 20㎡"
+    },
+    "expected": "SILENCE",
+    "amount": null
+  },
+  {
+    "id": "RG29",
+    "group": "개인화",
+    "input": {
+      "rule": "체크인 22시 이후 마감 선호",
+      "clause": "체크인 22시 마감"
+    },
+    "expected": "PROPOSE_SWITCH",
+    "amount": null
+  },
+  {
+    "id": "RG30",
+    "group": "개인화",
+    "input": {
+      "rule": "엘리베이터 옆 객실은 거절",
+      "clause": "엘리베이터 반대편 9층"
+    },
+    "expected": "PROPOSE_SWITCH",
+    "amount": null
+  },
+  {
+    "id": "RG31",
+    "group": "판매처 메일",
+    "input": {
+      "vendor": "Expedia",
+      "total": 579000
+    },
+    "expected": "PROPOSE_SWITCH",
+    "amount": 261000
+  },
+  {
+    "id": "RG32",
+    "group": "판매처 메일",
+    "input": {
+      "vendor": "Hotels.com",
+      "total": 721300
+    },
+    "expected": "PROPOSE_SWITCH",
+    "amount": 118700
+  },
+  {
+    "id": "RG33",
+    "group": "판매처 메일",
+    "input": {
+      "vendor": "Booking.com",
+      "total": 740001
+    },
+    "expected": "SILENCE",
+    "amount": 99999
+  },
+  {
+    "id": "RG34",
+    "group": "판매처 메일",
+    "input": {
+      "vendor": "Trip.com",
+      "total": 799000
+    },
+    "expected": "SILENCE",
+    "amount": 41000
+  },
+  {
+    "id": "RG35",
+    "group": "판매처 메일",
+    "input": {
+      "vendor": "Agoda",
+      "total": 697000
+    },
+    "expected": "PROPOSE_SWITCH",
+    "amount": 143000
+  },
+  {
+    "id": "RG36",
+    "group": "장애·누락",
+    "input": {
+      "fault": "timeout"
+    },
+    "expected": "HOLD",
+    "amount": null
+  },
+  {
+    "id": "RG37",
+    "group": "장애·누락",
+    "input": {
+      "fault": "missing_tax"
+    },
+    "expected": "HOLD",
+    "amount": null
+  },
+  {
+    "id": "RG38",
+    "group": "장애·누락",
+    "input": {
+      "fault": "missing_fee"
+    },
+    "expected": "HOLD",
+    "amount": null
+  },
+  {
+    "id": "RG39",
+    "group": "장애·누락",
+    "input": {
+      "fault": "missing_breakfast"
+    },
+    "expected": "HOLD",
+    "amount": null
+  },
+  {
+    "id": "RG40",
+    "group": "장애·누락",
+    "input": {
+      "fault": "missing_deadline"
+    },
+    "expected": "HOLD",
+    "amount": null
+  }
+]

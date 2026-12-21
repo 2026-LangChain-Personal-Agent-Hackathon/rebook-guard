@@ -30,7 +30,12 @@ const deadlineFormat = new Intl.DateTimeFormat("ko-KR", {
   hourCycle: "h23",
 });
 
-export function assessProposal({ old, offer, gain, fee }: Proposal) {
+export type AssessmentInput = Pick<Proposal, "old" | "offer" | "gain" | "fee" | "quote" | "manualChoice"> & {
+  baselineQuote?: Proposal["quote"];
+  minimum?: number;
+};
+
+export function assessProposal({ old, offer, gain, fee, quote, baselineQuote, manualChoice, minimum }: AssessmentInput) {
   const benefits: AssessmentItem[] = [];
   const tradeoffs: AssessmentItem[] = [];
 
@@ -45,7 +50,7 @@ export function assessProposal({ old, offer, gain, fee }: Proposal) {
       detail:
         "기존 취소 수수료 " +
         won(fee) +
-        "와 신규 추가 비용 " +
+        " 및 신규 추가 비용 " +
         won(offer.extra) +
         "을 반영한 예상 절약액이에요.",
     });
@@ -64,6 +69,26 @@ export function assessProposal({ old, offer, gain, fee }: Proposal) {
     });
   }
 
+  if (quote && old.title !== offer.title) {
+    if (baselineQuote) {
+      const ratingGap = Math.round((quote.rating - baselineQuote.rating) * 10) / 10;
+      const walkGap = quote.walk - baselineQuote.walk;
+      const sizeGap = quote.size - baselineQuote.size;
+      for (const [difference, unit, label, better] of [[ratingGap, "점", "평점", ratingGap > 0], [walkGap, "분", "역 도보", walkGap < 0], [sizeGap, "㎡", "객실 크기", sizeGap > 0]] as const) {
+        if (difference === 0) continue;
+        (better ? benefits : tradeoffs).push({
+          title: `${label} ${Math.abs(difference)}${unit} ${difference > 0 ? "증가" : "감소"}`,
+          detail: "동일 숙소의 비교 견적과 대안 견적에 표시된 정보 기준이에요.",
+        });
+      }
+    } else {
+      benefits.push({ title: "대안 숙소의 표시 조건", detail: `${quote.area} · 평점 ${quote.rating} · 역 도보 ${quote.walk}분 · 객실 ${quote.size}㎡` });
+      tradeoffs.push({ title: "기존 숙소의 평점·거리 미확인", detail: "현재 장부에는 기존 숙소의 평점과 역까지 거리가 없어 개선 여부를 확인할 수 없어요." });
+    }
+  }
+  if (manualChoice) {
+    tradeoffs.push({ title: "최소 절약액 기준 미달", detail: minimum != null ? `설정한 ${won(minimum)}보다 ${won(Math.max(0, minimum - gain))} 적게 절약해요. 직접 선택하는 변경안입니다.` : "사용자가 최소 절약액 미달을 확인하고 직접 선택한 변경안이에요." });
+  }
   if (offer.deposit) {
     tradeoffs.push({
       title: "보증금 " + won(offer.deposit) + " 한도 필요",
@@ -173,7 +198,9 @@ export function assessProposal({ old, offer, gain, fee }: Proposal) {
         "기존 취소 수수료와 새 추가 비용은 위 예상 절약액에 이미 반영됐어요.",
     });
   }
-  if (offer.platform !== old.platform) {
+  if (offer.platform.startsWith("비교 견적")) {
+    tradeoffs.push({ title: "실제 신규 예약처 확인 필요", detail: "비교 견적에 해당하는 판매처와 결제·환불 조건을 확인하세요." });
+  } else if (offer.platform !== old.platform) {
     tradeoffs.push({
       title: "예약처 변경",
       detail:

@@ -105,6 +105,18 @@ def _review(booking, offer, profile, history, now, trace):
     event_id = str(offer.get("id") or "latest")
     ws_paths = sync_review_files(booking, offer, event_id=event_id)
     active_rules = learned_rules()
+    from backend.hotel_memory import conditions, match_source, verified_clear
+    facts = offer["room"] + "\n" + offer["source"]
+    clear_rules = [r for r in active_rules if verified_clear(r, facts)]
+    active_rules = [r for r in active_rules if r not in clear_rules]
+    if clear_rules:
+        trace.append({"tool":"check_preference_bounds","result":{"satisfied":clear_rules}})
+    checked = []
+    for rule in active_rules:
+        specs = conditions(rule)
+        if specs or "엘리베이터" in rule:
+            checked.append({"rule": rule, "conditions": specs,
+                            "conflictDetected": bool(match_source(offer["room"] + "\n" + offer["source"], [rule]))})
     fx_mode = has_unstructured_fx_terms(offer)
     meta_out: dict[str, Any] = {}
     _TLS.meta = meta_out
@@ -144,7 +156,7 @@ def _review(booking, offer, profile, history, now, trace):
         """Read mandatory travel preferences and learned personal memory rules."""
         return traced(
             "read_profile",
-            {**profile, "learnedMemoryRules": active_rules} if active_rules else profile,
+            {**profile, "learnedMemoryRules": active_rules, "preferenceChecks": checked} if active_rules else profile,
         )
 
     @tool
@@ -242,7 +254,7 @@ def _review(booking, offer, profile, history, now, trace):
         model=model,
         tools=[*core_tools, *extra_tools],
         backend=make_backend(),
-        memory=["/memory/AGENTS.md"],
+        memory=None if clear_rules else ["/memory/AGENTS.md"],
         skills=["/skills/"],
         response_format=ToolStrategy(schema),
         system_prompt="""당신은 RebookGuard 퍼스널 여행 예약 비서입니다.
@@ -268,6 +280,10 @@ read_booking, read_offer, read_profile, read_history, verify_terms는 반드시 
     if active_rules:
         task += " /memory/AGENTS.md에 학습된 개인 금기 규칙이 있습니다. 특가 원문이 해당 규칙에 위배되는지 반드시 대조하고, 위배 시 SILENCE와 memory_rule_triggered를 기록하세요."
 
+    if clear_rules:
+        task += " 경계값·거리 조건 중 사전 대조로 충족된 규칙은 이미 처리했습니다. read_profile에 전달된 미처리 선호만 평가하고 메모리 파일을 별도로 읽지 마세요."
+    if checked:
+        task += " read_profile.preferenceChecks에 있는 수치·위치 규칙은 계산 결과를 따르세요. conflictDetected=false이면 그 규칙으로 SILENCE 처리하지 마세요. 미만과 초과는 경계값을 포함하지 않습니다. 반대편, 멀리 떨어짐, 비인접은 인접과 반대입니다."
     result = agent.invoke(
         {"messages": [{"role": "user", "content": task}]},
         config={"recursion_limit": 14},

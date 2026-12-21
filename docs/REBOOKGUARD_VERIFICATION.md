@@ -1,5 +1,12 @@
 # RebookGuard 검증 및 심사 관점 평가
 
+[가격 감시 대시보드와 사용성 검증](WATCH_DASHBOARD.md) · [로컬 대시보드](http://127.0.0.1:8765/)
+
+[최신 40건 평가와 심사 재현실 사용법](REVIEW_LAB.md) · [심사 재현실 열기](http://127.0.0.1:8765/review) · [사용자 효과 측정](http://127.0.0.1:8765/review#study)
+
+> [!NOTE]
+> 최신 통합 검증 결과(전체 `pytest` **144건 통과**, 브라우저 E2E `frontend/verify.mjs` **10/10 통과**, 승인 보호·취소 확인 메일 검증·라이브 Deep Agents 재검증)는 [P0_REVIEW.md](P0_REVIEW.md), [CANCELLATION_FLOW.md](CANCELLATION_FLOW.md), [SUBMISSION_GUIDE.md](SUBMISSION_GUIDE.md)를 기준으로 확인해 주세요. 아래는 개발 단계별 누적 검증 아카이브입니다.
+
 ## 최신 추가 검증 (대시보드 스냅샷 탐색 · 상태 기반 가격 재확인)
 
 - Python 자동 테스트 **96건 전체 통과** (`pytest -q`, `tests/test_hotel_feed.py` 4건 포함: 합성/실제 숙소 메타 구분, 거절 이력 제외, 마감·수수료·최신 정정 재검증, `PRICE_RECHECK` 감사 로그 기록 및 변동 시 stale 승인 422 차단).

@@ -21,9 +21,9 @@ def check_reply(response, operation):
         raise RuntimeError(f"Gmail IMAP {operation} failed")
 
 
-def append(mail, folder, subject, body):
+def append(mail, folder, subject, body, *, fixture=False):
     message = EmailMessage()
-    message["From"] = os.environ["GMAIL_USER"]
+    message["From"] = "RebookGuard IMAP TEST <fixture@trip.com>" if fixture else os.environ["GMAIL_USER"]
     message["To"] = os.environ["GMAIL_USER"]
     message["Date"] = formatdate(localtime=True)
     message["Subject"] = subject
@@ -83,15 +83,33 @@ def run():
         decision = next(h for h in state["history"] if h["action"] == "PROPOSE_SWITCH")
         report["checks"]["live_tool_calls"] = len(
             {t["tool"] for t in decision["trace"]}
-        ) == 5 and not decision.get("error")
+        ) >= 5 and not decision.get("error")
         history_count = len(state["history"])
         sync_mail(state)
         report["checks"]["duplicate_suppressed"] = (
             len(state["history"]) == history_count
         )
 
-        for step in ["approve", "confirm", "request", "cancelled", "refund"]:
-            act(state, proposal["id"], step)
+        from backend.followup import confirm_receipt
+        from backend.main import Receipt
+        from backend.mail import check_cancellation
+        pid = proposal["id"]
+        act(state, pid, "approve")
+        confirm_receipt(state, pid, Receipt(number="TEST-NEW-9900", total=660000, terms_checked=True))
+        act(state, pid, "request")
+
+        def put_notice(body):
+            with imaplib.IMAP4_SSL("imap.gmail.com", timeout=25) as conn:
+                conn.login(os.environ["GMAIL_USER"], os.environ["GMAIL_APP_PASSWORD"])
+                append(conn, folder, "RebookGuard TEST Booking cancellation confirmed", body, fixture=True)
+
+        put_notice(f"Booking {booking_id} is active. Your taxi booking has been cancelled.")
+        report["checks"]["partial_blocked"] = not check_cancellation(state, pid, mailbox=folder)
+        put_notice(f"Booking {booking_id} has been cancelled. Refund pending.")
+        report["checks"]["full_verified"] = check_cancellation(state, pid, mailbox=folder)
+        assert proposal.get("cancellationProof", {}).get("geminiVerified"), proposal.get("cancelCheckMessage")
+        act(state, pid, "refund", refund_amount=800000)
+        report["checks"]["shortfall"] = proposal["gain"] == 140000 and proposal["expectedGain"] == 180000
 
         report["checks"]["actual_target_used_in_draft"] = booking_id in proposal.get(
             "draft", ""

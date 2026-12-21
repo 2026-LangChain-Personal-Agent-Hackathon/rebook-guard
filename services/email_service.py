@@ -248,11 +248,20 @@ def fetch_gmail_price_alerts(
                 "[RebookGuard]" in subject
                 or "[RebookGuard 알림]" in subject
                 or "[예약 취소 요청]" in subject
+                or "[취소 조건 문의]" in subject
+                or "[데모]" in subject
             ):
                 continue
             if any(
                 k in subject.lower()
                 for k in (
+                    "취소 완료",
+                    "취소 확인",
+                    "취소 확정",
+                    "cancellation confirmed",
+                    "cancellation confirmation",
+                    "booking cancelled",
+                    "booking canceled",
                     "예약 확정",
                     "예약 확인",
                     "booking confirmation",
@@ -295,7 +304,7 @@ def fetch_gmail_price_alerts(
 
 
 def fetch_gmail_booking_confirmations(
-    limit: int = 5, *, mailbox: str | None = None
+    limit: int = 5, *, mailbox: str | None = None, cancellation: bool = False
 ) -> list[dict[str, Any]]:
     """Gmail 받은편지함(IMAP)에서 예약 확인서/확정서 메일을 가져옵니다."""
     if not is_gmail_configured():
@@ -333,6 +342,10 @@ def fetch_gmail_booking_confirmations(
             "ticket confirmation",
         )
 
+        cancellation_keywords = ("취소", "cancell", "cancelled", "canceled")
+        if cancellation:
+            keywords = cancellation_keywords
+
         for mid in reversed(msg_ids):
             if len(confirmations) >= limit:
                 break
@@ -347,9 +360,13 @@ def fetch_gmail_booking_confirmations(
                 "[RebookGuard]" in subject
                 or "[RebookGuard 알림]" in subject
                 or "[예약 취소 요청]" in subject
+                or "[취소 조건 문의]" in subject
+                or "[데모]" in subject
             ):
                 continue
             if not any(k in subject.lower() for k in keywords):
+                continue
+            if not cancellation and any(k in subject.lower() for k in cancellation_keywords):
                 continue
 
             st, msg_data = mail.fetch(mid, "(BODY.PEEK[])")

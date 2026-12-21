@@ -7,7 +7,7 @@ from typing import Any
 # Conservative reference pricing per 1M tokens (USD) for Gemini models.
 # Actual billing depends on the user's API tier; these figures provide transparent estimates.
 MODEL_PRICING_USD_PER_1M: dict[str, tuple[float, float]] = {
-    "gemini-3.5-flash-lite": (0.10, 0.40),
+    "gemini-3.5-flash-lite": (0.30, 2.50),
     "gemini-3.1-flash-lite": (0.10, 0.40),
     "gemini-2.5-flash-lite": (0.10, 0.40),
     "gemini-2.5-flash": (0.15, 0.60),
@@ -52,7 +52,7 @@ def extract_usage(messages: list[Any], model: str = "gemini-3.5-flash-lite") -> 
                 llm_calls += 1
 
     in_rate, out_rate = _pricing_for(model)
-    estimated_usd = round((input_tokens * in_rate + output_tokens * out_rate) / 1_000_000, 6)
+    estimated_usd = (input_tokens * in_rate + output_tokens * out_rate) / 1_000_000
     estimated_krw = round(estimated_usd * USD_TO_KRW, 2)
     return {
         "model": model,
@@ -60,7 +60,7 @@ def extract_usage(messages: list[Any], model: str = "gemini-3.5-flash-lite") -> 
         "inputTokens": input_tokens,
         "outputTokens": output_tokens,
         "totalTokens": total_tokens,
-        "estimatedUsd": estimated_usd,
+        "estimatedUsd": round(estimated_usd, 6),
         "estimatedKrw": estimated_krw,
     }
 

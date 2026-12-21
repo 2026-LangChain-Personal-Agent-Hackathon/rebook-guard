@@ -36,6 +36,7 @@ from .alternatives import (
     deposit_example,
     example,
     exception_example,
+    rejected_for,
     review_hotels,
     saved_search,
     select_hotel,
@@ -51,6 +52,7 @@ from .onboarding import (
     confirm_bookings,
     import_bookings,
     run_monitor,
+    watch_summary,
     setup_state,
     stage_manual,
 )
@@ -60,6 +62,7 @@ from .pipeline import (
     change_profile,
     evaluate,
     initial,
+    recheck,
     recovery,
     refresh_clock,
     replay,
@@ -73,11 +76,88 @@ DIST = ROOT / "frontend" / "dist"
 monitor_lock = Lock()
 
 
-_last_gmail_sync = 0.0
+def _record_alert_result(proposal_id: str, *, sent: bool, error: str = ""):
+    for _ in range(3):
+        s = read()
+        refresh_clock(s)
+        p = next((q for q in s["proposals"] if q["id"] == proposal_id), None)
+        if not p:
+            return
+        p["alertAttempts"] = int(p.get("alertAttempts", 0)) + 1
+        if sent:
+            p["alertPending"] = False
+            p["alertNotifiedAt"] = s["now"]
+            p.pop("alertError", None)
+            record(
+                s,
+                "ALERT_SENT",
+                "갈아타기 알림 메일을 발송했어요.",
+                p["old"],
+                proposalId=proposal_id,
+            )
+        else:
+            p["alertPending"] = p["alertAttempts"] < 3
+            p["alertError"] = error or "DeliveryFailed"
+            record(
+                s,
+                "ALERT_FAILED",
+                "알림 메일 발송에 실패했어요. 다음 확인 주기에 다시 시도합니다."
+                if p["alertPending"]
+                else "알림 메일 발송에 반복 실패했어요. Gmail 설정을 확인하세요.",
+                p["old"],
+                proposalId=proposal_id,
+                error=p["alertError"],
+            )
+        try:
+            save(s, s["version"])
+            return
+        except HTTPException as exc:
+            if exc.status_code != 409:
+                raise
+
+
+def _dispatch_pending_alerts():
+    from services.email_service import is_gmail_configured, send_proactive_alert_email
+
+    if not is_gmail_configured():
+        return
+    s = read()
+    monitor = s.get("monitor") or {}
+    if not monitor.get("active") or monitor.get("mode") != "live":
+        return
+    monitored_ids = set(monitor.get("bookingIds") or [])
+    booking_ids = {b["id"] for b in s.get("bookings", [])}
+    allowed_ids = monitored_ids & booking_ids
+    pending = [
+        p
+        for p in s.get("proposals", [])
+        if p.get("status") == "PROPOSED"
+        and p.get("alertPending")
+        and p.get("old", {}).get("id") in allowed_ids
+        and int(p.get("alertAttempts", 0)) < 3
+    ]
+    for p in pending:
+        try:
+            res = send_proactive_alert_email(
+                summary=f"{p['old'].get('title', '예약')} 예약 가격이 내려갔어요",
+                reasoning=p.get("reason", ""),
+                net_gain_krw=int(p.get("gain", 0)),
+                booking_url=os.getenv("REBOOK_APP_URL", "http://127.0.0.1:8765"),
+            )
+            sent = isinstance(res, dict) and res.get("sent") is True
+            _record_alert_result(
+                p["id"],
+                sent=sent,
+                error="" if sent else str((res or {}).get("reason") or "NotSent"),
+            )
+        except Exception as exc:  # noqa: BLE001 - record failure and retry on next monitor cycle
+            logging.getLogger(__name__).warning(
+                "Proactive alert failed for %s: %s", p["id"], type(exc).__name__
+            )
+            _record_alert_result(p["id"], sent=False, error=type(exc).__name__)
 
 
 def scheduled_monitor():
-    global _last_gmail_sync
     if JUDGE or not monitor_lock.acquire(blocking=False):
         return
     try:
@@ -88,29 +168,20 @@ def scheduled_monitor():
             and monitor.get("mode") != "demo"
             and monitor.get("nextAt", 0) <= time()
         ):
+            before_ids = {p["id"] for p in s.get("proposals", [])}
             session = manual_session()
             run_monitor(s, session["labels"]["3"] if session else None)
+            for p in s.get("proposals", []):
+                if p["id"] not in before_ids and p.get("status") == "PROPOSED":
+                    p["alertPending"] = True
             try:
                 save(s, s["version"])
             except HTTPException as exc:
                 if exc.status_code != 409:
                     raise
-
-        # 가격 감시가 활성화된 상태에서 Gemini 검토와 Gmail이 설정된 경우 60초마다 자동 메일 확인 + 알림 발송
-        if (
-            not os.getenv("PYTEST_CURRENT_TEST")
-            and monitor.get("active")
-            and monitor.get("mode") != "demo"
-            and s.get("engine") == "live"
-            and time() - _last_gmail_sync >= 60
-        ):
-            from services.email_service import is_gmail_configured
-
-            if is_gmail_configured():
-                _last_gmail_sync = time()
-                from watcher import run_once
-
-                run_once(notify=True)
+                return
+            if not os.getenv("PYTEST_CURRENT_TEST") and monitor.get("mode") == "live":
+                _dispatch_pending_alerts()
     finally:
         monitor_lock.release()
 
@@ -260,7 +331,10 @@ def view(s):
             b["return_time"] = "13:55 → 16:40"
     for p in s["proposals"]:
         if p["status"] in {"PROPOSED", "APPROVED", "CONFIRMED"}:
-            p["ceiling"] = ceiling(p["old"], p["fee"], s["profile"], p["offer"])
+            effective = (
+                dict(s["profile"], minimum=0) if p.get("manualChoice") else s["profile"]
+            )
+            p["ceiling"] = ceiling(p["old"], p["fee"], effective, p["offer"])
         if p["status"] == "ON_HOLD":
             p["recovery"] = recovery(s, p)
     return {
@@ -279,6 +353,7 @@ def view(s):
         "gmailAvailable": not JUDGE and gmail_ready(),
         "setup": setup_state(s),
         "monitor": s.get("monitor"),
+        "watchSummary": watch_summary(s),
         "hotelRecommendations": comparison_preview(s),
         "judge": JUDGE,
         "openInquiry": inquiry["id"] if inquiry else None,
@@ -312,9 +387,15 @@ def hotel_example(
     deposit: bool = False,
     exception: bool = False,
     saved: bool = False,
+    snapshot: bool = False,
     booking_id: str = "",
 ):
     state = read()
+    if snapshot:
+        old = next((b for b in state["bookings"] if b["id"] == booking_id and b["kind"] == "hotel"), None)
+        if not old:
+            raise HTTPException(404, "숙소 예약을 찾을 수 없어요.")
+        return discover_hotel_quotes(old, state["profile"], state["now"], rejected=rejected_for(state, old))["search"]
     if saved:
         previous = next(
             (
@@ -363,10 +444,12 @@ def profile_preview(profile: Preferences):
 
 
 class Command(BaseModel):
+    refund_amount: int | None = Field(default=None, strict=True, ge=0)
     receipt: Receipt | None = None
     confirmed_fee: int | None = Field(default=None, gt=0, le=100000000, strict=True)
     search: Search | None = None
     mode: str = ""
+    candidate_code: str = Field(default="", max_length=8)
     version: int
     action: str
     key: str = ""
@@ -381,6 +464,7 @@ class Command(BaseModel):
 
 @app.post("/api/commands")
 def command(cmd: Command):
+    expected_version = cmd.version
     s = read()
     if cmd.version != s["version"]:
         raise HTTPException(
@@ -435,6 +519,9 @@ def command(cmd: Command):
                     "status": "waiting",
                     "nextAt": 0,
                 }
+                for p in s.get("proposals", []):
+                    if p.get("alertPending") and p.get("old", {}).get("id") not in ids:
+                        p["alertPending"] = False
                 if not JUDGE:
                     s.update(engine="live", clock="real")
                 setup["step"] = 4
@@ -471,7 +558,7 @@ def command(cmd: Command):
             case "compare_hotels":
                 review_hotels(s, cmd.key, cmd.search, cmd.mode)
             case "select_hotel":
-                select_hotel(s, cmd.key)
+                select_hotel(s, cmd.key, cmd.candidate_code)
             case "reset":
                 s = initial()
             case "clear":
@@ -525,21 +612,60 @@ def command(cmd: Command):
                 s["bookings"].append(b.model_dump(mode="json"))
             case "offer" if cmd.booking:
                 evaluate(s, cmd.key, cmd.booking.model_dump(mode="json"), update=True)
+            case "simulate_cancellation":
+                from email.utils import formatdate
+
+                from .mail import check_cancellation
+
+                p = next((q for q in s["proposals"] if q["id"] == cmd.key), None)
+                if not p:
+                    raise ValueError("제안을 찾을 수 없어요.")
+                if p.get("receipt") and not JUDGE and not manual_session():
+                    raise ValueError("실제 확정서를 등록한 예약은 Gmail에서 검증하세요.")
+                platform = p["old"]["platform"].lower()
+                domain = next((d for d in ("trip.com", "booking.com", "expedia.com", "hotels.com", "airbnb.com") if d.split(".")[0] in platform), "agoda.com")
+                check_cancellation(s, cmd.key, simulation=True, messages=[{
+                    "subject": "Booking cancellation confirmed",
+                    "sender": f"confirmation@{domain}",
+                    "date": formatdate(time(), usegmt=True),
+                    "body": f"Booking {p['old']['id']}\nYour booking has been cancelled.",
+                }])
+            case "check_cancellation":
+                if JUDGE:
+                    raise ValueError("심사 모드에서는 취소 확인 재생을 사용하세요.")
+                from .mail import check_cancellation
+
+                session = manual_session()
+                check_cancellation(s, cmd.key, mailbox=session["labels"]["3"] if session else None)
+            case "cancelled" if not JUDGE and not manual_session():
+                p = next((q for q in s["proposals"] if q["id"] == cmd.key), None)
+                if p and p.get("receipt"):
+                    raise ValueError("실제 예약은 Gmail 취소 확인 메일로 검증하세요.")
+                act(s, cmd.key, cmd.action)
             case "hitl_start":
                 p = next((item for item in s["proposals"] if item["id"] == cmd.key), None)
                 if not p or p["status"] not in {"CONFIRMED", "REQUESTED"}:
                     raise ValueError("신규 예약 확정 또는 취소 요청 단계에서 HITL 실행을 시작할 수 있어요.")
+                if p.get("mailAttempted"):
+                    raise ValueError("이미 발송을 시도했어요. 보낸편지함을 확인하세요.")
+                if not recheck(s, p):
+                    return save(s, cmd.version)
+                allow_smtp = not JUDGE and bool(p.get("receipt")) and not manual_session()
+                if allow_smtp:
+                    addr = (cmd.recipient or "").strip().lower()
+                    if not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+\.[a-z]+", addr) or addr.endswith((".example", "@example.com")):
+                        raise ValueError("실제 취소 요청을 받을 이메일 주소를 입력하세요.")
                 res = start_hitl_cancellation(
                     p,
                     cmd.recipient,
                     live=(s.get("engine") == "live" and configured()),
-                    allow_smtp=(not JUDGE and bool(p.get("receipt")) and not manual_session()),
+                    allow_smtp=allow_smtp,
                 )
                 p["hitl"] = res
                 record(
                     s,
                     "HITL_INTERRUPT",
-                    f"취소 메일 발송 직전에 AI가 멈추고 최종 승인을 기다리고 있어요. ({res['recipient']})",
+                    f"문의 메일 발송 직전에 AI가 멈추고 최종 승인을 기다리고 있어요. ({res['recipient']})",
                     p["old"],
                     proposalId=p["id"],
                     threadId=res["threadId"],
@@ -547,6 +673,21 @@ def command(cmd: Command):
                     usage=res.get("usage"),
                 )
             case "hitl_resume":
+                p = next((x for x in s["proposals"] if (x.get("hitl") or {}).get("threadId") == cmd.key), None)
+                if not p or p["hitl"]["status"] != "INTERRUPTED":
+                    raise ValueError("현재 대기 중인 요청을 확인하세요.")
+                if cmd.decision == "approve":
+                    if p["status"] not in {"CONFIRMED", "REQUESTED"} or p.get("mailAttempted"):
+                        raise ValueError("현재 단계에서는 발송할 수 없어요.")
+                    if not recheck(s, p):
+                        return save(s, cmd.version)
+                    if p["hitl"].get("allowSmtp"):
+                        if JUDGE or manual_session() or not p.get("receipt"):
+                            raise ValueError("실제 발송 조건이 바뀌었어요.")
+                        p["mailAttempted"] = True
+                        record(s, "MAIL_ATTEMPT", "승인한 취소 메일 발송 시도", p["old"], proposalId=p["id"])
+                        save(s, cmd.version)
+                        expected_version = s["version"]
                 res = resume_hitl_cancellation(
                     cmd.key,
                     cmd.decision or "reject",
@@ -555,7 +696,7 @@ def command(cmd: Command):
                 p = next((item for item in s["proposals"] if item["id"] == res["proposalId"]), None)
                 if p:
                     p["hitl"] = res
-                    if res["decision"] == "approve" and p["status"] == "CONFIRMED":
+                    if res["executed"] and p["status"] == "CONFIRMED":
                         act(s, p["id"], "request")
                 record(
                     s,
@@ -566,13 +707,14 @@ def command(cmd: Command):
                     threadId=res["threadId"],
                     hitlMode=res["mode"],
                     executed=res["executed"],
+                    dispatch=res["dispatch"],
                     usage=res.get("usage"),
                 )
             case _:
-                act(s, cmd.key, cmd.action, reason=cmd.reason)
+                act(s, cmd.key, cmd.action, reason=cmd.reason, refund_amount=cmd.refund_amount)
     except (ValueError, ValidationError) as exc:
         raise HTTPException(422, str(exc)) from exc
-    return save(s, cmd.version)
+    return save(s, expected_version)
 
 
 def require_integration_mode():
@@ -706,19 +848,8 @@ def send_email_endpoint(req: SendEmailRequest):
                     409,
                     "실제 발송은 신규 확정서를 직접 대조한 일반 장부에서만 가능해요.",
                 )
-            from .domain import compare
-
-            current = compare(
-                proposal["old"],
-                proposal["offer"],
-                s["profile"],
-                s["now"],
-                alternative=proposal.get("alternative", False),
-            )
-            if (
-                current["decision"] != "PROPOSE_SWITCH"
-                or current["gain"] != proposal["gain"]
-            ):
+            if not recheck(s, proposal):
+                save(s, s["version"])
                 raise HTTPException(409, "취소 비용 또는 예약 조건이 변경됐어요.")
             if proposal.get("mailAttempted"):
                 raise HTTPException(
@@ -838,7 +969,7 @@ def discover_hotels(req: HotelDiscoverRequest):
         old,
         s["profile"],
         s["now"],
-        rejected=s["rejected"],
+        rejected=rejected_for(s, old),
         priority=req.priority,
         min_rating=req.min_rating,
         max_walk=req.max_walk,
@@ -859,14 +990,18 @@ def recheck_hotel(req: HotelRecheckRequest):
         proposal = next(
             (p for p in s["proposals"] if p["id"] == req.proposal_id), None
         )
-        if not proposal:
+        if not proposal or proposal["old"]["id"] != old["id"]:
             raise HTTPException(404, "변경 제안을 찾을 수 없어요.")
         result = recheck_proposal(s, proposal)
     elif req.quote:
+        quote = req.quote.model_dump()
+        reviewed = next((row for event in s["history"] if (event.get("original") or {}).get("id") == old["id"]
+                         for row in event.get("rows", []) if row.get("quote") == quote), None)
         result = recheck_hotel_quote(
             old,
-            req.quote.model_dump(),
+            quote,
             s["now"],
+            reviewed_row=reviewed,
             profile=s["profile"],
             latest_offer=s.get("offers", {}).get(old["id"]),
             simulate_change=req.simulate_change,
@@ -927,6 +1062,51 @@ def update_memory(req: MemoryUpdateRequest):
     }
 
 
+@app.get("/api/lab")
+def lab():
+    from evaluation.holdout import DIGEST
+    records = ROOT / "evaluation" / "published"
+    runs = {}
+    for name in ("final", "first", "after", "local_after", "local_first"):
+        path = records / (name + ".json")
+        if path.exists():
+            report = json.loads(path.read_text(encoding="utf8"))
+            if report["digest"] != DIGEST or len(report["rows"]) != 40:
+                raise HTTPException(409, "평가 기록의 버전을 확인하세요.")
+            runs[name] = report
+    checks = records / "integration.json"
+    return {"runs": runs, "checks": json.loads(checks.read_text(encoding="utf8")) if checks.exists() else {}}
+
+
+@app.post("/api/lab/replay/{case_id}")
+def lab_replay(case_id: str):
+    # The runner resets memory for every case. Never share the dashboard's workspace.
+    import subprocess
+    import sys
+    from evaluation.holdout import cases
+    if case_id not in {c["id"] for c in cases()}:
+        raise HTTPException(404, "알 수 없는 시나리오")
+    if not lab_lock.acquire(blocking=False):
+        raise HTTPException(409, "앞선 재현이 끝난 후 다시 실행하세요.")
+    try:
+        result = subprocess.run(
+            [sys.executable, "-X", "utf8", "-m", "evaluation.holdout", "--case", case_id],
+            cwd=ROOT, capture_output=True, timeout=35, encoding="utf8",
+            env={**os.environ, "REBOOK_JUDGE": "1"},
+        )
+        if result.returncode:
+            raise HTTPException(500, "격리 실행 실패")
+        return json.loads(result.stdout)
+    except subprocess.TimeoutExpired:
+        raise HTTPException(504, "재현 시간이 초과됐어요.")
+    finally:
+        lab_lock.release()
+
+
+lab_lock = Lock()
+
+
+@app.get("/review")
 @app.get("/")
 def index():
     return FileResponse(DIST / "index.html")

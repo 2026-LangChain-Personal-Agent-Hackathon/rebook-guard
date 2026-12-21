@@ -103,6 +103,66 @@ def confirm_bookings(s, selected):
 
 
 def run_monitor(s, mailbox=None):
+    """Only attach judgments created inside this scan, never concurrent demo actions."""
+    from uuid import uuid4
+
+    monitor = s.get("monitor") or {}
+    if not monitor.get("active"):
+        raise ValueError("먼저 가격 감시를 시작하세요.")
+    session = monitor.setdefault("sessionId", uuid4().hex)
+    before = {entry["id"] for entry in s["history"]}
+    _check(s, mailbox)
+    added = []
+    for entry in s["history"]:
+        if entry["id"] in before:
+            break
+        entry["monitorSession"] = session
+        if is_decision(entry):
+            added.append(entry)
+    monitor["checks"] = monitor.get("checks", 0) + 1
+    monitor["lastDecisions"] = len(added)
+    if monitor["status"] == "ok":
+        monitor["lastSuccess"] = monitor["lastAt"]
+
+
+def is_decision(entry):
+    return entry["action"] in {"SILENCE", "HOLD", "PROPOSE_SWITCH"} and bool(
+        entry.get("eventId") or entry.get("offer")
+    )
+
+
+def watch_summary(s):
+    """Newest judgment per input. Lifecycle actions and notification attempts are not new offers."""
+    monitor = s.get("monitor")
+    selected = set((s.get("setup") or {}).get("selected", []))
+    groups = {"PROPOSE_SWITCH": [], "HOLD": [], "SILENCE": []}
+    details = {"repeat": [], "fees": [], "memory": [], "failure": []}
+    seen = set()
+    for h in s["history"]:
+        if not is_decision(h):
+            continue
+        if monitor:
+            if not monitor.get("sessionId") or h.get("monitorSession") != monitor["sessionId"]:
+                continue
+        elif selected and h.get("bookingId") not in selected:
+            continue
+        event = h.get("eventId") or h["id"]
+        if event in seen:
+            continue
+        seen.add(event)
+        groups[h["action"]].append(h["id"])
+        if h.get("suppression") in ("duplicate", "rejected"):
+            details["repeat"].append(h["id"])
+        if any(item.get("cost", 0) for item in h.get("terms") or []):
+            details["fees"].append(h["id"])
+        if h.get("memoryRuleTriggered"):
+            details["memory"].append(h["id"])
+        if h.get("error"):
+            details["failure"].append(h["id"])
+    return {"total": len(seen), "groups": groups, "details": details}
+
+
+def _check(s, mailbox=None):
     from .mail import sync_mail
 
     monitor = s.get("monitor") or {}
@@ -123,10 +183,10 @@ def run_monitor(s, mailbox=None):
     check_deadlines(s, datetime.now(ZoneInfo("Asia/Seoul")), booking_ids=ids)
     start = {h["id"] for h in s["history"]}
     try:
-        sync_mail(s, mailbox=mailbox, booking_ids=ids, include_confirmations=False)
+        delayed = sync_mail(s, mailbox=mailbox, booking_ids=ids, include_confirmations=False)
         status = (
             "retry"
-            if any(h.get("error") for h in s["history"] if h["id"] not in start)
+            if delayed or any(h.get("error") for h in s["history"] if h["id"] not in start)
             else "ok"
         )
     except Exception:  # noqa: BLE001 - Authentication and service failures are retryable.

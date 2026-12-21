@@ -64,10 +64,14 @@ export type HitlState = {
   subject: string;
   draft?: string;
   mode: string;
+  allowSmtp?: boolean;
+  dispatch?: { mode: string } | null;
   executed?: boolean;
   reply?: string;
 };
 export type Proposal = {
+  alertError?: string;
+  alertPending?: boolean;
   id: string;
   old: Booking;
   offer: Booking;
@@ -79,9 +83,17 @@ export type Proposal = {
   recovery?: { oldFee: number | null; newFee: number | null; draft: string };
   plan: string[];
   draft?: string;
+  refund?: number;
+  expectedGain?: number;
+  refundMethod?: "simulation" | "user_confirmed";
+  cancellationProof?: { evidence?: string; geminiVerified?: boolean; subject: string; sender: string; receivedAt: string; bookingId: string; method: string };
+  cancelCheckSince?: number;
+  cancelCheckMessage?: string;
   mailAttempted?: boolean;
   receipt?: { number: string; total: number; at: string };
   alternative?: boolean;
+  manualChoice?: boolean;
+  quote?: { area: string; rating: number; walk: number; size: number; title: string };
   hitl?: HitlState;
   at: string;
 };
@@ -90,6 +102,7 @@ export type Log = {
   at: string;
   action: string;
   reason: string;
+  bookingId?: string;
   title: string;
   engine?: string;
   gain?: number;
@@ -138,7 +151,16 @@ export type State = {
     failed?: number;
     errors?: string[];
   };
+  watchSummary: {
+    total:number;
+    groups:Record<string,string[]>;
+    details:Record<string,string[]>;
+  };
   monitor?: {
+    sessionId?:string;
+    checks?:number;
+    lastDecisions?:number;
+    lastSuccess?:string;
     active: boolean;
     bookingIds: string[];
     mode: "demo" | "test" | "live";
@@ -169,12 +191,14 @@ export type Command = {
   mode?: string;
   search?: unknown;
   action: string;
+  candidate_code?: string;
   key?: string;
   reason?: string;
   recipient?: string;
   decision?: string;
   send_mail?: boolean;
   confirmed_fee?: number;
+  refund_amount?: number;
   receipt?: { number: string; total: number; terms_checked: boolean };
   profile?: Profile;
   booking?: Booking;
@@ -211,6 +235,8 @@ export const labels: Record<string, string> = {
   MAIL_ATTEMPT: "발송 시도",
   MAIL_SENT: "발송 접수",
   MAIL_UNKNOWN: "발송 미확인",
+  ALERT_SENT: "알림 메일 발송",
+  ALERT_FAILED: "알림 메일 실패",
   HOTEL_REVIEW: "숙소 비교",
   PRICE_RECHECK: "가격 재확인",
   EXCLUDE: "조건 제외",
@@ -223,7 +249,7 @@ export const labels: Record<string, string> = {
   PROPOSED: "검토 대기",
   APPROVED: "예약 대기",
   CONFIRMED: "신규 예약 확정",
-  REQUESTED: "취소 요청",
+  REQUESTED: "직접 취소·확인 대기",
   CANCELLED: "환불 대기",
   COMPLETED: "변경 완료",
   REJECTED: "거절",
@@ -232,7 +258,7 @@ export const labels: Record<string, string> = {
   RECOVERED: "기존 예약 유지",
   ON_HOLD: "변경 보류",
   HITL_INTERRUPT: "발송 전 승인 대기",
-  HITL_APPROVED: "승인 후 발송 완료",
+  HITL_APPROVED: "취소 메일 승인 결과",
   HITL_REJECTED: "발송 취소됨",
 };
 export const active = (p: Proposal) =>

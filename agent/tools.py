@@ -1,5 +1,7 @@
 import json
+
 from langchain_core.tools import tool
+
 from services.mock_booking import (
     get_bookings,
     get_decision_history,

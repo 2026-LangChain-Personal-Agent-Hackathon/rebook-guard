@@ -109,8 +109,12 @@ def run_live_proof() -> dict:
 
         # 3. Native LangGraph / Deep Agents interrupt_on pause & resume (reject + approve)
         t0 = perf_counter()
+        # Isolate authorization from preferences learned in scenario 2.
+        reset_memory()
         s3 = seed()
         pipeline.replay(s3, "deal")
+        if not s3["proposals"]:
+            raise RuntimeError("HITL fixture did not create a proposal")
         pid3 = s3["proposals"][0]["id"]
         pipeline.act(s3, pid3, "approve")
         pipeline.act(s3, pid3, "confirm")
@@ -140,7 +144,8 @@ def run_live_proof() -> dict:
                 "passed": paused["status"] == "INTERRUPTED"
                 and bool(resumed_reject and not resumed_reject["executed"])
                 and paused2["status"] == "INTERRUPTED"
-                and bool(resumed_approve and resumed_approve["executed"]),
+                and bool(resumed_approve and resumed_approve["executed"])
+                and resumed_approve["dispatch"]["mode"] == "simulated_outbox",
             }
         )
 

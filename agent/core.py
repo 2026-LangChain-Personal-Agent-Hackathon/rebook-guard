@@ -3,8 +3,8 @@ import os
 import re
 from typing import Any
 
-from dotenv import load_dotenv
 from deepagents import create_deep_agent
+from dotenv import load_dotenv
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 from agent.prompts import SYSTEM_PROMPT
@@ -212,12 +212,11 @@ def evaluate_event(event: dict[str, Any], use_live_llm: bool = True) -> dict[str
                 parsed = _extract_json_block(final_text)
                 last_err = None
                 break
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - any model failure falls back to a safe HOLD
                 last_err = e
-                if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
-                    if attempt < 2:
-                        time.sleep(7)
-                        continue
+                if ("429" in str(e) or "RESOURCE_EXHAUSTED" in str(e)) and attempt < 2:
+                    time.sleep(7)
+                    continue
                 break
 
         if last_err is not None:

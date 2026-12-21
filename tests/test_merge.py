@@ -109,6 +109,37 @@ def test_cloud_cache_encrypted_account_bound(tmp_path, monkeypatch):
         cloud_watch.run(checkpoint)
 
 
+def test_cloud_watch_syncs_and_restores_local_profile_and_memory(tmp_path, monkeypatch):
+    from agent.workspace import append_memory_rule, learned_rules
+
+    monkeypatch.setenv("REBOOK_STATE_KEY", Fernet.generate_key().decode())
+    monkeypatch.setenv("GMAIL_USER", "demo@example.org")
+    local_db = tmp_path / "local.sqlite"
+    local_ws = tmp_path / "local-ws"
+    checkpoint = tmp_path / "state.enc"
+    monkeypatch.setattr(main, "DB", local_db)
+    monkeypatch.setenv("REBOOK_WORKSPACE", str(local_ws))
+
+    state = main.read()
+    state["profile"]["minimum"] = 50000
+    main.save(state, state["version"])
+    append_memory_rule("22㎡ 미만 객실은 거절", source="테스트")
+
+    cloud_watch.sync_local_to_checkpoint(checkpoint)
+    assert "22㎡ 미만".encode() not in checkpoint.read_bytes()
+
+    observed = {}
+
+    def tick(*, notify):
+        observed["minimum"] = main.read()["profile"]["minimum"]
+        observed["rules"] = learned_rules()
+
+    monkeypatch.setattr(cloud_watch, "run_once", tick)
+    cloud_watch.run(checkpoint)
+    assert observed["minimum"] == 50000
+    assert any("22㎡ 미만 객실은 거절" in r for r in observed["rules"])
+
+
 def test_cancel_draft_is_approved_once(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB", tmp_path / "demo.db")
     monkeypatch.setenv("GMAIL_USER", "demo@example.org")
@@ -230,3 +261,51 @@ def test_watcher_only_notifies_for_new_proposals(monkeypatch):
     watcher.run_once(notify=True)
     notify.assert_called_once()
     assert state["clock"] == "real"
+
+
+def test_encrypted_cloud_selection(tmp_path, monkeypatch):
+    import json
+    import watcher
+    key = Fernet.generate_key()
+    monkeypatch.setenv("REBOOK_STATE_KEY", key.decode())
+    monkeypatch.setenv("GMAIL_USER", "owner@example.org")
+    monkeypatch.setattr(main, "DB", tmp_path / "local.db")
+    state = main.read()
+    bid = state["bookings"][0]["id"]
+    state["monitor"] = {"active": True, "mode": "live", "bookingIds": [bid]}
+    main.save(state, state["version"])
+    sync = Mock()
+    monkeypatch.setattr(watcher, "is_gmail_configured", lambda: True)
+    monkeypatch.setattr(watcher, "sync_mail", sync)
+    monkeypatch.setattr(watcher, "check_deadlines", Mock())
+    def tick():
+        prefs = cloud_watch.local_preferences()
+        token = Fernet(key).encrypt(json.dumps(prefs).encode()).decode()
+        monkeypatch.setenv("REBOOK_SCOPE_ENC", token)
+        cloud_watch.run(tmp_path / "cloud.enc")
+    tick()
+    assert sync.call_args.kwargs == {"booking_ids": {bid}, "include_confirmations": False}
+    assert [b["id"] for b in sync.call_args.args[0]["bookings"]] == [bid]
+    state = main.read()
+    state["monitor"]["active"] = False
+    main.save(state, state["version"])
+    tick()
+    assert sync.call_count == 1
+
+
+def test_opt_in_publisher_sends_only_ciphertext(monkeypatch):
+    import json
+    import requests
+    key = Fernet.generate_key()
+    monkeypatch.setenv("REBOOK_STATE_KEY", key.decode())
+    monkeypatch.setenv("GITHUB_TOKEN", "fake-local-test")
+    patch = Mock(return_value=Mock(status_code=404))
+    post = Mock(return_value=Mock(status_code=201))
+    monkeypatch.setattr(requests, "patch", patch)
+    monkeypatch.setattr(requests, "post", post)
+    prefs = {"memory": "private text", "bookings": [{"id": "private-booking"}]}
+    cloud_watch.publish_preferences(prefs)
+    for call in (patch, post):
+        value = call.call_args.kwargs["json"]["value"]
+        assert "private" not in value
+        assert json.loads(Fernet(key).decrypt(value.encode())) == prefs
