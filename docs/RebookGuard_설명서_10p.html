@@ -395,7 +395,7 @@
       <h1 class="cover-title">RebookGuard</h1>
       <p class="cover-sub">
         무료취소 숙소·항공권의 가격 하락을 감시하고 영문·외화 약관과 숨은 현장 비용을 교차 검증해<br/>
-        안전한 재예약 절차와 취소 초안까지 준비하는 개인 에이전트
+        안전한 재예약 절차와 문의 초안까지 준비하는 개인 에이전트
       </p>
 
       <div class="shot-frame hero-shot">
@@ -405,7 +405,7 @@
       <table class="meta">
         <tr>
           <td class="label">팀명</td>
-          <td class="val muted" style="font-weight:500;">(미정, 제출 전 기입)</td>
+          <td class="val muted" style="font-weight:500;">개인 참가 (1인)</td>
         </tr>
         <tr>
           <td class="label">대상</td>
@@ -421,7 +421,7 @@
         </tr>
         <tr>
           <td class="label">저장소</td>
-          <td class="val">github.com/2026-LangChain-Personal-Agent-Hackathon/rebook-guard</td>
+          <td class="val"><a href="https://github.com/2026-LangChain-Personal-Agent-Hackathon/rebook-guard" style="color:inherit;text-decoration:none">github.com/2026-LangChain-Personal-Agent-Hackathon/rebook-guard</a></td>
         </tr>
       </table>
 
@@ -440,7 +440,7 @@
     <div class="content">
       <h1 class="page-title">개요</h1>
       <p class="lead" style="margin-bottom:8px;">
-        RebookGuard는 사용자의 컴퓨터에서 실행하는 개인 여행 재예약 에이전트입니다. 무료취소 조건의 숙소나 항공권을 등록해 두면 가격 하락 메일이나 감시 이벤트를 대조해 진짜 순절약이 검증된 경우에만 알리고 비교표와 취소 초안을 준비합니다.
+        RebookGuard는 사용자의 컴퓨터에서 실행하는 개인 여행 재예약 에이전트입니다. 무료취소 조건의 숙소나 항공권을 등록해 두면 가격 하락 메일이나 감시 이벤트를 대조해 예상 절약액과 개인 기준을 확인해 알리고 비교표와 문의 초안을 준비합니다.
       </p>
 
       <h2 class="sub tight">서비스 개요</h2>
@@ -458,7 +458,7 @@
           </tr>
           <tr>
             <td class="k">안전 재예약</td>
-            <td>신규 예약 확정과 결제액 대조를 마치기 전까지 기존 예약 취소를 차단. 취소 메일 발송은 Deep Agents interrupt_on으로 일시정지해 사용자 승인 후에만 실행</td>
+            <td>신규 예약 확정과 결제액 대조를 마치기 전까지 기존 예약 취소를 차단. 선택적 문의 메일은 Deep Agents interrupt_on으로 일시정지해 사용자 승인 후에만 실행</td>
           </tr>
           <tr>
             <td class="k">기반 기술</td>
@@ -477,7 +477,7 @@
       </div>
       <ul class="small" style="margin-bottom:6px;">
         <li><strong>감지:</strong> 수신한 가격 알림과 기존 예약, 취소 수수료, 외화 현장비, 이전 거절 이력을 대조해 실질 순절약이 있는 경우만 선별</li>
-        <li><strong>다음 단계:</strong> 원문 인용 비교표, 결제 상한, 브리핑 문서, 취소 요청 초안과 공식 관리 페이지 링크를 준비하고 사용자 승인을 대기</li>
+        <li><strong>다음 단계:</strong> 원문 인용 비교표, 결제 상한, 브리핑 문서, 취소 조건 문의 초안과 공식 관리 페이지 링크를 준비하고 사용자 승인을 대기</li>
       </ul>
 
       <h2 class="sub tight">요구 사항별 구현 내용</h2>
@@ -507,7 +507,7 @@
           </tr>
           <tr>
             <td class="k">결과</td>
-            <td>순절약 비교표, 결제 상한, 장단점 요약, 브리핑 문서(/briefings), 취소 초안(/drafts), OTA 관리 링크</td>
+            <td>순절약 비교표, 결제 상한, 장단점 요약, 브리핑 문서(/briefings), 문의 초안(/drafts), OTA 관리 링크</td>
             <td>7</td>
           </tr>
           <tr>
@@ -517,7 +517,7 @@
           </tr>
           <tr>
             <td class="k">기록</td>
-            <td>판단 근거 인용, 도구 호출, 토큰·비용, 승인·거절, 취소 메일 검증과 환불 차액을 SQLite 감사 로그로 저장</td>
+            <td>판단 근거 인용, 도구 호출, 토큰·비용, 승인·거절, 취소 확인 메일 검증과 환불 차액을 SQLite 감사 로그로 저장</td>
             <td>8, 10</td>
           </tr>
         </tbody>
@@ -546,7 +546,7 @@
           </tr>
           <tr>
             <td class="k">처리 속도와 비용</td>
-            <td>동일 4후보 사례 기준 사람 40초(예외 누락) 대비 실연동 5.69초(안전 추천). 40건 실연동 총 93.92원(25건 0토큰 차단, 모델 호출 15건 평균 6.26원)</td>
+            <td>후보 4곳 단일 사례에서 개발자 1인 40초(예외 누락) 대비 실연동 5.69초(안전 추천). 40건 실연동 총 93.92원(25건 0토큰 차단, 모델 호출 15건 평균 6.26원)</td>
           </tr>
         </tbody>
       </table>
@@ -674,12 +674,12 @@
             <td>backend/terms.py, 8쪽</td>
           </tr>
           <tr>
-            <td class="k">HITL 실행 · 정산</td>
+            <td class="k">HITL 실행·정산</td>
             <td>신규 확정서 금액 대조, interrupt_on 일시정지·영속 복구, 취소 완료 메일 검증, 실수령 환불 차액 정산</td>
             <td>agent/executor.py, 7~8쪽</td>
           </tr>
           <tr>
-            <td class="k">웹 화면 · 재현실</td>
+            <td class="k">웹 화면·재현실</td>
             <td>가격 감시 요약, 6단계 안전 재예약 카드, 비슷한 숙소 비교, 여행 선호 설정, /review 40건 격리 재실행</td>
             <td>frontend/src/*, 4쪽</td>
           </tr>
@@ -702,12 +702,12 @@
             <td>40건 실연동 회귀(40/40), 미공개 교토 4/4, 빈 메모리 특이성 4/4, 3대 시나리오 재검증</td>
           </tr>
           <tr>
-            <td class="k">로컬 규칙 · 저장 재생</td>
+            <td class="k">로컬 규칙·저장 재생</td>
             <td>API 키가 없는 환경에서 결정론적 규칙과 저장된 모델 응답으로 같은 흐름을 오프라인 재현</td>
             <td>app.py --judge, evaluation.judge 16/16, Chrome E2E 3종</td>
           </tr>
           <tr>
-            <td class="k">Gmail · Cloud Watch</td>
+            <td class="k">Gmail·Cloud Watch</td>
             <td>Gmail IMAP 수신 감시, SMTP 승인 후 발송(MAIL_ATTEMPT 선기록), GitHub Actions 기반 24시간 암호화 체크포인트 감시</td>
             <td>SMTP 성공·끊김(DELIVERY_UNKNOWN)·중복 차단 pytest 검증. 실제 계정 연동은 선택</td>
           </tr>
@@ -729,7 +729,7 @@
     <div class="content">
       <h1 class="page-title">주요 화면과 사용 흐름</h1>
       <p class="lead">
-        기본 화면은 가격 판단 요약과 예약 변경 카드입니다. 감시 결과에서 바로 조건 비교와 6단계 승인으로 이어지고, 비슷한 숙소 비교와 여행 선호 설정, 40건 심사 재현실(/review)을 한 브라우저에서 오갑니다.
+        여행 선호를 설정하고 Gmail에서 예약을 가져오거나 직접 등록한 뒤 감시를 시작합니다. 아래는 기본 예제 장부 화면이며, 시연 영상의 누적 판단 6건은 제안 3건, 알림 생략 1건, 보류 2건(약관 충돌·AI 분석 미완료)입니다.
       </p>
 
       <div class="row-media">
@@ -739,7 +739,7 @@
         <div>
           <h3>대시보드와 가격 감시 요약</h3>
           <ul>
-            <li>상단 요약에서 누적 판단(제안 이력, 알림 생략, 판단 보류) 건수를 한눈에 확인</li>
+            <li>상단 요약에서 누적 판단(제안 이력, 알림 생략, 판단 보류) 건수를 바로 확인</li>
             <li>항목을 누르면 중복, 필수 비용, 개인 선호 등 세부 근거와 원문 기록이 바로 펼침</li>
             <li>검토할 변경 제안 카드에서 기존 예약가, 추가비 포함 총액, 예상 순절약을 비교</li>
           </ul>
@@ -902,8 +902,8 @@
 
           <rect x="548" y="10" width="186" height="48" rx="4" fill="#eff6ff" stroke="#93c5fd"/>
           <text x="641" y="27" text-anchor="middle" font-size="8.4" font-weight="700" fill="#1e3a8a">사용자 승인 · 6단계 실행</text>
-          <text x="641" y="40" text-anchor="middle" font-size="7.1" fill="#475569">신규 확정서 대조 → interrupt_on</text>
-          <text x="641" y="51" text-anchor="middle" font-size="7.1" fill="#475569">취소 메일 검증 → 실수령 환불 정산</text>
+          <text x="641" y="40" text-anchor="middle" font-size="7.1" fill="#475569">신규 확정서 대조 → 직접 취소</text>
+          <text x="641" y="51" text-anchor="middle" font-size="7.1" fill="#475569">취소 메일 확인 → 환불 정산</text>
 
           <line x1="114" y1="34" x2="130" y2="34" stroke="#64748b" stroke-width="1" marker-end="url(#arw2)"/>
           <line x1="246" y1="34" x2="262" y2="34" stroke="#64748b" stroke-width="1" marker-end="url(#arw2)"/>
@@ -1018,7 +1018,7 @@
         <tbody>
           <tr>
             <td class="k">FilesystemBackend</td>
-            <td>예약·특가 원문, 비교 문서, 브리핑, 취소 초안을 격리 워크스페이스에 동기화</td>
+            <td>예약·특가 원문, 비교 문서, 브리핑, 문의 초안을 격리 워크스페이스에 동기화</td>
             <td>에이전트가 원문 줄 번호(BOOKING:n, OFFER:n)를 직접 근거로 인용하고 산출물을 파일로 보존</td>
           </tr>
           <tr>
@@ -1073,14 +1073,14 @@
     <div class="content">
       <h1 class="page-title">대표 사례</h1>
       <p class="lead">
-        도쿄 신주쿠 무료취소 호텔 예약에 동일 숙소 특가 메일이 도착했을 때, RebookGuard가 가격과 약관 변화를 대조하고 결제 상한과 6단계 안전 재예약 계획을 준비하는 전체 흐름입니다.
+        영상에서 같은 호텔의 66만 원 특가라도 소음 때문에 거절한 2층 승강기 옆 객실은 알림을 생략하고, 조용한 14층 객실은 다시 제안합니다. 아래는 14층 제안의 변경 절차입니다.
       </p>
 
       <ul class="small" style="margin-bottom:8px;">
         <li><strong>기존 예약:</strong> 호텔 그레이서리 신주쿠 (Agoda, 2027-01-15~01-18, 2인 3박, 스탠다드 더블룸, 조식 포함, 840,000원, 01-12 23:59까지 무료취소). 인물·예약번호·금액은 시연용 합성 자료</li>
         <li><strong>입력:</strong> Trip.com 동일 숙소·동일 객실·조식 포함 특가 메일 660,000원 (세금 포함, 추가 현장 비용 0원)</li>
         <li><strong>판단:</strong> 취소 수수료 0원, 필수 조건 일치, 실질 순절약 180,000원(최소 기준 100,000원 충족) → 변경 제안</li>
-        <li><strong>결과:</strong> 순절약 비교표, 추가 비용 포함 결제 상한(740,000원), 장점·주의사항 요약, 취소 요청 초안과 6단계 체크리스트</li>
+        <li><strong>결과:</strong> 순절약 비교표, 추가 비용 포함 결제 상한(740,000원), 장점·주의사항 요약, 취소 조건 문의 초안과 6단계 체크리스트</li>
       </ul>
 
       <div class="grid-case">
@@ -1092,8 +1092,8 @@
               [도쿄] 호텔 그레이서리 신주쿠 동일 일정 특가 안내
             </div>
             안녕하세요, 등록하신 도쿄 일정에 맞는 특가 요금이 확인되었습니다.<br/><br/>
-            - 숙소/객실: <span class="hl">호텔 그레이서리 신주쿠 · 스탠다드 더블룸</span><br/>
-            - 일정/인원: <span class="hl">2027-01-15 ~ 2027-01-18 (3박 · 성인 2명)</span><br/>
+            - 숙소/객실: <span class="hl">호텔 그레이서리 신주쿠·스탠다드 더블룸 (14층 조용한 고층·승강기 이격)</span><br/>
+            - 일정/인원: <span class="hl">2027-01-15 ~ 2027-01-18 (3박, 성인 2명)</span><br/>
             - 최종 결제액: <span class="hl">660,000원 (세금 및 봉사료 포함, 현장 추가비 0원)</span><br/>
             - 식사 조건: <span class="hl">성인 2인 조식 포함</span><br/>
             - 취소 규정: <span class="hl">2027-01-13 23:59까지 무료 취소</span> (마감 후 취소 시 <span class="hl">수수료 380,000원 증가</span>)<br/><br/>
@@ -1118,7 +1118,7 @@
                 <td><strong>-180,000원</strong></td>
               </tr>
               <tr>
-                <td class="k">취소 수수료 · 추가비</td>
+                <td class="k">취소 수수료·추가비</td>
                 <td>0원</td>
                 <td>0원 (세금 포함)</td>
                 <td>순절약 180,000원</td>
@@ -1138,7 +1138,7 @@
             </tbody>
           </table>
           <p class="small muted" style="margin-top:2px;">
-            결제 상한은 예상 지출 660,000원에 여유 한도를 반영해 740,000원으로 설정하며, 확정서 결제액이 이를 넘기면 기존 취소를 자동 차단합니다.
+            기존 84만 원에서 취소 수수료 0원과 최소 절약액 10만 원을 빼면 상한은 74만 원입니다. 일시 결제 한도가 있으면 보증금을 뺀 한도와 비교해 더 낮은 금액을 적용합니다.
           </p>
         </div>
 
@@ -1151,9 +1151,9 @@
 
       <h2 class="sub tight">다음 단계 (6단계 안전 재예약)</h2>
       <ul class="small">
-        <li><strong>1~2단계 (검토 · 승인):</strong> 사용자가 체크리스트와 저장 견적·수수료 재검토를 확인한 뒤 승인합니다. 신규 예약이 확정되기 전까지 기존 예약은 유지됩니다.</li>
-        <li><strong>3~4단계 (확정서 대조 · 취소 요청):</strong> 신규 확정번호와 실제 결제액이 상한(740,000원) 이내인지 대조합니다. 상한을 초과하거나 가격 상승 정정이 도착하면 즉시 <span class="mono">ON_HOLD</span>로 전환해 기존 취소 버튼을 잠그고 복구 절차를 안내합니다.</li>
-        <li><strong>5~6단계 (취소 메일 검증 · 환불 정산):</strong> 공식 OTA 관리 링크와 취소 초안(선택 시 <span class="mono">interrupt_on</span> 문의 메일)으로 기존 예약을 취소한 뒤, 전체 취소 완료 메일과 실제 환불 입금액을 확인해 예상 대비 차액까지 장부에 반영합니다.</li>
+        <li><strong>1~2단계 (검토·승인):</strong> 사용자가 체크리스트와 저장 견적·수수료 재검토를 확인한 뒤 승인합니다. 신규 예약이 확정되기 전까지 기존 예약은 유지됩니다.</li>
+        <li><strong>3~4단계 (조건 재확인·직접 취소):</strong> 신규 확정서와 결제액을 대조합니다. 상한 초과나 가격 상승 정정 시 진행을 보류합니다. 조건이 맞으면 사용자가 공식 예약 관리 페이지에서 직접 취소합니다.</li>
+        <li><strong>5~6단계 (취소 확인·환불 정산):</strong> 전체 취소 완료 메일을 대조하고 사용자가 확인한 실제 환불액으로 차액을 기록합니다. 영상의 결제·취소·환불은 모의 실행입니다.</li>
       </ul>
     </div>
     <div class="footer">
@@ -1206,7 +1206,7 @@
             <td>알림 없음 (2.06초)<br/>(memory_specificity)</td>
           </tr>
           <tr>
-            <td class="k">5. 취소 메일<br/>HITL 승인 거절</td>
+            <td class="k">5. 문의 메일<br/>HITL 승인 거절</td>
             <td>거절 재개</td>
             <td><span class="mono">send_cancellation_email</span> 직전 <span class="mono">interrupt_on</span> 정지 상태에서 사용자가 거절 선택. <span class="mono">Command(resume=reject)</span> 실행</td>
             <td>외부 발송 0건<br/>(docs/P0_LIVE.json)</td>
@@ -1247,14 +1247,14 @@
           </tr>
           <tr>
             <td class="k">중복 발송·끊김 방어</td>
-            <td>메일 발송 직전 <span class="mono">MAIL_ATTEMPT</span>를 SQLite에 선기록해 단 1회 실행 보장. SMTP 응답 끊김 시 <span class="mono">DELIVERY_UNKNOWN</span>으로 기록하고 자동 재발송을 차단</td>
+            <td>메일 발송 직전 <span class="mono">MAIL_ATTEMPT</span>를 SQLite에 먼저 기록해 중복 실행 방지. SMTP 응답 끊김 시 <span class="mono">DELIVERY_UNKNOWN</span>으로 기록하고 자동 재발송을 차단</td>
           </tr>
         </tbody>
       </table>
 
       <div class="bottom-split">
         <ul class="small" style="margin:0;">
-          <li>승인 대기 상태에서 가격 정정이 도착하거나 무료 취소 마감이 지나면 stale 승인을 HTTP 422로 거절합니다.</li>
+          <li>승인 대기 상태에서 가격 정정이 도착하거나 무료 취소 마감이 지나면 이전 승인을 HTTP 422로 거절합니다.</li>
           <li>실제 환불 입금액은 0원~기존 결제액 정수만 허용하며, 기존 84만 원 중 80만 원만 환불되면 예상 18만 원이 아닌 실제 14만 원 절약(차액 -4만 원)으로 정확히 기록합니다.</li>
           <li>모든 판단, 근거 인용, 재확인(<span class="mono">PRICE_RECHECK</span>), 차단 기록은 연결 이력(<span class="mono">DecisionTrail</span>)과 SQLite 감사 로그에 보존됩니다.</li>
         </ul>
@@ -1274,7 +1274,7 @@
     <div class="content">
       <h1 class="page-title">개인화와 판단 정확성</h1>
       <p class="lead">
-        같은 견적이라도 사용자의 결제 한도, 최소 절약액, AGENTS.md 자연어 규칙에 따라 추천과 침묵이 달라집니다. 판단 정확성은 8유형 40건 평가 세트와 미공개 실연동 사례로 확인했습니다.
+        결제 한도와 최소 절약액, 거절 이력에 따른 행동 변화를 확인했습니다. 아래 오사카 실험은 영상의 도쿄 동일 가격 비교와 별도로 실행했습니다.
       </p>
 
       <h2 class="sub tight">판단 기준 변경에 따른 결과</h2>
@@ -1289,8 +1289,8 @@
         <tbody>
           <tr>
             <td class="k">일시 결제 한도<br/>700,000원 → 800,000원</td>
-            <td>후보 B 추천<br/>(675,000원 · 165,000원 절약)</td>
-            <td><strong>후보 A 추천</strong> (보증금 포함 800,000원 · 220,000원 절약). 화면에 경계 전환 기준액을 함께 표시</td>
+            <td>후보 B 추천<br/>(675,000원, 165,000원 절약)</td>
+            <td><strong>후보 A 추천</strong> (보증금 포함 800,000원, 220,000원 절약). 화면에 경계 전환 기준액을 함께 표시</td>
           </tr>
           <tr>
             <td class="k">최소 순절약 기준<br/>100,000원 → 30,000원</td>
@@ -1299,7 +1299,7 @@
           </tr>
           <tr>
             <td class="k">자연어 거절 학습 1건<br/>“3층 이하 저층·엘리베이터<br/>인접 소음은 17만 원 싸도 거절”</td>
-            <td>빈 메모리 상태:<br/>2층 특가 590,000원 제안<br/>(2.07초 · +170,000원)</td>
+            <td>빈 메모리 상태:<br/>2층 특가 590,000원 제안<br/>(2.07초, +170,000원)</td>
             <td><strong>AGENTS.md 1줄 저장</strong> (1.18초) → 더 싼 2층 소음 특가(575,000원)는 침묵(2.06초), <strong>14층 조용한 고층 대조군(580,000원)은 정상 제안(+180,000원, 2.68초)</strong></td>
           </tr>
         </tbody>
@@ -1308,15 +1308,15 @@
       <div class="grid-2" style="margin:6px 0 8px;">
         <div class="note-card">
           <div class="title">학습 후 소음 객실 재도착 → 침묵 (memory_specificity_live.json)</div>
-          오사카 예약(760,000원)에 2층 저층·엘리베이터 인접 특가 575,000원(+185,000원 절약)이 도착했으나 AGENTS.md의 소음 금기 규칙을 인용해 알림을 보내지 않음 (13,031 tok · 2.06초).
+          오사카 예약(760,000원)에 2층 저층·엘리베이터 인접 특가 575,000원(+185,000원 절약)이 도착했으나 AGENTS.md의 소음 금기 규칙을 인용해 알림을 보내지 않음 (13,031 tok, 2.06초).
         </div>
         <div class="note-card">
           <div class="title">조용한 고층 대조군 → 정상 제안 (과일반화 없음 확인)</div>
-          같은 오사카 예약에 14층 고층 코너 객실·조용한 구역 특가 580,000원이 도착하자 금기 미해당을 확인하고 순절약 +180,000원 변경을 정상 제안 (20,316 tok · 2.68초).
+          같은 오사카 예약에 14층 고층 코너 객실·조용한 구역 특가 580,000원이 도착하자 금기 미해당을 확인하고 순절약 +180,000원 변경을 정상 제안 (20,316 tok, 2.68초).
         </div>
       </div>
 
-      <h2 class="sub tight">40건 평가 세트 결과 (evaluation/holdout40.json · 8유형 × 5건)</h2>
+      <h2 class="sub tight">40건 평가 세트 결과 (evaluation/holdout40.json, 8유형 × 5건)</h2>
       <table class="clean compact">
         <thead>
           <tr>
@@ -1368,8 +1368,8 @@
             <td>승인 보호, 이전 HITL 요청 폐기·활성 threadId 검증, 재시작 재구성 복구, SMTP 끊김·중복 차단, 취소 메일, 환불 차액, 메모리, 감시 세션, 미빌드 503 안내</td>
           </tr>
           <tr>
-            <td class="k">run · judge · journey</td>
-            <td><strong>19 · 16 · 6</strong></td>
+            <td class="k">run·judge·journey</td>
+            <td><strong>19·16·6</strong></td>
             <td>단건 19건, 복수 숙소 4세트(demo·blind1·blind2·fresh) 오프라인 재채점 16건, 복합 연계 경로 6건 전 건 통과</td>
           </tr>
           <tr>
@@ -1413,31 +1413,31 @@
         </thead>
         <tbody>
           <tr>
-            <td class="mono">unseen_verification.json</td>
+            <td class="mono"><a href="https://github.com/2026-LangChain-Personal-Agent-Hackathon/rebook-guard/blob/main/evaluation/records/unseen_verification.json" style="color:inherit;text-decoration:none">unseen_verification.json</a></td>
             <td>4 / 4 통과</td>
             <td>라이브 4건</td>
             <td>교토 외화 제안(+182,100원), 중복 0토큰 침묵, 단가 누락 보류, 승인 중 정정 HITL 차단</td>
           </tr>
           <tr>
-            <td class="mono">memory_specificity_live.json</td>
+            <td class="mono"><a href="https://github.com/2026-LangChain-Personal-Agent-Hackathon/rebook-guard/blob/main/evaluation/records/memory_specificity_live.json" style="color:inherit;text-decoration:none">memory_specificity_live.json</a></td>
             <td>4 / 4 통과</td>
             <td>1.18~2.68초</td>
             <td>빈 메모리 제안 → AGENTS.md 학습 → 소음 객실 침묵 → 14층 고층 대조군 제안 (53,646 tok)</td>
           </tr>
           <tr>
-            <td class="mono">docs/P0_LIVE.json</td>
+            <td class="mono"><a href="https://github.com/2026-LangChain-Personal-Agent-Hackathon/rebook-guard/blob/main/docs/P0_LIVE.json" style="color:inherit;text-decoration:none">docs/P0_LIVE.json</a></td>
             <td>3대 시나리오</td>
             <td>7단계 계측</td>
-            <td>외화 환산, 거절 학습, interrupt_on 거절 시 외부 발송 0건 확인 (60,198 tok · 29.93원)</td>
+            <td>외화 환산, 거절 학습, interrupt_on 거절 시 외부 발송 0건 확인 (60,198 tok, 29.93원)</td>
           </tr>
           <tr>
-            <td class="mono">evaluation/published/final.json</td>
+            <td class="mono"><a href="https://github.com/2026-LangChain-Personal-Agent-Hackathon/rebook-guard/blob/main/evaluation/published/final.json" style="color:inherit;text-decoration:none">evaluation/published/final.json</a></td>
             <td>40 / 40 회귀</td>
             <td>15회 호출</td>
-            <td>40건 중 25건 0토큰 프리게이트 차단, 15건 모델 호출 (189,964 tok · 93.92원)</td>
+            <td>40건 중 25건 0토큰 프리게이트 차단, 15건 모델 호출 (189,964 tok, 93.92원)</td>
           </tr>
           <tr>
-            <td class="mono">frontend/public/decisions.json</td>
+            <td class="mono"><a href="https://github.com/2026-LangChain-Personal-Agent-Hackathon/rebook-guard/blob/main/frontend/public/decisions.json" style="color:inherit;text-decoration:none">frontend/public/decisions.json</a></td>
             <td>7건 공개</td>
             <td>오프라인 열람</td>
             <td>대시보드 내 “실행 기록 7건 살펴보기”로 회신 재검토·확정서 불일치·환불 정산 재현</td>
@@ -1445,20 +1445,21 @@
         </tbody>
       </table>
 
-      <pre class="code">git clone https://github.com/2026-LangChain-Personal-Agent-Hackathon/rebook-guard &amp;&amp; cd rebook-guard
-python -m venv .venv &amp;&amp; .\.venv\Scripts\python.exe -m pip install -r requirements.lock
-npm.cmd ci --prefix frontend &amp;&amp; npm.cmd run build --prefix frontend
-
-# 일반 실행 (.env에 GOOGLE_API_KEY가 있으면 실제 Gemini Deep Agents 자동 활성화)
+      <pre class="code">git clone https://github.com/2026-LangChain-Personal-Agent-Hackathon/rebook-guard
+cd rebook-guard
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.lock
+npm.cmd ci --prefix frontend
+npm.cmd run build --prefix frontend
+# 일반 실행 (.env에 GOOGLE_API_KEY가 있으면 Gemini 자동 활성화) / 오프라인 재현(--judge)
 .\.venv\Scripts\python.exe app.py          # http://127.0.0.1:8765
-
-# API 키 없이 격리된 임시 장부로 오프라인 재현
 .\.venv\Scripts\python.exe app.py --judge  # http://127.0.0.1:8767
-
 # 전체 자동 검증 (Python 회귀 225건, 40건 평가, Chrome E2E 3종)
 .\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe -m evaluation.holdout --engine local
-node frontend/verify.mjs &amp;&amp; node frontend/verify-watch.mjs &amp;&amp; node frontend/verify-lab.mjs</pre>
+.\.venv\Scripts\python.exe -m evaluation.holdout --name verify_offline
+node frontend/verify.mjs
+node frontend/verify-watch.mjs
+node frontend/verify-lab.mjs</pre>
 
       <table class="clean compact">
         <thead>
@@ -1470,7 +1471,7 @@ node frontend/verify.mjs &amp;&amp; node frontend/verify-watch.mjs &amp;&amp; no
         <tbody>
           <tr>
             <td class="k">기존 자산</td>
-            <td>오픈소스 패키지 외 사전 보유 코드베이스 없음. 대회 기간 내 처음부터 설계·구현</td>
+            <td>초기 예약 장부와 가격 비교 프로토타입을 바탕으로 기능 확장</td>
           </tr>
           <tr>
             <td class="k">공개 패키지</td>
