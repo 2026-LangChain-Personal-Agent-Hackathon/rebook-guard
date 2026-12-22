@@ -1,8 +1,10 @@
 # RebookGuard
 
-무료취소 숙소·항공권의 가격 하락을 감시하고 영문·외화 약관과 숨은 현장 비용을 교차 검증해 안전한 재예약 절차와 취소 초안까지 준비하는 개인 에이전트입니다.
+RebookGuard는 무료 취소가 가능한 숙소나 항공권을 예약한 여행자를 위한 개인 에이전트입니다. 가격 알림에서 숨은 비용과 환불 조건을 확인하고, 내 기준에 맞는 변경 기회를 골라 새 예약부터 기존 예약 취소와 환불 확인까지 안내합니다.
 
-팀명: 개인 참가 (1인)
+팀명: **awake** (1인 팀)
+[실행 방법](#실행-방법) · [API 키 없이 시연하기](#오프라인-재현-선택) · [핵심 실행 기록](#핵심-실행-기록)
+
 
 ![메인 화면](docs/assets/ui-hero.png)
 
@@ -20,9 +22,9 @@
 
 RebookGuard는 사용자의 컴퓨터에서 실행하는 개인 여행 재예약 에이전트입니다. 해외·국내 여행을 준비하며 무료취소 조건의 숙소나 항공권을 미리 예약해 둔 여행자는 출발일까지 수많은 가격 변동 알림을 받습니다. 하지만 취소 수수료를 빼면 오히려 손해이거나 영문·외화(JPY/USD) 현장 필수 비용, 부분 조식, 보증금 차감 예외, 환불 제한 충돌이 숨어 있는 경우가 많아 일일이 대조하기 어렵습니다.
 
-RebookGuard는 중복되거나 이미 거절한 알림, 조건에 맞지 않는 특가를 모델 호출 없이 0토큰으로 침묵시키고 사유만 기록합니다. 비정형 영문·외화 약관 해석과 자연어 개인 취향(`AGENTS.md`)은 LangChain Deep Agents가 수행하고, 모델이 낸 결과는 결정론적 서버 안전 하네스(Fail-Closed)가 원문과 대조해 재검증합니다.
+같은 특가가 다시 도착하거나 일정·인원처럼 명확한 조건이 맞지 않으면 사전 필터가 모델 호출 없이 알림을 생략하고 사유를 기록합니다. 영문 약관이나 자연어로 남긴 거절 이유를 해석해야 할 때는 LangChain Deep Agents가 원문과 개인 기준(`AGENTS.md`)을 읽습니다. 서버는 판단 근거를 원문과 대조하고, 비용이나 환불 조건이 불분명하면 변경을 보류합니다.
 
-신규 예약이 확정되고 결제액이 상한 이내인지 대조하기 전까지는 기존 예약 취소를 차단합니다. 고객센터 문의 메일처럼 외부로 나가는 행동에는 LangGraph 네이티브 `interrupt_on`을 적용해 사용자 승인 후에만 실행되며, 새 승인 요청 생성 시 이전 대기 요청을 즉시 폐기하고 승인 직전 활성 `threadId` 일치를 검증합니다. 서버 재시작 뒤에는 디스크에 저장된 승인 요청 메타데이터로 로컬 HITL `interrupt_on` 그래프를 재구성해 승인·거절을 이어갈 수 있습니다.
+새 예약의 확정서와 결제액을 확인한 뒤 사용자가 판매처의 공식 예약 관리 페이지에서 기존 예약을 직접 취소합니다. 취소 조건이 불분명하면 고객센터 문의 초안을 준비합니다. 문의 메일은 `interrupt_on`으로 발송 직전에 멈추고 사용자 승인을 기다립니다. 새 요청이 생기면 이전 요청을 폐기하고 승인 직전에 활성 `threadId`를 확인합니다. 서버 재시작 후에는 저장된 요청 정보로 로컬 승인 절차를 재구성합니다.
 
 Python 회귀 테스트 225건, 8유형 40건 평가 회귀(최초 실연동 34/40 오판 기록 보존 후 보완), 신규 미공개 교토 4건과 빈 메모리 특이성 대조군 4건 실제 Gemini 호출, Chrome E2E 3종을 모두 통과했습니다. 40건 평가 세트는 자체 작성한 합성 사례이며, 검증하지 못한 부분은 아래 한계 항목에 적었습니다.
 
@@ -72,7 +74,7 @@ Python 회귀 테스트 225건, 8유형 40건 평가 회귀(최초 실연동 34/
 
 | 기능 | 적용 내용 | 코드 |
 |---|---|---|
-| `FilesystemBackend` | 예약·특가 원문, 비교 문서, 브리핑(`/briefings/*.md`), 취소 초안(`/drafts/cancel_*.txt`)을 격리 워크스페이스에 동기화 | `agent/workspace.py` |
+| `FilesystemBackend` | 예약·특가 원문, 비교 문서, 브리핑(`/briefings/*.md`), 취소 조건 문의 초안(`/drafts/cancel_*.txt`)을 격리 워크스페이스에 동기화 | `agent/workspace.py` |
 | `MemoryMiddleware` | 자연어 거절 사유에서 추출한 재사용 개인 금기 1줄을 `/memory/AGENTS.md`에 저장. 모호한 거절("별로")은 전역 규칙 승격 차단 | `agent/executor.py`, `backend/hotel_memory.py` |
 | `SkillsMiddleware` | `/skills/ota-terms-audit/SKILL.md`에 영문·외화 현장비, 부분 조식, 보증금 가승인·차감 예외, 환불 충돌 감사 지침 배치 | `agent/skills/ota-terms-audit/SKILL.md` |
 | 조회·환산 도구 8종 | `read_booking`, `read_offer`, `read_profile`, `read_history`, `verify_terms`, `convert_currency`, `price_breakfast`, `check_deposits` | `agent/review.py`, `agent/alternatives.py` |
@@ -86,12 +88,14 @@ Python 회귀 테스트 225건, 8유형 40건 평가 회귀(최초 실연동 34/
 2. **0원 프리게이트:** 동일 `offer_fingerprint` 중복, 기거절 이력, 일정·인원 불일치, 필수 조건 명백 위반은 모델 호출 없이 즉시 `SILENCE` 기록
 3. **Deep Agents 교차 검토:** `create_deep_agent`가 원문, `SKILL.md`, `AGENTS.md`, 환율·조식·보증금 도구를 호출해 원문 줄 번호(`BOOKING:n`, `OFFER:n`)를 인용한 구조화 판정 반환
 4. **Fail-Closed 서버 검증:** 원문에 없는 금액, 부과 단위(`stay`/`night`/`guest`/`guest_night`) 오류, "전액 반환" 뒤 차감 예외, 무료 취소·환불 불가 충돌을 재검증하고 오판 시 자동 `HOLD`
-5. **6단계 안전 재예약:** 결제 상한·체크리스트·장단점 확인 → 변경 계획 승인 → 신규 예약 확정(확정서 상한 초과·정정 도착 시 `ON_HOLD`로 기존 취소 차단 및 복구) → 취소 조건 재검증 → 공식 OTA 관리 링크·초안·`interrupt_on` 문의 메일 → 취소 완료 메일 교차 검증 및 실수령 환불 차액 정산
+5. **6단계 안전 재예약** — 변경 계획 검토·승인 → 신규 예약 확정 → 취소 조건 재검증 → 공식 예약 관리 페이지에서 직접 취소 → 취소 확인 메일 대조 및 환불액 확인 → 장부 갱신. 신규 결제액이 상한을 넘거나 가격 상승 정정이 도착하면 진행을 보류합니다(`ON_HOLD`).
 6. **장기 학습 환류:** 거절 시 `learn_from_rejection`이 개인 규칙을 `AGENTS.md`에 기록하고 다음 이벤트 판단부터 즉시 반영
 
 ## 실행 방법
 
-Windows 기준 Python 3.12와 Node.js 24 환경에서 검증했습니다. `.env`에 `GOOGLE_API_KEY`가 설정되어 있으면 **신규 장부 생성·초기화·API 키 저장 시** 자동으로 실제 Gemini Deep Agents(`live`) 모드가 활성화됩니다(기존 장부 `local/rebook.sqlite`를 다시 열 때는 마지막으로 선택한 엔진 설정을 유지하며, 화면의 **데모 재생 → Gemini 켜기**로 언제든 전환할 수 있습니다). API 키가 없으면 로컬 규칙과 저장 기록 재생 모드로 동작합니다.
+Windows PowerShell에서 Python 3.12와 Node.js 24로 검증했습니다. 처음에는 공통 설치를 마친 뒤 **일반 실행과 오프라인 재현 중 하나만** 선택하세요.
+
+### 공통 설치
 
 ```powershell
 git clone https://github.com/2026-LangChain-Personal-Agent-Hackathon/rebook-guard
@@ -100,17 +104,39 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.lock
 npm.cmd ci --prefix frontend
 npm.cmd run build --prefix frontend
+```
 
-# 일반 실행 (.env에 GOOGLE_API_KEY가 있으면 실제 Gemini Deep Agents 자동 활성화)
-.\.venv\Scripts\python.exe app.py          # http://127.0.0.1:8765
+### 일반 실행
 
-# API 키 없이 격리된 임시 장부로 오프라인 재현
-.\.venv\Scripts\python.exe app.py --judge  # http://127.0.0.1:8767
+내 예약과 여행 선호를 저장하거나 Gmail·Gemini를 연결하려면 일반 모드를 사용하세요. 서버가 시작되면 [대시보드](http://127.0.0.1:8765)를 엽니다.
 
-# Gmail 자동 감시 (선택 · .env에 GMAIL_USER, GMAIL_APP_PASSWORD 설정 시)
+```powershell
+.\.venv\Scripts\python.exe app.py
+```
+
+`.env`에 `GOOGLE_API_KEY`를 설정하면 새 장부를 만들거나 초기화할 때, 또는 API 키를 저장할 때 Gemini가 활성화됩니다. 기존 장부는 마지막 엔진 설정을 유지합니다. **데모 재생 → Gemini 켜기**에서 전환할 수 있습니다. 키가 없으면 로컬 규칙과 저장 기록을 사용합니다.
+
+### 오프라인 재현 (선택)
+
+API 키나 Gmail 계정 없이 시연하려면 아래 명령으로 시작하세요. 임시 장부와 작업 폴더를 사용하므로 기존 예약과 개인 기억에 영향을 주지 않습니다. [예시 대시보드](http://127.0.0.1:8767)에서 변경 절차를 따라가거나 [심사 재현실](http://127.0.0.1:8767/review)에서 평가 결과와 판단 근거를 확인할 수 있습니다.
+
+```powershell
+.\.venv\Scripts\python.exe app.py --judge
+```
+
+### Gmail 한 번 확인하기 (선택)
+
+일반 모드에서 `.env`에 `GMAIL_USER`와 `GMAIL_APP_PASSWORD`를 설정한 경우 별도 터미널에서 실행합니다.
+
+```powershell
 .\.venv\Scripts\python.exe watcher.py --once
+```
 
-# 전체 자동 검증 (Python 회귀 225건, 평가 스위트 4종, Chrome E2E 3종)
+### 자동 검증 (선택)
+
+프로젝트 루트에서 실행합니다. 브라우저 검사에는 Chrome이 필요합니다.
+
+```powershell
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m evaluation.run --output local/evaluation/verify-local
 .\.venv\Scripts\python.exe -m evaluation.judge
