@@ -29,8 +29,8 @@ Python 회귀 테스트 225건, 8유형 40건 평가 회귀(최초 실연동 34/
 ## 제출 자료
 
 - **설명서(10쪽):** [PDF](docs/RebookGuard_설명서_10p.pdf) · [HTML](docs/RebookGuard_설명서_10p.html)
-- **시연 영상(2분 49초, 남성 음성 해설·자막):** [MP4](docs/RebookGuard_데모영상.mp4)
-  - 구성: 사용자와 문제 → 실제 Gmail(SMTP/IMAP) 수신 및 라이브 Gemini(`gemini-3.5-flash-lite`) 영문·엔화 현장비 환산 → 자연어 거절 학습(`AGENTS.md`) 및 자율 침묵 → 정상 특가 장단점·6단계 안전 재예약·Agoda 공식 취소 링크·`interrupt_on` 발송 차단 → `내 예약` 교체 및 `판단 기록` 결과. 음성 해설은 `edge-tts`(`ko-KR-InJoonNeural`)로 제작했고, Gmail/API 대기 시간만 컷 편집했습니다.
+- **시연 영상(2분 35초, 남성 음성 해설·자막):** [MP4](docs/RebookGuard_데모영상.mp4)
+  - 구성: 사용자와 문제 → 실제 Gmail(SMTP/IMAP) 수신 및 라이브 Gemini(`gemini-3.5-flash-lite`) 영문·엔화 현장비 환산 → 자연어 거절 학습(`AGENTS.md`) 및 자율 침묵 → 기준 충족 특가·환불 충돌 보류·장단점·6단계 안전 재예약·Agoda 공식 취소 링크·`interrupt_on` 발송 차단 → `내 예약` 교체·`판단 기록` 효율 확인 및 활용 방법 안내. 음성 해설은 `edge-tts`(`ko-KR-InJoonNeural`)로 제작했고, Gmail/API 대기 시간만 컷 편집했습니다.
 - **핵심 실행 기록 & 실연동 원본:** [evaluation/records/](evaluation/records) · [docs/P0_LIVE.json](docs/P0_LIVE.json) · [frontend/public/decisions.json](frontend/public/decisions.json)
 - **8유형 40건 평가 세트와 최초 오판·회귀 결과:** [evaluation/holdout40.json](evaluation/holdout40.json) · [evaluation/published/](evaluation/published) · [40건 평가 및 재현실 상세](docs/REVIEW_LAB.md)
 - **오프라인 숙소 비교 기록(설치 없이 열람):** [docs/HOTEL_REPLAY.html](docs/HOTEL_REPLAY.html)
