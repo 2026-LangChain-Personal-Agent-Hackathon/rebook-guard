@@ -114,7 +114,7 @@ npm.cmd run build --prefix frontend
 .\.venv\Scripts\python.exe app.py
 ```
 
-`.env`에 `GOOGLE_API_KEY`를 설정하면 새 장부를 만들거나 초기화할 때, 또는 API 키를 저장할 때 Gemini가 활성화됩니다. 기존 장부는 마지막 엔진 설정을 유지합니다. **데모 재생 → Gemini 켜기**에서 전환할 수 있습니다. 키가 없으면 로컬 규칙과 저장 기록을 사용합니다.
+`.env`에 `GOOGLE_API_KEY`를 설정하면 새 장부를 만들거나 초기화할 때, 또는 API 키를 저장할 때 Gemini가 활성화됩니다. `.env` 파일을 직접 편집하지 않아도 화면 우측 상단 **데모 재생 → API · Gmail · GitHub 키 설정**에서 `GOOGLE_API_KEY`와 Gmail 앱 비밀번호를 바로 입력해 저장·적용할 수 있습니다. 기존 장부는 마지막 엔진 설정을 유지하며 **데모 재생 → Gemini 켜기**에서 전환할 수 있습니다. 키가 없으면 로컬 규칙과 저장 기록을 사용합니다.
 
 ### 오프라인 재현 (선택)
 
