@@ -28,7 +28,7 @@ Python 회귀 테스트 225건, 8유형 40건 평가 회귀(최초 실연동 34/
 
 ## 제출 자료
 
-- **설명서(10쪽):** [PDF](docs/RebookGuard_설명서_10p.pdf) · [HTML](docs/RebookGuard_설명서_10p.html)
+- **설명서(10쪽):** [PDF](docs/RebookGuard_설명서_10p.pdf)
 - **시연 영상(2분 49초):** [MP4](docs/RebookGuard_데모영상.mp4)
 - **핵심 실행 기록 & 실연동 원본:** [evaluation/records/](evaluation/records) · [docs/P0_LIVE.json](docs/P0_LIVE.json) · [frontend/public/decisions.json](frontend/public/decisions.json)
 - **8유형 40건 평가 세트와 최초 오판·회귀 결과:** [evaluation/holdout40.json](evaluation/holdout40.json) · [evaluation/published/](evaluation/published) · [40건 평가 및 재현실 상세](docs/REVIEW_LAB.md)
@@ -161,7 +161,7 @@ node frontend/verify-lab.mjs
 
 ## 기존 자산과 신규 구현 범위
 
-- **기존 자산:** 오픈소스 패키지 외 사전 보유 코드베이스 없음. 대회 기간 내 처음부터 설계·구현
+- **기존 자산:** 초기 예약 장부와 가격 비교 프로토타입을 바탕으로 기능 확장
 - **공개 패키지:** `deepagents`, `langgraph`, `langchain-google-genai`, FastAPI, React, Vite, SQLite, Playwright
 - **대회 기간 구현:** Deep Agents 약관 감사·장기 메모리·`interrupt_on` 승인 통제(`agent/`), 0원 프리게이트·Fail-Closed 안전 하네스·6단계 안전 재예약·취소 메일·환불 정산(`backend/`, `services/`), 가격 감시 대시보드·`/review` 재현실(`frontend/src/`), 225개 테스트·40건 평가·Chrome E2E 3종(`tests/`, `evaluation/`)
 
